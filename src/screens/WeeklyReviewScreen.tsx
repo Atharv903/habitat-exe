@@ -120,7 +120,7 @@ export const WeeklyReviewScreen: React.FC = () => {
           <strong className="mono-stat">
             {review.completed}/{review.scheduled}
           </strong>{' '}
-          scheduled check-ins cleared ({review.rate}%)
+          cleared ({review.rate}%)
         </div>
         <SegmentedProgress value={review.rate} label="Weekly completion rate" />
 
@@ -192,7 +192,7 @@ export const WeeklyReviewScreen: React.FC = () => {
         )}
         {review.notes.length === 0 ? (
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-            No notes logged during this 7-day window.
+            No notes this week.
           </p>
         ) : (
           <div style={{ display: 'grid', gap: 6 }}>

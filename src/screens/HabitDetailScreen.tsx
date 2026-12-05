@@ -103,7 +103,7 @@ export const HabitDetailScreen: React.FC = () => {
         </div>
       </Window>
 
-      <Window title="16-Week Activity Heatmap (tap any cell to edit)" icon="calendar">
+      <Window title="16-Week Activity" icon="calendar">
         <RetroHeatmap
           endDate={todayStr}
           weeks={16}
@@ -125,7 +125,7 @@ export const HabitDetailScreen: React.FC = () => {
       <Window title={`Check-In History (${history.length})`} icon="book">
         {history.length === 0 ? (
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-            No logged entries yet. Tap any heatmap cell above to backfill.
+            No logged entries yet.
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

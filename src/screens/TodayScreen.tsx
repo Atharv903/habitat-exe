@@ -185,7 +185,7 @@ export const TodayScreen: React.FC = () => {
             <strong className="mono-stat">
               {completedScheduledCount}/{scheduledToday.length}
             </strong>{' '}
-            scheduled tasks cleared ({todayPct}%)
+            cleared ({todayPct}%)
           </div>
           {isRolloverWindow && (
             <span className="retro-badge">
@@ -231,15 +231,11 @@ export const TodayScreen: React.FC = () => {
           <div style={{ textAlign: 'center', padding: '16px 8px' }}>
             <EmptyScene
               variant={activeHabits.length === 0 ? 'corridor' : 'lightpool'}
-              caption="Nobody else is online."
             />
-            <p style={{ margin: '10px 0 4px 0', fontWeight: 700 }}>
+            <p style={{ margin: '10px 0 12px 0', fontWeight: 700 }}>
               {activeHabits.length === 0
-                ? 'The hallway is empty. No habits registered yet.'
-                : 'No scheduled habits match this filter for today.'}
-            </p>
-            <p style={{ margin: '0 0 12px 0', fontSize: 13, color: 'var(--text-muted)' }}>
-              Swipe right to check in, swipe left to skip, or tap ••• for notes.
+                ? 'The hallway is empty.'
+                : 'No matching habits for today.'}
             </p>
             <RetroButton variant="primary" onClick={() => navigate('/habits/new')}>
               + Create Habit

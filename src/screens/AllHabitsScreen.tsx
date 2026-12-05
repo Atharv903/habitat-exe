@@ -114,7 +114,7 @@ export const AllHabitsScreen: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <Window
-        title="All Habits — Directory"
+        title="All Habits"
         icon="book"
         headerRight={
           <RetroButton
@@ -185,9 +185,9 @@ export const AllHabitsScreen: React.FC = () => {
       {visibleHabits.length === 0 ? (
         <Window title="No Matching Records" icon="info">
           <div style={{ textAlign: 'center', padding: '12px 6px' }}>
-            <EmptyScene variant="exit" caption="Hallway 1 of 1." />
+            <EmptyScene variant="exit" />
             <p style={{ margin: '10px 0' }}>
-              No habits match your current filter.
+              No matching habits.
             </p>
             <RetroButton variant="primary" onClick={() => navigate('/habits/new')}>
               Create New Habit

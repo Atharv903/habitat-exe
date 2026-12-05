@@ -103,12 +103,6 @@ export const CheckInSheet: React.FC<CheckInSheetProps> = ({
       onConfirm={() => void handleSave()}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          {habit.isQuit
-            ? 'Quit tracker: "Completed" logs a clean day avoided; "Missed" logs a slip.'
-            : 'Log completion, partial progress, skip, or mark missed.'}
-        </div>
-
         {/* Status selector */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {(

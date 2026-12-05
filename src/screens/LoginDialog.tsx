@@ -72,8 +72,7 @@ export const LoginDialog: React.FC = () => {
                 Sign in to HABITAT.EXE
               </h1>
               <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-                Nobody else is online. Sign in with Google to synchronize your
-                habits across devices and keep an offline copy in this terminal.
+                Sign in with Google to sync across devices.
               </p>
             </div>
           </div>

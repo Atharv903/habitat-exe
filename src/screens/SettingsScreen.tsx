@@ -159,7 +159,7 @@ export const SettingsScreen: React.FC = () => {
               onChange={(e) => void saveSettings({ crtEnabled: e.target.checked })}
               style={{ width: 20, height: 20 }}
             />
-            <span>Enable CRT scanlines & liminal atmosphere effects</span>
+            <span>CRT scanlines & atmosphere</span>
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
             <input
@@ -168,7 +168,7 @@ export const SettingsScreen: React.FC = () => {
               onChange={(e) => void saveSettings({ soundEnabled: e.target.checked })}
               style={{ width: 20, height: 20 }}
             />
-            <span>Enable retro PC speaker sounds</span>
+            <span>Retro sound effects</span>
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
             <input
@@ -177,7 +177,7 @@ export const SettingsScreen: React.FC = () => {
               onChange={(e) => void saveSettings({ reduceMotion: e.target.checked })}
               style={{ width: 20, height: 20 }}
             />
-            <span>Reduce motion (disable flicker, dust drift & animations)</span>
+            <span>Reduce motion</span>
           </label>
         </div>
       </Window>

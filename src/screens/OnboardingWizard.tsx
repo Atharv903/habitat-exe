@@ -119,8 +119,7 @@ export const OnboardingWizard: React.FC = () => {
                     Welcome to HABITAT.EXE Setup
                   </h1>
                   <p style={{ margin: 0, fontSize: 13 }}>
-                    This wizard prepares your personal habit terminal. Your check-ins
-                    are stored locally for offline use and synced when online.
+                    Configure your theme, rollover hour, and starter habits.
                   </p>
                 </div>
               </div>
@@ -152,7 +151,7 @@ export const OnboardingWizard: React.FC = () => {
               </div>
 
               <RetroSelect
-                label="Day rolls over at (for late-night check-ins)"
+                label="Day rolls over at"
                 value={settings.rolloverHour}
                 onChange={(e) =>
                   void saveSettings({ rolloverHour: Number(e.target.value) })
@@ -170,7 +169,7 @@ export const OnboardingWizard: React.FC = () => {
           {step === 3 && (
             <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
               <p style={{ margin: 0, fontSize: 13 }}>
-                Select optional starter habits to populate your corridor:
+                Starter habits (optional):
               </p>
               {STARTER_HABITS.map((s) => (
                 <label

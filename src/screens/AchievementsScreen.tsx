@@ -20,10 +20,6 @@ export const AchievementsScreen: React.FC = () => {
         title={`System Milestones (${unlockedAchievements.length}/${ACHIEVEMENTS.length})`}
         icon="trophy"
       >
-        <p style={{ marginTop: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-          Quiet system messages recorded when persistence thresholds are met.
-        </p>
-
         <div
           style={{
             display: 'grid',
