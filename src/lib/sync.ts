@@ -132,6 +132,7 @@ export function startUserSync(uid: string, isPreview = false): () => void {
 
   if (isPreview) {
     loadPreviewStoreFromLocal();
+    store.setInitialSyncReady(true);
     const onStorage = (e: StorageEvent) => {
       if (e.key === PREVIEW_STORAGE_KEY) {
         loadPreviewStoreFromLocal();
@@ -156,7 +157,16 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   }
 
   const { db } = services;
+  store.setInitialSyncReady(false);
   store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
+
+  let habitsLoaded = false;
+  let settingsLoaded = false;
+  const maybeMarkReady = () => {
+    if (habitsLoaded && settingsLoaded) {
+      useHabitatStore.getState().setInitialSyncReady(true);
+    }
+  };
 
   const unsubHabits = onSnapshot(
     collection(db, 'users', uid, 'habits'),
@@ -192,6 +202,8 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       });
 
       useHabitatStore.getState().setHabits(next);
+      habitsLoaded = true;
+      maybeMarkReady();
       if (snap.metadata.hasPendingWrites) {
         useHabitatStore
           .getState()
@@ -199,6 +211,8 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       }
     },
     (err) => {
+      habitsLoaded = true;
+      maybeMarkReady();
       useHabitatStore.getState().setSyncState('error', err.message);
     }
   );
@@ -233,6 +247,8 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       useHabitatStore.getState().setCompletions(next);
     },
     (err) => {
+      habitsLoaded = true;
+      maybeMarkReady();
       useHabitatStore.getState().setSyncState('error', err.message);
     }
   );
@@ -240,6 +256,8 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   const unsubSettings = onSnapshot(
     doc(db, 'users', uid, 'settings', 'preferences'),
     (snap) => {
+      settingsLoaded = true;
+      maybeMarkReady();
       if (!snap.exists()) return;
       const data = snap.data();
       const remoteUpdated = readTimestampMs(data.updatedAt, 0);
@@ -252,6 +270,8 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       }
     },
     (err) => {
+      habitsLoaded = true;
+      maybeMarkReady();
       useHabitatStore.getState().setSyncState('error', err.message);
     }
   );

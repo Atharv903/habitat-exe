@@ -69,6 +69,7 @@ const AppShell: React.FC = () => {
   const {
     user,
     authReady,
+    initialSyncReady,
     habits,
     completions,
     unlockedAchievements,
@@ -245,6 +246,14 @@ const AppShell: React.FC = () => {
       <div className="desktop-stage">
         <LoginDialog />
         <BalloonToastStack toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    );
+  }
+
+  if (!initialSyncReady) {
+    return (
+      <div className="desktop-stage">
+        <LoadingDialog message="Please wait... synchronizing hallway records." />
       </div>
     );
   }

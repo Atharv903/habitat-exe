@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
 interface HabitatStore {
   user: AuthUserSummary | null;
   authReady: boolean;
+  initialSyncReady: boolean;
   syncState: SyncState;
   lastSyncError: string | null;
   habits: Habit[];
@@ -41,6 +42,7 @@ interface HabitatStore {
 
   setUser: (user: AuthUserSummary | null) => void;
   setAuthReady: (ready: boolean) => void;
+  setInitialSyncReady: (ready: boolean) => void;
   setSyncState: (state: SyncState, error?: string | null) => void;
   setHabits: (habits: Habit[]) => void;
   upsertHabitLocal: (habit: Habit) => void;
@@ -58,6 +60,7 @@ interface HabitatStore {
 export const useHabitatStore = create<HabitatStore>((set) => ({
   user: null,
   authReady: false,
+  initialSyncReady: false,
   syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced',
   lastSyncError: null,
   habits: [],
@@ -68,6 +71,7 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
 
   setUser: (user) => set({ user }),
   setAuthReady: (authReady) => set({ authReady }),
+  setInitialSyncReady: (initialSyncReady) => set({ initialSyncReady }),
   setSyncState: (syncState, lastSyncError = null) =>
     set({ syncState, lastSyncError }),
   setHabits: (habits) =>
@@ -133,5 +137,6 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
       completions: {},
       unlockedAchievements: [],
       settings: DEFAULT_SETTINGS,
+      initialSyncReady: false,
     }),
 }));
