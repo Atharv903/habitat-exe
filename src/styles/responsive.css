@@ -1,0 +1,102 @@
+/* Mobile-first responsive shell & desktop monitor frame */
+
+.desktop-stage {
+  min-height: 100dvh;
+  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: calc(var(--taskbar-h) + env(safe-area-inset-bottom, 0px));
+}
+
+.monitor-frame {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  position: relative;
+  z-index: var(--z-app);
+  min-width: 0;
+}
+
+.monitor-screen {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Tablet and Desktop: centered CRT/LCD monitor bezel on the teal desktop */
+@media (min-width: 768px) {
+  .desktop-stage {
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 20px;
+    padding-bottom: calc(var(--taskbar-h) + 20px);
+  }
+
+  .monitor-frame {
+    width: min(920px, calc(100vw - 32px));
+    flex: initial;
+    background: #2f312c;
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow:
+      inset 2px 2px 0 #55594f,
+      inset -2px -2px 0 #181a17,
+      0 14px 36px rgba(0, 0, 0, 0.45);
+  }
+
+  .monitor-screen {
+    background: rgba(0, 0, 0, 0.14);
+    padding: 10px;
+    box-shadow: inset 2px 2px 8px rgba(0, 0, 0, 0.55);
+    min-height: calc(100dvh - 160px);
+  }
+}
+
+/* Compact taskbar on narrow mobile viewports so Start + all 4 tabs + tray fit cleanly from 320px up */
+@media (max-width: 520px) {
+  .taskbar-tab__label {
+    display: none;
+  }
+
+  .taskbar-tab {
+    padding: 4px 6px;
+  }
+
+  .start-btn {
+    padding: 4px 6px;
+    font-size: 14px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 400px) {
+  .taskbar__tray-ampm {
+    display: none;
+  }
+
+  .taskbar__tray {
+    padding: 4px 5px;
+    gap: 3px;
+  }
+}
+
+@media (max-width: 359px) {
+  .start-btn__label {
+    display: none;
+  }
+
+  .start-btn {
+    min-width: 44px;
+    padding: 4px;
+    justify-content: center;
+  }
+}

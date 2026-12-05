@@ -1,0 +1,169 @@
+/* Liminal-space atmosphere layers, time-of-day tinting, and optional CRT effects */
+
+.liminal-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-backdrop);
+  overflow: hidden;
+}
+
+/* Faint ceiling-tile grid + subtle carpet stipple */
+.liminal-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.14;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+    radial-gradient(rgba(0, 0, 0, 0.22) 1px, transparent 0);
+  background-size: 64px 64px, 64px 64px, 4px 4px;
+}
+
+/* Time-of-day ambient tint */
+.liminal-tint {
+  position: absolute;
+  inset: 0;
+  transition: background-color 800ms ease;
+}
+
+[data-time-mood='dawn'] .liminal-tint {
+  background: radial-gradient(circle at 50% 20%, rgba(186, 214, 247, 0.16), transparent 70%);
+}
+
+[data-time-mood='noon'] .liminal-tint {
+  background: radial-gradient(circle at 50% 15%, rgba(238, 232, 205, 0.12), transparent 72%);
+}
+
+[data-time-mood='dusk'] .liminal-tint {
+  background: radial-gradient(circle at 50% 20%, rgba(235, 168, 92, 0.15), transparent 72%);
+}
+
+[data-time-mood='night'] .liminal-tint {
+  background: radial-gradient(circle at 50% 20%, rgba(30, 50, 75, 0.22), rgba(0, 0, 0, 0.28) 80%);
+}
+
+[data-time-mood='empty'] .liminal-tint {
+  background: radial-gradient(circle at 50% 18%, rgba(216, 224, 184, 0.18), rgba(10, 22, 12, 0.35) 82%);
+}
+
+/* Gentle radial vignette */
+.liminal-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 55%,
+    rgba(0, 0, 0, 0.34) 100%
+  );
+}
+
+/* Subtle fluorescent flicker (max 1 dip every 22s) */
+@keyframes fluorescent-hum {
+  0%, 94%, 96.5%, 100% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 0.91;
+  }
+  96% {
+    opacity: 0.97;
+  }
+}
+
+[data-crt='on']:not([data-reduce-motion='on']) .liminal-flicker {
+  animation: fluorescent-hum 22s infinite;
+}
+
+/* Slow-moving ambient dust particles */
+@keyframes dust-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.15;
+  }
+  50% {
+    transform: translate3d(18px, -24px, 0);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(-10px, -48px, 0);
+    opacity: 0.15;
+  }
+}
+
+.liminal-dust {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: rgba(255, 255, 240, 0.55);
+  border-radius: 0;
+  animation: dust-drift 18s linear infinite;
+}
+
+/* CRT scanline + subtle grain overlay */
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-crt);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.09) 0px,
+      rgba(0, 0, 0, 0.09) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  box-shadow: inset 0 0 42px rgba(51, 255, 102, 0.06);
+}
+
+/* Subtle chromatic aberration on active window titles when CRT is enabled */
+[data-crt='on'] .retro-titlebar__title {
+  text-shadow:
+    -0.6px 0 rgba(255, 60, 60, 0.35),
+    0.6px 0 rgba(60, 220, 255, 0.35);
+}
+
+/* Ambient banner bar */
+.ambient-bar {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-well);
+  box-shadow: var(--bevel-inset);
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Boot screen */
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-boot);
+  background: #070a07;
+  color: #33ff66;
+  font-family: var(--font-mono);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liminal-dust,
+  .liminal-flicker {
+    animation: none !important;
+  }
+  .liminal-tint {
+    transition: none !important;
+  }
+}
+
+[data-reduce-motion='on'] .liminal-dust,
+[data-reduce-motion='on'] .liminal-flicker {
+  animation: none !important;
+}

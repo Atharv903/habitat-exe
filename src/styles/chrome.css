@@ -1,0 +1,580 @@
+/* Early 2000s desktop chrome, beveled 3D borders, chunky scrollbars, and retro widgets */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-desktop);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Chunky retro scrollbars */
+* {
+  scrollbar-width: auto;
+  scrollbar-color: var(--bg-window) var(--bg-well);
+}
+
+*::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--bg-well);
+  box-shadow: inset 1px 1px 0 var(--border-shadow);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--bg-window);
+  box-shadow: var(--bevel-outset);
+}
+
+*::-webkit-scrollbar-button {
+  background: var(--bg-window);
+  box-shadow: var(--bevel-outset);
+  height: 14px;
+  width: 14px;
+}
+
+/* Dotted focus outline for keyboard accessibility */
+:focus-visible {
+  outline: 2px dotted var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Pixel art rendering */
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Window Chrome */
+.retro-window {
+  background: var(--bg-window);
+  box-shadow: var(--bevel-outset);
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.retro-titlebar {
+  background: linear-gradient(90deg, var(--title-start) 0%, var(--title-end) 100%);
+  color: var(--title-text);
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  user-select: none;
+}
+
+.retro-titlebar--inactive {
+  background: linear-gradient(
+    90deg,
+    var(--title-inactive-start) 0%,
+    var(--title-inactive-end) 100%
+  );
+}
+
+.retro-titlebar__left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.retro-titlebar__title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-titlebar__controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.retro-title-btn {
+  width: 22px;
+  height: 20px;
+  min-width: 22px;
+  min-height: 20px;
+  padding: 0;
+  border: none;
+  background: var(--bg-window);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-outset);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.retro-title-btn:active {
+  box-shadow: var(--bevel-pressed);
+  transform: translate(1px, 1px);
+}
+
+.retro-window__body {
+  padding: var(--space-3);
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+/* Sunken wells & panels */
+.retro-sunken {
+  background: var(--bg-sunken);
+  box-shadow: var(--bevel-inset);
+  padding: var(--space-2);
+}
+
+.retro-well {
+  background: var(--bg-well);
+  box-shadow: var(--bevel-inset);
+  padding: var(--space-2);
+}
+
+.retro-groupbox {
+  border: 1px solid var(--border-shadow);
+  box-shadow: 1px 1px 0 var(--border-light);
+  padding: var(--space-3);
+  margin: var(--space-2) 0;
+  position: relative;
+}
+
+.retro-groupbox__legend {
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0 6px;
+  color: var(--text-primary);
+}
+
+/* Win98/XP style buttons — minimum 44x44 touch target for main controls */
+.retro-btn {
+  appearance: none;
+  border: none;
+  background: var(--bg-window);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-outset);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  user-select: none;
+}
+
+.retro-btn:active:not(:disabled),
+.retro-btn--pressed {
+  box-shadow: var(--bevel-pressed);
+  padding: 9px 13px 7px 15px;
+}
+
+.retro-btn:disabled {
+  color: var(--border-shadow);
+  text-shadow: 1px 1px 0 var(--border-light);
+  cursor: not-allowed;
+}
+
+.retro-btn--primary {
+  outline: 1px solid var(--border-dark);
+  outline-offset: -4px;
+}
+
+.retro-btn--danger {
+  color: var(--danger-red);
+}
+
+.retro-btn--compact {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+/* Inputs — always >= 16px to prevent iOS Safari zoom on focus */
+.retro-input,
+.retro-select,
+.retro-textarea {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 8px 10px;
+  border: none;
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-inset);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.retro-textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.retro-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+}
+
+/* Segmented installer-style progress bar */
+.retro-progress {
+  width: 100%;
+  height: 22px;
+  background: var(--bg-sunken);
+  box-shadow: var(--bevel-inset);
+  padding: 3px;
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.retro-progress__block {
+  flex: 1;
+  background: var(--progress-blue);
+  min-width: 6px;
+}
+
+.retro-progress__block--empty {
+  background: transparent;
+}
+
+/* Headings & stats */
+.retro-h1,
+.retro-h2,
+.retro-h3 {
+  font-family: var(--font-display);
+  margin: 0;
+  line-height: 1.15;
+}
+
+.retro-h1 {
+  font-size: 26px;
+}
+
+.retro-h2 {
+  font-size: 21px;
+}
+
+.retro-h3 {
+  font-size: 18px;
+}
+
+.mono-stat {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dialog / Bottom-Sheet Modal */
+.retro-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--space-2);
+  padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-modal);
+}
+
+.retro-modal-dialog {
+  width: 100%;
+  max-width: 480px;
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+
+@media (min-width: 640px) {
+  .retro-modal-backdrop {
+    align-items: center;
+    padding: var(--space-4);
+  }
+}
+
+.retro-dialog-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.retro-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: var(--space-4);
+}
+
+/* System-tray balloon notification */
+.balloon-stack {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--taskbar-h) + 12px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: var(--z-toast);
+  max-width: calc(100vw - 24px);
+  width: 310px;
+  pointer-events: none;
+}
+
+.balloon-toast {
+  pointer-events: auto;
+  background: #ffffe1;
+  color: #111111;
+  border: 1px solid #000000;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+  padding: 10px 12px;
+  position: relative;
+}
+
+[data-theme='terminal'] .balloon-toast {
+  background: #0d1d0d;
+  color: #33ff66;
+  border-color: #33ff66;
+}
+
+.balloon-toast__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.balloon-toast__close {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  width: 24px;
+  height: 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Taskbar & Start Menu */
+.taskbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--taskbar-h) + env(safe-area-inset-bottom, 0px));
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-taskbar);
+  box-shadow:
+    inset 0 1px 0 var(--border-light),
+    inset 0 2px 0 var(--border-mid);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: var(--z-taskbar);
+}
+
+.start-btn {
+  appearance: none;
+  border: none;
+  min-height: 44px;
+  padding: 4px 8px;
+  background: linear-gradient(180deg, var(--start-green-top), var(--start-green-bottom));
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  box-shadow: var(--bevel-outset);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.start-btn:active,
+.start-btn--open {
+  box-shadow: var(--bevel-pressed);
+}
+
+.taskbar__tabs {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.taskbar__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.taskbar-tab {
+  appearance: none;
+  border: none;
+  background: var(--bg-window);
+  color: var(--text-primary);
+  box-shadow: var(--bevel-outset);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 8px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.taskbar-tab--active {
+  box-shadow: var(--bevel-inset);
+  background: var(--bg-well);
+  font-weight: 700;
+}
+
+.taskbar__tray {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  min-height: 44px;
+  background: var(--bg-well);
+  box-shadow: var(--bevel-inset);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.start-menu {
+  position: fixed;
+  left: 6px;
+  bottom: calc(var(--taskbar-h) + 4px + env(safe-area-inset-bottom, 0px));
+  width: min(290px, calc(100vw - 12px));
+  max-height: calc(100dvh - var(--taskbar-h) - 24px);
+  overflow-y: auto;
+  background: var(--bg-menu);
+  box-shadow: var(--bevel-outset);
+  padding: 3px;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  z-index: var(--z-menu);
+}
+
+.start-menu__spine {
+  background: linear-gradient(180deg, var(--title-start), var(--title-end));
+  color: var(--title-text);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  padding: 10px 4px;
+  display: flex;
+  align-items: center;
+}
+
+.start-menu__items {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  gap: 2px;
+}
+
+.start-menu__item {
+  width: 100%;
+  min-height: var(--touch-min);
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.start-menu__item:hover,
+.start-menu__item:focus-visible {
+  background: var(--bg-selection);
+  color: var(--text-selection);
+}
+
+.start-menu__divider {
+  height: 2px;
+  margin: 4px 2px;
+  border-top: 1px solid var(--border-shadow);
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* Utility badges & pills */
+.retro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  background: var(--bg-well);
+  box-shadow: var(--bevel-inset);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

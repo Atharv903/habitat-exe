@@ -1,0 +1,91 @@
+/* Three selectable visual themes maintaining WCAG AA body contrast */
+
+[data-theme='teal'] {
+  --bg-desktop: #008080;
+  --bg-window: #c0c0c0;
+  --bg-surface: #ffffff;
+  --bg-sunken: #ffffff;
+  --bg-well: #d4d0c8;
+  --bg-taskbar: #c0c0c0;
+  --bg-menu: #c0c0c0;
+  --bg-selection: #000080;
+  --text-selection: #ffffff;
+
+  --title-start: #000080;
+  --title-end: #1084d0;
+  --title-text: #ffffff;
+
+  --text-primary: #111111;
+  --text-secondary: #2d2d2d;
+  --text-muted: #4b4b4b;
+  --text-link: #0000aa;
+
+  --border-light: #ffffff;
+  --border-mid: #dfdfdf;
+  --border-shadow: #808080;
+  --border-dark: #404040;
+  --focus-ring: #000000;
+  --progress-blue: #000080;
+}
+
+[data-theme='terminal'] {
+  --bg-desktop: #050805;
+  --bg-window: #0d160d;
+  --bg-surface: #0a110a;
+  --bg-sunken: #060b06;
+  --bg-well: #111f11;
+  --bg-taskbar: #0c140c;
+  --bg-menu: #0e180e;
+  --bg-selection: #33ff66;
+  --text-selection: #050a05;
+
+  --title-start: #0d2b14;
+  --title-end: #1b6e32;
+  --title-text: #d8ffe2;
+
+  --text-primary: #33ff66;
+  --text-secondary: #8bffa8;
+  --text-muted: #5dc97a;
+  --text-link: #7aff9e;
+
+  --border-light: #35b856;
+  --border-mid: #237538;
+  --border-shadow: #133b1d;
+  --border-dark: #061409;
+  --focus-ring: #a6ffbd;
+  --progress-blue: #33ff66;
+
+  --start-green-top: #1d6f32;
+  --start-green-bottom: #0e421b;
+  --danger-red: #ff6b6b;
+  --warn-amber: #ffd166;
+  --success-green: #33ff66;
+}
+
+[data-theme='fluorescent'] {
+  --bg-desktop: #5f6f7a;
+  --bg-window: #e4e1cf;
+  --bg-surface: #f7f6ec;
+  --bg-sunken: #faf9f2;
+  --bg-well: #d8e0b8;
+  --bg-taskbar: #ddd9c5;
+  --bg-menu: #e4e1cf;
+  --bg-selection: #3b4b59;
+  --text-selection: #f7f6ec;
+
+  --title-start: #3c4b57;
+  --title-end: #6d818e;
+  --title-text: #f7f6ec;
+
+  --text-primary: #1a1f1c;
+  --text-secondary: #2e3631;
+  --text-muted: #4b544e;
+  --text-link: #26486b;
+
+  --border-light: #fcfbf3;
+  --border-mid: #ebe8d8;
+  --border-shadow: #92907e;
+  --border-dark: #4c4b40;
+  --focus-ring: #1a1f1c;
+  --progress-blue: #3c4b57;
+}

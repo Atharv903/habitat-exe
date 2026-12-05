@@ -1,0 +1,96 @@
+/* Core design tokens for HABITAT.EXE */
+:root {
+  /* Palette primitives */
+  --chrome-grey: #c0c0c0;
+  --chrome-light: #dfdfdf;
+  --highlight: #ffffff;
+  --shadow: #808080;
+  --dark-shadow: #404040;
+  --ink-black: #111111;
+
+  --title-start: #000080;
+  --title-end: #1084d0;
+  --title-text: #ffffff;
+  --title-inactive-start: #7f7f7f;
+  --title-inactive-end: #b0b0b0;
+
+  --desktop-teal: #008080;
+  --crt-green: #33ff66;
+  --crt-bg: #0a0f0a;
+  --fluorescent-pale: #d8e0b8;
+  --carpet-grey: #5f6f7a;
+
+  --start-green-top: #3c9d3c;
+  --start-green-bottom: #206b20;
+  --progress-blue: #000080;
+  --danger-red: #a80000;
+  --warn-amber: #996600;
+  --success-green: #006b2d;
+
+  /* Semantic theme defaults (overridden by [data-theme] in themes.css) */
+  --bg-desktop: var(--desktop-teal);
+  --bg-window: var(--chrome-grey);
+  --bg-surface: #ffffff;
+  --bg-sunken: #ffffff;
+  --bg-well: #d4d0c8;
+  --bg-taskbar: var(--chrome-grey);
+  --bg-menu: var(--chrome-grey);
+  --bg-selection: #000080;
+  --text-selection: #ffffff;
+
+  --text-primary: #111111;
+  --text-secondary: #333333;
+  --text-muted: #505050;
+  --text-link: #0000aa;
+
+  --border-light: var(--highlight);
+  --border-mid: var(--chrome-light);
+  --border-shadow: var(--shadow);
+  --border-dark: var(--dark-shadow);
+
+  --focus-ring: #000000;
+
+  /* Typography */
+  --font-display: 'Pixelify Sans', 'VT323', monospace;
+  --font-terminal: 'VT323', 'IBM Plex Mono', monospace;
+  --font-body: 'Tahoma', 'Verdana', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+
+  /* Spacing & sizing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --touch-min: 44px;
+  --taskbar-h: 52px;
+
+  /* Bevel shadows */
+  --bevel-outset:
+    inset 1px 1px 0 var(--border-light),
+    inset -1px -1px 0 var(--border-dark),
+    inset 2px 2px 0 var(--border-mid),
+    inset -2px -2px 0 var(--border-shadow);
+
+  --bevel-inset:
+    inset 1px 1px 0 var(--border-dark),
+    inset -1px -1px 0 var(--border-light),
+    inset 2px 2px 0 var(--border-shadow),
+    inset -2px -2px 0 var(--border-mid);
+
+  --bevel-pressed:
+    inset 1px 1px 0 var(--border-dark),
+    inset -1px -1px 0 var(--border-light);
+
+  /* Z-index scale */
+  --z-backdrop: 1;
+  --z-app: 10;
+  --z-taskbar: 40;
+  --z-menu: 60;
+  --z-modal: 80;
+  --z-toast: 100;
+  --z-crt: 120;
+  --z-boot: 200;
+}

@@ -1,0 +1,15 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+
+# Local tools & caches
+.vercel/
+.firebase/
+graphify-out/
+*.log
+.DS_Store
