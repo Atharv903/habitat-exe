@@ -311,6 +311,24 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   };
 }
 
+async function commitWrite(
+  label: string,
+  op: () => Promise<unknown>
+): Promise<void> {
+  try {
+    await op();
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : `${label} failed.`;
+    const store = useHabitatStore.getState();
+    store.setSyncState('error', msg);
+    store.pushToast({
+      title: 'Cloud Sync Error',
+      message: msg,
+      kind: 'error',
+    });
+  }
+}
+
 export async function saveHabit(habit: Habit): Promise<void> {
   const store = useHabitatStore.getState();
   const now = Date.now();
@@ -332,9 +350,11 @@ export async function saveHabit(habit: Habit): Promise<void> {
     ...optimistic,
     updatedAt: serverTimestamp(),
   });
-  await setDoc(doc(services.db, 'users', user.uid, 'habits', habit.id), payload, {
-    merge: true,
-  });
+  await commitWrite('Save habit', () =>
+    setDoc(doc(services.db, 'users', user.uid, 'habits', habit.id), payload, {
+      merge: true,
+    })
+  );
 }
 
 export async function saveHabitOrders(orderedHabits: Habit[]): Promise<void> {
@@ -366,7 +386,7 @@ export async function saveHabitOrders(orderedHabits: Habit[]): Promise<void> {
       { merge: true }
     );
   }
-  await batch.commit();
+  await commitWrite('Reorder habits', () => batch.commit());
 }
 
 export async function deleteHabit(habitId: string): Promise<void> {
@@ -383,7 +403,9 @@ export async function deleteHabit(habitId: string): Promise<void> {
   const services = getFirebaseServices();
   if (!services) return;
   store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
-  await deleteDoc(doc(services.db, 'users', user.uid, 'habits', habitId));
+  await commitWrite('Delete habit', () =>
+    deleteDoc(doc(services.db, 'users', user.uid, 'habits', habitId))
+  );
 }
 
 export async function saveCompletion(completion: Completion): Promise<void> {
@@ -404,10 +426,12 @@ export async function saveCompletion(completion: Completion): Promise<void> {
   if (!services) return;
   store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
 
-  await setDoc(
-    doc(services.db, 'users', user.uid, 'completions', docId),
-    stripUndefined({ ...optimistic, updatedAt: serverTimestamp() }),
-    { merge: true }
+  await commitWrite('Save check-in', () =>
+    setDoc(
+      doc(services.db, 'users', user.uid, 'completions', docId),
+      stripUndefined({ ...optimistic, updatedAt: serverTimestamp() }),
+      { merge: true }
+    )
   );
 }
 
@@ -425,7 +449,9 @@ export async function deleteCompletion(completionId: string): Promise<void> {
   const services = getFirebaseServices();
   if (!services) return;
   store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
-  await deleteDoc(doc(services.db, 'users', user.uid, 'completions', completionId));
+  await commitWrite('Delete check-in', () =>
+    deleteDoc(doc(services.db, 'users', user.uid, 'completions', completionId))
+  );
 }
 
 export async function saveSettings(
@@ -451,10 +477,12 @@ export async function saveSettings(
   if (!services) return;
   store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
 
-  await setDoc(
-    doc(services.db, 'users', user.uid, 'settings', 'preferences'),
-    stripUndefined({ ...next, updatedAt: serverTimestamp() }),
-    { merge: true }
+  await commitWrite('Save settings', () =>
+    setDoc(
+      doc(services.db, 'users', user.uid, 'settings', 'preferences'),
+      stripUndefined({ ...next, updatedAt: serverTimestamp() }),
+      { merge: true }
+    )
   );
 }
 
