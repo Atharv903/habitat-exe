@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Window } from './Window';
 import { RetroButton } from './RetroButton';
 import { PixelIcon } from '../icons/PixelIcon';
+import { soundEngine } from '../../lib/audio/SoundEngine';
 
 interface DialogProps {
   open: boolean;
@@ -35,6 +36,7 @@ export const Dialog: React.FC<DialogProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    soundEngine.play('dialog_open');
     const prevFocus = document.activeElement as HTMLElement | null;
 
     const getFocusable = () =>
@@ -98,11 +100,14 @@ export const Dialog: React.FC<DialogProps> = ({
           {(onConfirm || cancelLabel) && (
             <div className="retro-dialog-actions">
               {cancelLabel && (
-                <RetroButton onClick={onClose}>{cancelLabel}</RetroButton>
+                <RetroButton data-sound="dialog_cancel" onClick={onClose}>
+                  {cancelLabel}
+                </RetroButton>
               )}
               {onConfirm && confirmLabel && (
                 <RetroButton
                   variant={dangerConfirm ? 'danger' : 'primary'}
+                  data-sound={dangerConfirm ? 'dialog_destructive' : 'dialog_confirm'}
                   onClick={onConfirm}
                   disabled={confirmDisabled}
                 >

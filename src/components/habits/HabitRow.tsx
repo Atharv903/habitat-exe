@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RetroButton } from '../retro/RetroButton';
 import { PixelIcon } from '../icons/PixelIcon';
 import { SegmentedProgress } from '../retro/SegmentedProgress';
+import { soundEngine } from '../../lib/audio/SoundEngine';
 import type { Completion, Habit } from '../../types/habitat';
 import type { HabitStreakStats } from '../../lib/streaks';
 
@@ -99,8 +100,14 @@ export const HabitRow: React.FC<HabitRowProps> = ({
       longPressRef.current = null;
     }
     if (swipeX >= 64) {
+      soundEngine.play('swipe_complete', {
+        pitchMultiplier: 0.95 + Math.min(1, swipeX / 96) * 0.25,
+      });
       onQuickComplete();
     } else if (swipeX <= -64) {
+      soundEngine.play('swipe_skip', {
+        pitchMultiplier: 0.95 + Math.min(1, Math.abs(swipeX) / 96) * 0.2,
+      });
       onQuickSkip();
     }
     startXRef.current = null;
@@ -110,8 +117,10 @@ export const HabitRow: React.FC<HabitRowProps> = ({
   const handleToggleTimer = () => {
     if (timerRunning) {
       setTimerRunning(false);
+      soundEngine.play(elapsedSec >= habit.target ? 'timer_finish' : 'button_up');
       onSaveTimerSeconds(elapsedSec, elapsedSec >= habit.target);
     } else {
+      soundEngine.play('timer_start');
       setTimerRunning(true);
     }
   };

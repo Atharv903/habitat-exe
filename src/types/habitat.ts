@@ -96,6 +96,13 @@ export interface Completion {
 export interface UserSettings {
   theme: ThemeVariant;
   soundEnabled: boolean;
+  masterVolume: number; // 0..1 (default 0.6)
+  uiVolume: number; // 0..1
+  feedbackVolume: number; // 0..1
+  ambienceVolume: number; // 0..1
+  ambienceEnabled: boolean; // off by default
+  hapticsEnabled: boolean;
+  reduceAudioIntensity: boolean;
   crtEnabled: boolean;
   reduceMotion: boolean;
   weekStartsOn: 0 | 1; // 0 = Sun, 1 = Mon

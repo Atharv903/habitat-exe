@@ -169,6 +169,15 @@ export const StartMenu: React.FC<StartMenuProps> = ({
           type="button"
           className="start-menu__item"
           role="menuitem"
+          onClick={() => go('/sound-lab')}
+        >
+          <PixelIcon name="terminal" size={16} />
+          <span>Sound Lab</span>
+        </button>
+        <button
+          type="button"
+          className="start-menu__item"
+          role="menuitem"
           onClick={() => {
             onClose();
             onOpenAbout();

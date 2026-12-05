@@ -164,21 +164,131 @@ export const SettingsScreen: React.FC = () => {
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
             <input
               type="checkbox"
-              checked={settings.soundEnabled}
-              onChange={(e) => void saveSettings({ soundEnabled: e.target.checked })}
-              style={{ width: 20, height: 20 }}
-            />
-            <span>Retro sound effects</span>
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
               checked={settings.reduceMotion}
               onChange={(e) => void saveSettings({ reduceMotion: e.target.checked })}
               style={{ width: 20, height: 20 }}
             />
             <span>Reduce motion</span>
           </label>
+        </div>
+      </Window>
+
+      <Window title="Audio & Haptics" icon="star">
+        <div style={{ display: 'grid', gap: 8 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={settings.soundEnabled}
+              onChange={(e) => void saveSettings({ soundEnabled: e.target.checked })}
+              style={{ width: 20, height: 20 }}
+            />
+            <span>Sounds: On / Off</span>
+          </label>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+              gap: 10,
+            }}
+          >
+            <label style={{ fontSize: 13 }}>
+              <div>Master Volume ({Math.round(settings.masterVolume * 100)}%)</div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={settings.masterVolume}
+                onChange={(e) =>
+                  void saveSettings({ masterVolume: Number(e.target.value) })
+                }
+                style={{ width: '100%', minHeight: 36 }}
+              />
+            </label>
+            <label style={{ fontSize: 13 }}>
+              <div>UI Sounds ({Math.round(settings.uiVolume * 100)}%)</div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={settings.uiVolume}
+                onChange={(e) =>
+                  void saveSettings({ uiVolume: Number(e.target.value) })
+                }
+                style={{ width: '100%', minHeight: 36 }}
+              />
+            </label>
+            <label style={{ fontSize: 13 }}>
+              <div>Feedback / Rewards ({Math.round(settings.feedbackVolume * 100)}%)</div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={settings.feedbackVolume}
+                onChange={(e) =>
+                  void saveSettings({ feedbackVolume: Number(e.target.value) })
+                }
+                style={{ width: '100%', minHeight: 36 }}
+              />
+            </label>
+            <label style={{ fontSize: 13 }}>
+              <div>Ambience ({Math.round(settings.ambienceVolume * 100)}%)</div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={settings.ambienceVolume}
+                onChange={(e) =>
+                  void saveSettings({ ambienceVolume: Number(e.target.value) })
+                }
+                style={{ width: '100%', minHeight: 36 }}
+              />
+            </label>
+          </div>
+
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={settings.ambienceEnabled}
+              onChange={(e) =>
+                void saveSettings({ ambienceEnabled: e.target.checked })
+              }
+              style={{ width: 20, height: 20 }}
+            />
+            <span>Liminal office ambience bed (50Hz hum &amp; HVAC)</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={settings.hapticsEnabled}
+              onChange={(e) =>
+                void saveSettings({ hapticsEnabled: e.target.checked })
+              }
+              style={{ width: 20, height: 20 }}
+            />
+            <span>Haptic feedback</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={settings.reduceAudioIntensity}
+              onChange={(e) =>
+                void saveSettings({ reduceAudioIntensity: e.target.checked })
+              }
+              style={{ width: 20, height: 20 }}
+            />
+            <span>Reduce audio intensity (tame swells &amp; reverb)</span>
+          </label>
+
+          <div style={{ marginTop: 4 }}>
+            <RetroButton onClick={() => navigate('/sound-lab')}>
+              Open Sound Lab
+            </RetroButton>
+          </div>
         </div>
       </Window>
 

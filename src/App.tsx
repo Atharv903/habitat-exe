@@ -33,6 +33,8 @@ import { TodayScreen } from './screens/TodayScreen';
 import { BootScreen } from './screens/BootScreen';
 import { LiminalBackdrop } from './components/liminal/LiminalBackdrop';
 import { getTimeMood } from './lib/ambientCopy';
+import { soundEngine } from './lib/audio/SoundEngine';
+import { installGlobalSoundDelegation } from './lib/audio/useSound';
 import type { AchievementDefinition, Habit } from './types/habitat';
 
 const AllHabitsScreen = lazy(() =>
@@ -58,6 +60,9 @@ const WeeklyReviewScreen = lazy(() =>
 );
 const SettingsScreen = lazy(() =>
   import('./screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen }))
+);
+const SoundLabScreen = lazy(() =>
+  import('./screens/SoundLabScreen').then((m) => ({ default: m.SoundLabScreen }))
 );
 
 const PREVIEW_SESSION_KEY = 'habitat_exe_preview_session';
@@ -96,6 +101,32 @@ const AppShell: React.FC = () => {
       return false;
     }
   });
+
+  useEffect(() => {
+    return installGlobalSoundDelegation();
+  }, []);
+
+  useEffect(() => {
+    soundEngine.updateSettings({
+      soundEnabled: settings.soundEnabled,
+      masterVolume: settings.masterVolume,
+      uiVolume: settings.uiVolume,
+      feedbackVolume: settings.feedbackVolume,
+      ambienceVolume: settings.ambienceVolume,
+      ambienceEnabled: settings.ambienceEnabled,
+      hapticsEnabled: settings.hapticsEnabled,
+      reduceAudioIntensity: settings.reduceAudioIntensity,
+    });
+  }, [
+    settings.ambienceEnabled,
+    settings.ambienceVolume,
+    settings.feedbackVolume,
+    settings.hapticsEnabled,
+    settings.masterVolume,
+    settings.reduceAudioIntensity,
+    settings.soundEnabled,
+    settings.uiVolume,
+  ]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
@@ -191,6 +222,7 @@ const AppShell: React.FC = () => {
         unlockedAt: Date.now(),
       });
     }
+    soundEngine.play('achievement');
     setUnlockedDialog(newly[0]);
   }, [
     completions,
@@ -202,6 +234,7 @@ const AppShell: React.FC = () => {
   ]);
 
   const handleSignOut = async () => {
+    soundEngine.play('shutdown');
     if (user?.isPreview) {
       try {
         localStorage.removeItem(PREVIEW_SESSION_KEY);
@@ -288,6 +321,7 @@ const AppShell: React.FC = () => {
               <Route path="/achievements" element={<AchievementsScreen />} />
               <Route path="/weekly-review" element={<WeeklyReviewScreen />} />
               <Route path="/settings" element={<SettingsScreen />} />
+              <Route path="/sound-lab" element={<SoundLabScreen />} />
               <Route path="*" element={<TodayScreen />} />
             </Routes>
           </Suspense>

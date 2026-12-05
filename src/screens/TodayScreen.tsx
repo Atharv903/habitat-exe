@@ -12,7 +12,7 @@ import { HabitRow } from '../components/habits/HabitRow';
 import { CheckInSheet } from '../components/habits/CheckInSheet';
 import { EmptyScene } from '../components/liminal/EmptyScene';
 import { getAmbientPhrase } from '../lib/ambientCopy';
-import { playCheckInChime } from '../lib/sound';
+import { soundEngine } from '../lib/audio/SoundEngine';
 import type { Habit } from '../types/habitat';
 
 export const TodayScreen: React.FC = () => {
@@ -75,20 +75,34 @@ export const TodayScreen: React.FC = () => {
     const docId = `${habit.id}_${effectiveDate}`;
     const existing = completions[docId];
     if (existing?.status === 'completed') {
+      soundEngine.play('habit_undo');
       await deleteCompletion(docId);
       return;
     }
-    playCheckInChime(settings.soundEnabled);
-    await saveCompletion({
-      id: docId,
-      habitId: habit.id,
-      date: effectiveDate,
-      status: 'completed',
-      value: habit.type === 'boolean' ? 1 : habit.target,
-      note: existing?.note,
-      mood: existing?.mood,
-      updatedAt: Date.now(),
-    });
+    soundEngine.play('habit_complete');
+    const nextCompletions = {
+      ...completions,
+      [docId]: {
+        id: docId,
+        habitId: habit.id,
+        date: effectiveDate,
+        status: 'completed' as const,
+        value: habit.type === 'boolean' ? 1 : habit.target,
+        note: existing?.note,
+        mood: existing?.mood,
+        updatedAt: Date.now(),
+      },
+    };
+    const nextStats = computeHabitStats(
+      habit,
+      nextCompletions,
+      effectiveDate,
+      settings.weekStartsOn
+    );
+    if ([7, 30, 100].includes(nextStats.currentStreak)) {
+      soundEngine.play('streak_milestone');
+    }
+    await saveCompletion(nextCompletions[docId]);
   };
 
   const handleQuickSkip = async (habit: Habit) => {

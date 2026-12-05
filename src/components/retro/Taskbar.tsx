@@ -78,6 +78,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
         aria-expanded={startOpen}
         aria-haspopup="menu"
         aria-label="Start menu"
+        data-sound={startOpen ? 'menu_close' : 'menu_open'}
         onClick={onToggleStart}
       >
         <PixelIcon name="computer" size={16} />
@@ -97,6 +98,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className={`taskbar-tab ${isActive ? 'taskbar-tab--active' : ''}`}
               aria-current={isActive ? 'page' : undefined}
               aria-label={item.label}
+              data-sound="tab"
               onClick={() => onNavigate(item.path)}
             >
               <PixelIcon name={item.icon} size={16} />

@@ -10,6 +10,7 @@ import { RetroInput, RetroSelect } from '../components/retro/RetroInput';
 import { Dialog } from '../components/retro/Dialog';
 import { PixelIcon } from '../components/icons/PixelIcon';
 import { EmptyScene } from '../components/liminal/EmptyScene';
+import { soundEngine } from '../lib/audio/SoundEngine';
 import type { Habit } from '../types/habitat';
 
 type SortMode = 'manual' | 'name' | 'streak';
@@ -71,6 +72,7 @@ export const AllHabitsScreen: React.FC = () => {
     const idx = habits.findIndex((h) => h.id === habitId);
     const targetIdx = idx + dir;
     if (idx < 0 || targetIdx < 0 || targetIdx >= habits.length) return;
+    soundEngine.play('reorder_drop');
     const copy = [...habits];
     const [moved] = copy.splice(idx, 1);
     copy.splice(targetIdx, 0, moved);
@@ -82,6 +84,7 @@ export const AllHabitsScreen: React.FC = () => {
     const fromIdx = habits.findIndex((h) => h.id === dragId);
     const toIdx = habits.findIndex((h) => h.id === targetId);
     if (fromIdx < 0 || toIdx < 0) return;
+    soundEngine.play('reorder_drop');
     const copy = [...habits];
     const [moved] = copy.splice(fromIdx, 1);
     copy.splice(toIdx, 0, moved);
@@ -206,7 +209,10 @@ export const AllHabitsScreen: React.FC = () => {
             <div
               key={habit.id}
               draggable={sortBy === 'manual'}
-              onDragStart={() => setDragId(habit.id)}
+              onDragStart={() => {
+                soundEngine.play('reorder_pickup');
+                setDragId(habit.id);
+              }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => void handleDropOn(habit.id)}
             >

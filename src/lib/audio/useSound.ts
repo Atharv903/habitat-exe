@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useState } from 'react';
+import { soundEngine, type PlayOptions } from './SoundEngine';
+import type { SoundId } from './recipes';
+
+export function useSound() {
+  const [ready, setReady] = useState(soundEngine.isReady());
+
+  useEffect(() => {
+    if (ready) return;
+    let active = true;
+    soundEngine.warmUp().then(() => {
+      if (active) setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ready]);
+
+  const play = useCallback((id: SoundId, opts?: PlayOptions) => {
+    soundEngine.play(id, opts);
+  }, []);
+
+  const unlock = useCallback(() => soundEngine.unlock(), []);
+
+  return { play, unlock, ready };
+}
+
+/**
+ * Global delegated listener for UI sounds via `data-sound="..."` attributes
+ * with sensible defaults for buttons, checkboxes, selects, sliders, and inputs.
+ */
+export function installGlobalSoundDelegation(): () => void {
+  let downTime = 0;
+  let downX = 0;
+  let downTarget: HTMLElement | null = null;
+  let lastSliderTick = 0;
+
+  const unlockOnGesture = () => {
+    void soundEngine.unlock();
+  };
+
+  const resolveControl = (target: EventTarget | null): HTMLElement | null => {
+    if (!(target instanceof HTMLElement)) return null;
+    return target.closest(
+      '[data-sound], button, a[href], input, select, textarea, [role="menuitem"], [role="tab"]'
+    );
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    unlockOnGesture();
+    const el = resolveControl(e.target);
+    if (!el) return;
+
+    downTime = performance.now();
+    downX = e.clientX;
+    downTarget = el;
+
+    if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') {
+      soundEngine.play('disabled', { clientX: e.clientX });
+      return;
+    }
+
+    const attr = el.getAttribute('data-sound');
+    if (attr === 'none') return;
+    if (attr === 'primary') {
+      soundEngine.play('primary_down', { clientX: e.clientX });
+      return;
+    }
+    if (attr === 'tab') {
+      soundEngine.play('tab_switch', { clientX: e.clientX });
+      return;
+    }
+    if (attr && attr !== 'default') {
+      soundEngine.play(attr as SoundId, { clientX: e.clientX });
+      return;
+    }
+
+    if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'menuitem') {
+      const isPrimary = el.classList.contains('retro-btn--primary');
+      soundEngine.play(isPrimary ? 'primary_down' : 'button_down', {
+        clientX: e.clientX,
+      });
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!downTarget) return;
+    const el = downTarget;
+    downTarget = null;
+    if ((el as HTMLButtonElement).disabled) return;
+
+    const attr = el.getAttribute('data-sound');
+    if (attr === 'none' || attr === 'tab') return;
+
+    const elapsed = Math.max(20, performance.now() - downTime);
+    const dist = Math.abs(e.clientX - downX);
+    const velocity = Math.max(0.75, Math.min(1.3, 120 / elapsed + dist * 0.002));
+
+    if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'menuitem') {
+      const isPrimary = el.classList.contains('retro-btn--primary') || attr === 'primary';
+      soundEngine.play(isPrimary ? 'primary_up' : 'button_up', {
+        clientX: e.clientX,
+        velocity,
+        skipHaptic: true,
+      });
+    }
+  };
+
+  const onChange = (e: Event) => {
+    const el = e.target;
+    if (!(el instanceof HTMLElement)) return;
+    if (el instanceof HTMLInputElement && el.type === 'checkbox') {
+      soundEngine.play(el.checked ? 'checkbox_on' : 'checkbox_off');
+    } else if (el instanceof HTMLSelectElement) {
+      soundEngine.play('tab_switch');
+    }
+  };
+
+  const onInput = (e: Event) => {
+    const el = e.target;
+    if (el instanceof HTMLInputElement && el.type === 'range') {
+      const now = performance.now();
+      if (now - lastSliderTick < 40) return;
+      lastSliderTick = now;
+      const min = Number(el.min) || 0;
+      const max = Number(el.max) || 100;
+      const val = Number(el.value) || 0;
+      const norm = max > min ? (val - min) / (max - min) : 0.5;
+      soundEngine.play('slider_tick', {
+        pitchMultiplier: 0.8 + norm * 0.5,
+        skipHaptic: true,
+      });
+    } else if (
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLTextAreaElement
+    ) {
+      if (el.type !== 'checkbox' && el.type !== 'range' && el.type !== 'file') {
+        soundEngine.play('key_tick', { skipHaptic: true });
+      }
+    }
+  };
+
+  const onFocusIn = (e: FocusEvent) => {
+    const el = e.target;
+    if (
+      el instanceof HTMLInputElement &&
+      el.type !== 'checkbox' &&
+      el.type !== 'range' &&
+      el.type !== 'file'
+    ) {
+      soundEngine.play('input_focus', { skipHaptic: true });
+    } else if (el instanceof HTMLTextAreaElement) {
+      soundEngine.play('input_focus', { skipHaptic: true });
+    }
+  };
+
+  const onKeyDown = () => {
+    unlockOnGesture();
+  };
+
+  document.addEventListener('pointerdown', onPointerDown, { passive: true });
+  document.addEventListener('pointerup', onPointerUp, { passive: true });
+  document.addEventListener('change', onChange, { passive: true });
+  document.addEventListener('input', onInput, { passive: true });
+  document.addEventListener('focusin', onFocusIn, { passive: true });
+  document.addEventListener('keydown', onKeyDown, { passive: true });
+
+  return () => {
+    document.removeEventListener('pointerdown', onPointerDown);
+    document.removeEventListener('pointerup', onPointerUp);
+    document.removeEventListener('change', onChange);
+    document.removeEventListener('input', onInput);
+    document.removeEventListener('focusin', onFocusIn);
+    document.removeEventListener('keydown', onKeyDown);
+  };
+}

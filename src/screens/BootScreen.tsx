@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { SegmentedProgress } from '../components/retro/SegmentedProgress';
 import { RetroButton } from '../components/retro/RetroButton';
-import { playBootChime } from '../lib/sound';
+import { soundEngine } from '../lib/audio/SoundEngine';
 
 interface BootScreenProps {
   soundEnabled: boolean;
@@ -12,6 +12,7 @@ const BOOT_LINES = [
   'HABITAT BIOS v2.000 (Build 0400)',
   'Checking 640K conventional hallway memory... OK',
   'Mounting IndexedDB offline volume... OK',
+  'Loading audio drivers... OK',
   'Fluorescent ballast calibration... 60Hz steady',
   'Starting HABITAT.EXE...',
 ];
@@ -23,7 +24,8 @@ export const BootScreen: React.FC<BootScreenProps> = ({
   const [progress, setProgress] = useState(10);
 
   useEffect(() => {
-    playBootChime(soundEnabled);
+    void soundEngine.warmUp();
+
     const interval = window.setInterval(() => {
       setProgress((prev) => {
         if (prev >= 100) {
@@ -34,18 +36,29 @@ export const BootScreen: React.FC<BootScreenProps> = ({
       });
     }, 280);
 
-    const doneTimer = window.setTimeout(onFinish, 1650);
+    const handleGestureUnlock = () => {
+      void soundEngine.unlock().then(() => {
+        if (soundEnabled) {
+          soundEngine.play('boot');
+        }
+      });
+    };
+
+    const doneTimer = window.setTimeout(onFinish, 1750);
     const onKey = (e: KeyboardEvent) => {
+      handleGestureUnlock();
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
         onFinish();
       }
     };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', handleGestureUnlock, { once: true });
 
     return () => {
       window.clearInterval(interval);
       window.clearTimeout(doneTimer);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', handleGestureUnlock);
     };
   }, [onFinish, soundEnabled]);
 
@@ -69,7 +82,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
         <SegmentedProgress value={progress} label="Boot progress" />
         <div style={{ marginTop: 12 }}>
           <RetroButton compact onClick={onFinish}>
-            Skip Boot [ESC]
+            Press any key or tap to start
           </RetroButton>
         </div>
       </div>

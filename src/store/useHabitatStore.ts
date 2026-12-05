@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { playErrorDing } from '../lib/sound';
+import { soundEngine } from '../lib/audio/SoundEngine';
 import type {
   BalloonToastItem,
   Completion,
@@ -18,7 +19,14 @@ export interface AuthUserSummary {
 
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: 'teal',
-  soundEnabled: false,
+  soundEnabled: true,
+  masterVolume: 0.6,
+  uiVolume: 0.85,
+  feedbackVolume: 0.95,
+  ambienceVolume: 0.5,
+  ambienceEnabled: false,
+  hapticsEnabled: true,
+  reduceAudioIntensity: false,
   crtEnabled: true,
   reduceMotion: false,
   weekStartsOn: 1,
@@ -73,7 +81,14 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
   setAuthReady: (authReady) => set({ authReady }),
   setInitialSyncReady: (initialSyncReady) => set({ initialSyncReady }),
   setSyncState: (syncState, lastSyncError = null) =>
-    set({ syncState, lastSyncError }),
+    set((state) => {
+      if (state.syncState !== syncState) {
+        if (syncState === 'offline') soundEngine.play('offline');
+        else if (state.syncState === 'offline' && syncState === 'synced') soundEngine.play('online');
+        else if (state.syncState === 'syncing' && syncState === 'synced') soundEngine.play('sync_tick');
+      }
+      return { syncState, lastSyncError };
+    }),
   setHabits: (habits) =>
     set({ habits: [...habits].sort((a, b) => a.sortOrder - b.sortOrder) }),
   upsertHabitLocal: (habit) =>
