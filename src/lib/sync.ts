@@ -160,11 +160,55 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   store.setInitialSyncReady(false);
   store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
 
+  // Instant local hydration per uid so returning users never wait on network
+  const uidCacheKey = `habitat_uid_cache_${uid}`;
+  try {
+    const cachedRaw = localStorage.getItem(uidCacheKey);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw) as Partial<PreviewSnapshot>;
+      if (Array.isArray(parsed.habits)) store.setHabits(parsed.habits);
+      if (parsed.completions && typeof parsed.completions === 'object') {
+        store.setCompletions(parsed.completions);
+      }
+      if (parsed.settings && typeof parsed.settings === 'object') {
+        store.setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+      }
+      if (Array.isArray(parsed.unlockedAchievements)) {
+        store.setUnlockedAchievements(parsed.unlockedAchievements);
+      }
+      store.setInitialSyncReady(true);
+    }
+  } catch {
+    // Ignore malformed cache
+  }
+
   let habitsLoaded = false;
   let settingsLoaded = false;
   const maybeMarkReady = () => {
     if (habitsLoaded && settingsLoaded) {
       useHabitatStore.getState().setInitialSyncReady(true);
+    }
+  };
+
+  // Never block the UI longer than 1.2s if Firestore handshake is slow/blocked
+  const syncTimeout = window.setTimeout(() => {
+    useHabitatStore.getState().setInitialSyncReady(true);
+  }, 1200);
+
+  const persistUidCache = () => {
+    try {
+      const s = useHabitatStore.getState();
+      localStorage.setItem(
+        uidCacheKey,
+        JSON.stringify({
+          habits: s.habits,
+          completions: s.completions,
+          settings: s.settings,
+          unlockedAchievements: s.unlockedAchievements,
+        })
+      );
+    } catch {
+      // Ignore quota errors
     }
   };
 
@@ -293,6 +337,7 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   );
 
   const unsubInSync = onSnapshotsInSync(db, () => {
+    persistUidCache();
     if (!navigator.onLine) {
       useHabitatStore.getState().setSyncState('offline');
     } else {
@@ -301,6 +346,7 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   });
 
   return () => {
+    window.clearTimeout(syncTimeout);
     window.removeEventListener('online', updateNetworkState);
     window.removeEventListener('offline', updateNetworkState);
     unsubHabits();

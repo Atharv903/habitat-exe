@@ -44,7 +44,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
       });
     };
 
-    const doneTimer = window.setTimeout(onFinish, 1750);
+    const doneTimer = window.setTimeout(onFinish, 1050);
     const onKey = (e: KeyboardEvent) => {
       handleGestureUnlock();
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {

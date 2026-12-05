@@ -107,6 +107,11 @@ export const SettingsScreen: React.FC = () => {
         setUser(null);
       } else {
         await deleteAccountAndAllData(user.uid);
+        try {
+          localStorage.removeItem(`habitat_uid_cache_${user.uid}`);
+        } catch {
+          // Ignore
+        }
         resetData();
         setUser(null);
       }
