@@ -40,10 +40,11 @@ export function installGlobalSoundDelegation(): () => void {
   };
 
   const resolveControl = (target: EventTarget | null): HTMLElement | null => {
-    if (!(target instanceof HTMLElement)) return null;
-    return target.closest(
+    if (!(target instanceof Element)) return null;
+    const hit = target.closest(
       '[data-sound], button, a[href], input, select, textarea, [role="menuitem"], [role="tab"]'
     );
+    return hit instanceof HTMLElement ? hit : null;
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -56,46 +57,61 @@ export function installGlobalSoundDelegation(): () => void {
     downTarget = el;
 
     if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') {
-      soundEngine.play('disabled', { clientX: e.clientX });
+      soundEngine.play('disabled', { clientX: e.clientX, skipHaptic: true });
       return;
     }
 
     const attr = el.getAttribute('data-sound');
     if (attr === 'none') return;
     if (attr === 'primary') {
-      soundEngine.play('primary_down', { clientX: e.clientX });
+      soundEngine.play('primary_down', { clientX: e.clientX, skipHaptic: true });
       return;
     }
     if (attr === 'tab') {
-      soundEngine.play('tab_switch', { clientX: e.clientX });
+      soundEngine.play('tab_switch', { clientX: e.clientX, skipHaptic: true });
       return;
     }
     if (attr && attr !== 'default') {
-      soundEngine.play(attr as SoundId, { clientX: e.clientX });
+      soundEngine.play(attr as SoundId, { clientX: e.clientX, skipHaptic: true });
       return;
     }
 
     const isAmber = soundEngine.getTheme() === 'amber';
     if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'menuitem') {
       if (isAmber && (!attr || attr === 'default' || attr === 'primary' || attr === 'amber_beep')) {
-        soundEngine.play('amber_beep', { clientX: e.clientX });
+        soundEngine.play('amber_beep', { clientX: e.clientX, skipHaptic: true });
         return;
       }
       const isPrimary = el.classList.contains('retro-btn--primary');
       soundEngine.play(isPrimary ? 'primary_down' : 'button_down', {
         clientX: e.clientX,
+        skipHaptic: true,
       });
     }
   };
 
   const onPointerUp = (e: PointerEvent) => {
+    unlockOnGesture();
     if (!downTarget) return;
     const el = downTarget;
     downTarget = null;
-    if ((el as HTMLButtonElement).disabled) return;
+    if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') return;
 
     const attr = el.getAttribute('data-sound');
-    if (attr === 'none' || attr === 'tab') return;
+    if (attr === 'none') return;
+
+    // Trigger press haptic on pointerup (valid user activation frame on Android Chrome)
+    if (attr === 'tab') {
+      soundEngine.triggerHapticFor('tab_switch');
+      return;
+    }
+    if (attr === 'primary') {
+      soundEngine.triggerHapticFor('primary_down');
+    } else if (attr && attr !== 'default') {
+      soundEngine.triggerHapticFor(attr as SoundId);
+    } else {
+      soundEngine.triggerHapticFor('button_down');
+    }
 
     const elapsed = Math.max(20, performance.now() - downTime);
     const dist = Math.abs(e.clientX - downX);
@@ -171,19 +187,29 @@ export function installGlobalSoundDelegation(): () => void {
     unlockOnGesture();
   };
 
-  document.addEventListener('pointerdown', onPointerDown, { passive: true });
-  document.addEventListener('pointerup', onPointerUp, { passive: true });
+  const onTouchUnlock = () => {
+    unlockOnGesture();
+  };
+
+  document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+  document.addEventListener('pointerup', onPointerUp, { capture: true, passive: true });
+  document.addEventListener('touchstart', onTouchUnlock, { capture: true, passive: true });
+  document.addEventListener('touchend', onTouchUnlock, { capture: true, passive: true });
+  document.addEventListener('click', onTouchUnlock, { capture: true, passive: true });
   document.addEventListener('change', onChange, { passive: true });
   document.addEventListener('input', onInput, { passive: true });
   document.addEventListener('focusin', onFocusIn, { passive: true });
-  document.addEventListener('keydown', onKeyDown, { passive: true });
+  document.addEventListener('keydown', onKeyDown, { capture: true, passive: true });
 
   return () => {
-    document.removeEventListener('pointerdown', onPointerDown);
-    document.removeEventListener('pointerup', onPointerUp);
+    document.removeEventListener('pointerdown', onPointerDown, { capture: true });
+    document.removeEventListener('pointerup', onPointerUp, { capture: true });
+    document.removeEventListener('touchstart', onTouchUnlock, { capture: true });
+    document.removeEventListener('touchend', onTouchUnlock, { capture: true });
+    document.removeEventListener('click', onTouchUnlock, { capture: true });
     document.removeEventListener('change', onChange);
     document.removeEventListener('input', onInput);
     document.removeEventListener('focusin', onFocusIn);
-    document.removeEventListener('keydown', onKeyDown);
+    document.removeEventListener('keydown', onKeyDown, { capture: true });
   };
 }

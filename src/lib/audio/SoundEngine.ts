@@ -166,29 +166,35 @@ class SoundEngine {
     return this.analyser;
   }
 
-  /**
-   * Ensures the single AudioContext and signal graph exist, resumes it on user
-   * gesture, and starts pre-rendering all sound buffers if not already done.
-   */
-  public async unlock(): Promise<void> {
-    if (typeof window === 'undefined') return;
-
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
     if (!this.ctx) {
       const Ctx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext })
           .webkitAudioContext;
-      if (!Ctx) return;
+      if (!Ctx) return null;
 
       this.ctx = new Ctx({ latencyHint: 'interactive' });
       this.buildSignalGraph(this.ctx);
     }
+    return this.ctx;
+  }
 
-    if (this.ctx.state === 'suspended') {
-      await this.ctx.resume().catch(() => {});
-    }
+  /**
+   * Ensures the single AudioContext and signal graph exist, resumes it synchronously
+   * within user gestures, and starts pre-rendering all sound buffers.
+   */
+  public async unlock(): Promise<void> {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
     this.unlocked = true;
     this.applyBusGains();
+
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
 
     if (!this.prerenderPromise) {
       this.prerenderPromise = this.prerenderAll();
@@ -296,31 +302,25 @@ class SoundEngine {
   private async prerenderAll(): Promise<void> {
     const sampleRate = this.ctx?.sampleRate ?? 44100;
 
-    // Optional sample manifest in /public/sfx/manifest.json
-    const sampleOverrides = await this.loadOptionalSampleManifest();
+    // Render high-frequency / core UI sounds first without blocking on network requests
+    const sorted = [...SOUND_CATALOG].sort((a, b) => {
+      if (a.category !== b.category) return a.category === 'ui' ? -1 : 1;
+      return (b.highFrequency ? 1 : 0) - (a.highFrequency ? 1 : 0);
+    });
 
-    for (let i = 0; i < SOUND_CATALOG.length; i++) {
-      const meta = SOUND_CATALOG[i];
-      const list: AudioBuffer[] = [];
-
-      const customUrl = sampleOverrides[meta.id];
-      let customBuf: AudioBuffer | null = null;
-      if (customUrl && this.ctx) {
-        customBuf = await this.fetchCustomSample(customUrl);
-      }
-
-      for (let v = 0; v < meta.variations; v++) {
-        if (customBuf) {
-          list.push(customBuf);
-        } else {
+    for (let i = 0; i < sorted.length; i++) {
+      const meta = sorted[i];
+      if (!this.buffers.has(meta.id)) {
+        const list: AudioBuffer[] = [];
+        for (let v = 0; v < meta.variations; v++) {
           const buf = await renderSoundBuffer(meta, v, sampleRate);
           list.push(buf);
         }
+        this.buffers.set(meta.id, list);
       }
-      this.buffers.set(meta.id, list);
 
-      // Yield briefly every 6 sounds so boot UI animation stays 60fps
-      if (i % 6 === 5) {
+      // Yield briefly every 10 sounds after the first fast batch
+      if (i >= 10 && i % 10 === 9) {
         await new Promise((r) => window.setTimeout(r, 0));
       }
     }
@@ -328,27 +328,16 @@ class SoundEngine {
     this.prerenderDone = true;
   }
 
-  private async loadOptionalSampleManifest(): Promise<Record<string, string>> {
-    try {
-      const res = await fetch('/sfx/manifest.json', { cache: 'no-store' });
-      if (!res.ok) return {};
-      const data = (await res.json()) as Record<string, string>;
-      return data && typeof data === 'object' ? data : {};
-    } catch {
-      return {};
+  private async getOrRenderPool(id: SoundId, meta: SoundRecipeMeta): Promise<AudioBuffer[] | null> {
+    const existing = this.buffers.get(id);
+    if (existing && existing.length > 0) return existing;
+    const sampleRate = this.ctx?.sampleRate ?? 44100;
+    const buf = await renderSoundBuffer(meta, 0, sampleRate);
+    const list = [buf];
+    if (!this.buffers.has(id)) {
+      this.buffers.set(id, list);
     }
-  }
-
-  private async fetchCustomSample(url: string): Promise<AudioBuffer | null> {
-    if (!this.ctx) return null;
-    try {
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const arr = await res.arrayBuffer();
-      return await this.ctx.decodeAudioData(arr);
-    } catch {
-      return null;
-    }
+    return this.buffers.get(id) ?? list;
   }
 
   private pickVariation(id: SoundId, count: number, forced?: number): number {
@@ -375,24 +364,55 @@ class SoundEngine {
     }
 
     if (!this.settings.soundEnabled) return;
-    if (!this.ctx || !this.unlocked) {
-      void this.unlock();
-      return;
-    }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => {});
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.unlocked = true;
+    this.applyBusGains();
+
+    if (!this.prerenderPromise) {
+      this.prerenderPromise = this.prerenderAll();
     }
 
     // Rate limit rapid repeats
     const nowMs = performance.now();
-    const minInterval = meta.id === 'slider_tick' || meta.id === 'key_tick' ? 22 : 16;
+    const minInterval = meta.id === 'slider_tick' || meta.id === 'key_tick' || meta.id === 'amber_tick' ? 22 : 16;
     const prevMs = this.lastPlayedAt.get(id) ?? 0;
     if (nowMs - prevMs < minInterval) return;
     this.lastPlayedAt.set(id, nowMs);
 
-    const pool = this.buffers.get(id);
-    if (!pool || pool.length === 0) return;
+    const dispatch = (pool: AudioBuffer[]) => {
+      if (!pool || pool.length === 0) return;
+      this.scheduleVoice(id, meta, pool, opts, nowMs);
+    };
 
+    const cachedPool = this.buffers.get(id);
+    if (ctx.state === 'running' && cachedPool && cachedPool.length > 0) {
+      dispatch(cachedPool);
+      return;
+    }
+
+    // Resume suspended mobile/background context and/or render missing sound on-demand
+    const resumeP = ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
+    const poolP = cachedPool && cachedPool.length > 0
+      ? Promise.resolve(cachedPool)
+      : this.getOrRenderPool(id, meta);
+
+    void Promise.all([resumeP, poolP]).then(([, pool]) => {
+      if (pool && pool.length > 0 && this.settings.soundEnabled) {
+        dispatch(pool);
+      }
+    });
+  }
+
+  private scheduleVoice(
+    id: SoundId,
+    meta: SoundRecipeMeta,
+    pool: AudioBuffer[],
+    opts: PlayOptions,
+    nowMs: number
+  ): void {
+    if (!this.ctx) return;
     const idx = this.pickVariation(id, pool.length, opts.variation);
     const buffer = pool[idx];
 
@@ -479,10 +499,16 @@ class SoundEngine {
     src.start(now);
   }
 
+  public triggerHapticFor(id: SoundId): void {
+    const haptic = this.mapHaptic(id);
+    if (haptic) triggerHaptic(haptic, this.settings.hapticsEnabled);
+  }
+
   private mapHaptic(id: SoundId): HapticPattern | null {
     switch (id) {
       case 'button_down':
       case 'primary_down':
+      case 'amber_beep':
       case 'checkbox_on':
       case 'checkbox_off':
       case 'tab_switch':
@@ -492,6 +518,7 @@ class SoundEngine {
       case 'habit_complete':
       case 'timer_finish':
       case 'achievement':
+      case 'amber_sms':
         return 'complete';
       case 'error':
       case 'dialog_destructive':

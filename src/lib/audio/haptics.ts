@@ -56,10 +56,10 @@ export function triggerHaptic(pattern: HapticPattern, enabled: boolean): void {
     try {
       switch (pattern) {
         case 'press':
-          navigator.vibrate(10);
+          navigator.vibrate(18);
           break;
         case 'complete':
-          navigator.vibrate([14, 36, 22]);
+          navigator.vibrate([18, 36, 26]);
           break;
         case 'error':
           navigator.vibrate([32, 28, 32]);
@@ -72,4 +72,9 @@ export function triggerHaptic(pattern: HapticPattern, enabled: boolean): void {
       // Ignore restricted vibration calls
     }
   }
+}
+
+export function isWebHapticsSupported(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return Boolean(getCapacitorHaptics() || typeof navigator.vibrate === 'function');
 }

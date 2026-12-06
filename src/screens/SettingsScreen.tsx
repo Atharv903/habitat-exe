@@ -19,6 +19,7 @@ import { Window } from '../components/retro/Window';
 import { RetroButton } from '../components/retro/RetroButton';
 import { RetroInput, RetroSelect } from '../components/retro/RetroInput';
 import { Dialog } from '../components/retro/Dialog';
+import { isWebHapticsSupported } from '../lib/audio/haptics';
 import type {
   GlitchIntensity,
   LensPreset,
@@ -473,7 +474,14 @@ export const SettingsScreen: React.FC = () => {
               }
               style={{ width: 20, height: 20 }}
             />
-            <span>Haptic feedback</span>
+            <span>
+              Haptic feedback
+              {!isWebHapticsSupported() && (
+                <span className="retro-muted" style={{ fontSize: 12, marginLeft: 6 }}>
+                  (not supported by this mobile browser)
+                </span>
+              )}
+            </span>
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, cursor: 'pointer' }}>
             <input
