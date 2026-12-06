@@ -178,7 +178,8 @@ export function startUserSync(uid: string, isPreview = false): () => void {
         store.setCompletions(parsed.completions);
       }
       if (parsed.settings && typeof parsed.settings === 'object') {
-        store.setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+        const scoped = mergeRemoteSettingsWithDeviceLock(parsed.settings, uid);
+        store.setSettings({ ...DEFAULT_SETTINGS, ...store.settings, ...scoped });
       }
       if (Array.isArray(parsed.unlockedAchievements)) {
         store.setUnlockedAchievements(parsed.unlockedAchievements);
