@@ -179,6 +179,7 @@ interface HabitatStore {
   initialSyncReady: boolean;
   syncState: SyncState;
   lastSyncError: string | null;
+  syncDiagnostics: string | null;
   habits: Habit[];
   completions: Record<string, Completion>; // keyed by `${habitId}_${date}`
   settings: UserSettings;
@@ -194,6 +195,7 @@ interface HabitatStore {
   setAuthReady: (ready: boolean) => void;
   setInitialSyncReady: (ready: boolean) => void;
   setSyncState: (state: SyncState, error?: string | null) => void;
+  setSyncDiagnostics: (diag: string | null) => void;
   setHabits: (habits: Habit[]) => void;
   upsertHabitLocal: (habit: Habit) => void;
   removeHabitLocal: (habitId: string) => void;
@@ -219,6 +221,7 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
   initialSyncReady: false,
   syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced',
   lastSyncError: null,
+  syncDiagnostics: null,
   habits: [],
   completions: {},
   settings: loadInitialSettings(),
@@ -263,6 +266,7 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
       }
       return { syncState, lastSyncError };
     }),
+  setSyncDiagnostics: (syncDiagnostics) => set({ syncDiagnostics }),
   setHabits: (habits) =>
     set({ habits: [...habits].sort((a, b) => a.sortOrder - b.sortOrder) }),
   upsertHabitLocal: (habit) =>

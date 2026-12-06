@@ -14,6 +14,8 @@ import {
   subscribeToAuthState,
 } from './lib/firebase';
 import {
+  forceServerSync,
+  resetLocalSyncCache,
   saveUnlockedAchievement,
   startUserSync,
 } from './lib/sync';
@@ -23,6 +25,7 @@ import {
   startReminderEngine,
 } from './lib/notifications';
 import { Dialog } from './components/retro/Dialog';
+import { RetroButton } from './components/retro/RetroButton';
 import { LoadingDialog } from './components/retro/LoadingDialog';
 import { BalloonToastStack } from './components/retro/BalloonToast';
 import { Taskbar } from './components/retro/Taskbar';
@@ -98,6 +101,7 @@ const AppShell: React.FC = () => {
     settings,
     syncState,
     lastSyncError,
+    syncDiagnostics,
     toasts,
     setUser,
     setAuthReady,
@@ -730,11 +734,33 @@ const AppShell: React.FC = () => {
         <p style={{ margin: '0 0 6px 0', fontSize: 12 }}>
           Account: <span className="mono-stat">{user.email ?? 'Unknown'}</span> ({user.uid})
         </p>
+        {syncDiagnostics && !user.isPreview && (
+          <p style={{ margin: '0 0 6px 0', fontSize: 11, color: 'var(--text-secondary)' }}>
+            <span className="mono-stat">{syncDiagnostics}</span>
+          </p>
+        )}
         <p style={{ margin: 0, fontSize: 13 }}>
           {user.isPreview
             ? 'Running in Local Offline Preview (saved to browser storage).'
             : 'Firestore multi-tab IndexedDB persistence is enabled. Offline actions synchronize automatically when reconnected.'}
         </p>
+        {!user.isPreview && (
+          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <RetroButton
+              compact
+              variant="primary"
+              onClick={() => void forceServerSync()}
+            >
+              Sync Now
+            </RetroButton>
+            <RetroButton
+              compact
+              onClick={() => void resetLocalSyncCache(user.uid)}
+            >
+              Reset Cache & Resync
+            </RetroButton>
+          </div>
+        )}
         {lastSyncError && (
           <p style={{ margin: '6px 0 0 0', color: 'var(--danger-red)', fontSize: 12 }}>
             {lastSyncError}

@@ -1,14 +1,20 @@
 import {
+  clearIndexedDbPersistence,
   collection,
   deleteDoc,
   doc,
+  getDocFromServer,
+  getDocsFromServer,
   onSnapshot,
   onSnapshotsInSync,
   serverTimestamp,
   setDoc,
+  terminate,
   Timestamp,
   writeBatch,
   type DocumentData,
+  type DocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import { getFirebaseServices } from './firebase';
 import {
@@ -40,6 +46,10 @@ let inFlightWrites = 0;
 let hasPendingCacheWrites = false;
 let hasServerHandshake = false;
 let lastSyncErrorMessage: string | null = null;
+let activeForceSyncFn: (() => Promise<void>) | null = null;
+let diagHabits = 'wait';
+let diagCompletions = 'wait';
+let diagSettings = 'wait';
 
 const pendingHabitUpserts = new Map<string, Habit>();
 const pendingHabitDeletes = new Set<string>();
@@ -51,14 +61,26 @@ function resetPendingSyncState(): void {
   hasPendingCacheWrites = false;
   hasServerHandshake = false;
   lastSyncErrorMessage = null;
+  diagHabits = 'wait';
+  diagCompletions = 'wait';
+  diagSettings = 'wait';
   pendingHabitUpserts.clear();
   pendingHabitDeletes.clear();
   pendingCompletionUpserts.clear();
   pendingCompletionDeletes.clear();
 }
 
+function updateDiagnostics(): void {
+  useHabitatStore
+    .getState()
+    .setSyncDiagnostics(
+      `habits:${diagHabits} | comp:${diagCompletions} | prefs:${diagSettings} | pending:${hasPendingCacheWrites ? 'yes' : 'no'} | writes:${inFlightWrites}`
+    );
+}
+
 function refreshSyncState(): void {
   const store = useHabitatStore.getState();
+  updateDiagnostics();
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     store.setSyncState('offline', lastSyncErrorMessage);
     return;
@@ -72,6 +94,34 @@ function refreshSyncState(): void {
     return;
   }
   store.setSyncState('synced');
+}
+
+export async function forceServerSync(): Promise<void> {
+  if (activeForceSyncFn) {
+    await activeForceSyncFn();
+  }
+}
+
+export async function resetLocalSyncCache(uid: string): Promise<void> {
+  if (typeof localStorage !== 'undefined' && uid) {
+    try {
+      localStorage.removeItem(`${UID_CACHE_PREFIX}${uid}`);
+    } catch {
+      // Ignore
+    }
+  }
+  const services = getFirebaseServices();
+  if (services) {
+    try {
+      await terminate(services.db);
+      await clearIndexedDbPersistence(services.db);
+    } catch {
+      // Best-effort clear; reload will reinitialize
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.location.reload();
+  }
 }
 
 function persistUidCacheFor(uid: string | undefined): void {
@@ -297,64 +347,200 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   const isOnline = () =>
     typeof navigator === 'undefined' ? true : navigator.onLine;
 
+  let disposed = false;
+
+  const applyHabitsSnap = (snap: QuerySnapshot) => {
+    if (disposed) return;
+    const localMap = new Map(
+      useHabitatStore.getState().habits.map((h) => [h.id, h])
+    );
+    const nextMap = new Map<string, Habit>();
+
+    snap.forEach((d) => {
+      if (pendingHabitDeletes.has(d.id)) return;
+      const data = d.data({ serverTimestamps: 'estimate' });
+      const remoteUpdated = readTimestampMs(
+        data.updatedAt,
+        localMap.get(d.id)?.updatedAt ?? Date.now()
+      );
+      const pending = pendingHabitUpserts.get(d.id);
+      if (pending && (d.metadata.hasPendingWrites || pending.updatedAt > remoteUpdated)) {
+        nextMap.set(d.id, pending);
+        return;
+      }
+      const existing = localMap.get(d.id);
+      // LWW check: keep local optimistic item if strictly newer and pending
+      if (
+        d.metadata.hasPendingWrites &&
+        existing &&
+        existing.updatedAt > remoteUpdated
+      ) {
+        nextMap.set(d.id, existing);
+        return;
+      }
+      nextMap.set(d.id, {
+        ...(data as Omit<Habit, 'id' | 'createdAt' | 'updatedAt'>),
+        id: d.id,
+        createdAt: readTimestampMs(data.createdAt, remoteUpdated),
+        updatedAt: remoteUpdated,
+      });
+    });
+
+    for (const [id, pending] of pendingHabitUpserts) {
+      if (!pendingHabitDeletes.has(id) && !nextMap.has(id)) {
+        nextMap.set(id, pending);
+      }
+    }
+
+    useHabitatStore.getState().setHabits(Array.from(nextMap.values()));
+    habitsPending = snap.metadata.hasPendingWrites;
+    diagHabits = snap.metadata.fromCache ? 'cache' : 'server';
+    if (!snap.metadata.fromCache || !isOnline()) {
+      habitsLoaded = true;
+      if (!snap.metadata.fromCache) {
+        lastSyncErrorMessage = null;
+      }
+      maybeMarkReady();
+    }
+    updatePendingFlags();
+  };
+
+  const applyCompletionsSnap = (snap: QuerySnapshot) => {
+    if (disposed) return;
+    const prev = useHabitatStore.getState().completions;
+    const next: Record<string, Completion> = {};
+    snap.forEach((d) => {
+      if (pendingCompletionDeletes.has(d.id)) return;
+      const data = d.data({ serverTimestamps: 'estimate' });
+      const remoteUpdated = readTimestampMs(
+        data.updatedAt,
+        prev[d.id]?.updatedAt ?? Date.now()
+      );
+      const pending = pendingCompletionUpserts.get(d.id);
+      if (pending && (d.metadata.hasPendingWrites || pending.updatedAt > remoteUpdated)) {
+        next[d.id] = pending;
+        return;
+      }
+      const existing = prev[d.id];
+      if (
+        d.metadata.hasPendingWrites &&
+        existing &&
+        existing.updatedAt > remoteUpdated
+      ) {
+        next[d.id] = existing;
+        return;
+      }
+      next[d.id] = {
+        ...(data as Omit<Completion, 'id' | 'updatedAt'>),
+        id: d.id,
+        updatedAt: remoteUpdated,
+      };
+    });
+
+    for (const [id, pending] of pendingCompletionUpserts) {
+      if (!pendingCompletionDeletes.has(id) && !next[id]) {
+        next[id] = pending;
+      }
+    }
+
+    useHabitatStore.getState().setCompletions(next);
+    completionsPending = snap.metadata.hasPendingWrites;
+    diagCompletions = snap.metadata.fromCache ? 'cache' : 'server';
+    if (!snap.metadata.fromCache || !isOnline()) {
+      completionsLoaded = true;
+      if (!snap.metadata.fromCache) {
+        lastSyncErrorMessage = null;
+      }
+      maybeMarkReady();
+    }
+    updatePendingFlags();
+  };
+
+  const applySettingsSnap = (snap: DocumentSnapshot) => {
+    if (disposed) return;
+    settingsPending = snap.metadata.hasPendingWrites;
+    diagSettings = snap.metadata.fromCache ? 'cache' : 'server';
+    if (!snap.metadata.fromCache || !isOnline()) {
+      settingsLoaded = true;
+      if (!snap.metadata.fromCache) {
+        lastSyncErrorMessage = null;
+      }
+      maybeMarkReady();
+    }
+    updatePendingFlags();
+
+    if (!snap.exists()) return;
+    const data = snap.data({ serverTimestamps: 'estimate' }) as Partial<UserSettings>;
+    const remoteUpdated = readTimestampMs(data.updatedAt, 0);
+    const hadDeviceSettings = hasDeviceSettingsForUser(uid);
+    const currentSettings = useHabitatStore.getState().settings;
+    const shouldAdoptRemote =
+      remoteUpdated >= currentSettings.updatedAt ||
+      !hadDeviceSettings ||
+      (Boolean(data.onboardingCompleted) &&
+        !currentSettings.onboardingCompleted &&
+        !snap.metadata.hasPendingWrites);
+    if (shouldAdoptRemote) {
+      const filtered = mergeRemoteSettingsWithDeviceLock(data, uid);
+      useHabitatStore.getState().setSettings({
+        ...filtered,
+        updatedAt: Math.max(currentSettings.updatedAt, remoteUpdated),
+      });
+      if (!hadDeviceSettings) {
+        saveDeviceSettingsForUser(uid, useHabitatStore.getState().settings);
+      }
+    }
+  };
+
+  const applyAchievementsSnap = (snap: QuerySnapshot) => {
+    if (disposed) return;
+    const list: UnlockedAchievement[] = [];
+    snap.forEach((d) => {
+      const data = d.data({ serverTimestamps: 'estimate' });
+      list.push({
+        id: d.id,
+        unlockedAt: readTimestampMs(data.unlockedAt, Date.now()),
+        habitId: typeof data.habitId === 'string' ? data.habitId : undefined,
+      });
+    });
+    useHabitatStore.getState().setUnlockedAchievements(list);
+  };
+
+  const syncFromServerNow = async () => {
+    if (disposed || !isOnline()) return;
+    try {
+      const [habitsSnap, completionsSnap, settingsSnap, achievementsSnap] =
+        await Promise.all([
+          getDocsFromServer(collection(db, 'users', uid, 'habits')),
+          getDocsFromServer(collection(db, 'users', uid, 'completions')),
+          getDocFromServer(doc(db, 'users', uid, 'settings', 'preferences')),
+          getDocsFromServer(collection(db, 'users', uid, 'achievements')),
+        ]);
+      if (disposed) return;
+      applyHabitsSnap(habitsSnap);
+      applyCompletionsSnap(completionsSnap);
+      applySettingsSnap(settingsSnap);
+      applyAchievementsSnap(achievementsSnap);
+      persistUidCacheFor(uid);
+    } catch (err: unknown) {
+      if (disposed) return;
+      const code = (err as { code?: string })?.code;
+      const msg = err instanceof Error ? err.message : 'Server sync failed.';
+      lastSyncErrorMessage = code ? `${code}: ${msg}` : msg;
+      refreshSyncState();
+    }
+  };
+
+  activeForceSyncFn = syncFromServerNow;
+  void syncFromServerNow();
+
   const unsubHabits = onSnapshot(
     collection(db, 'users', uid, 'habits'),
     { includeMetadataChanges: true },
-    (snap) => {
-      const localMap = new Map(
-        useHabitatStore.getState().habits.map((h) => [h.id, h])
-      );
-      const nextMap = new Map<string, Habit>();
-
-      snap.forEach((d) => {
-        if (pendingHabitDeletes.has(d.id)) return;
-        const data = d.data({ serverTimestamps: 'estimate' });
-        const remoteUpdated = readTimestampMs(
-          data.updatedAt,
-          localMap.get(d.id)?.updatedAt ?? Date.now()
-        );
-        const pending = pendingHabitUpserts.get(d.id);
-        if (pending && (d.metadata.hasPendingWrites || pending.updatedAt > remoteUpdated)) {
-          nextMap.set(d.id, pending);
-          return;
-        }
-        const existing = localMap.get(d.id);
-        // LWW check: keep local optimistic item if strictly newer and pending
-        if (
-          d.metadata.hasPendingWrites &&
-          existing &&
-          existing.updatedAt > remoteUpdated
-        ) {
-          nextMap.set(d.id, existing);
-          return;
-        }
-        nextMap.set(d.id, {
-          ...(data as Omit<Habit, 'id' | 'createdAt' | 'updatedAt'>),
-          id: d.id,
-          createdAt: readTimestampMs(data.createdAt, remoteUpdated),
-          updatedAt: remoteUpdated,
-        });
-      });
-
-      for (const [id, pending] of pendingHabitUpserts) {
-        if (!pendingHabitDeletes.has(id) && !nextMap.has(id)) {
-          nextMap.set(id, pending);
-        }
-      }
-
-      useHabitatStore.getState().setHabits(Array.from(nextMap.values()));
-      habitsPending = snap.metadata.hasPendingWrites;
-      if (!snap.metadata.fromCache || !isOnline()) {
-        habitsLoaded = true;
-        if (!snap.metadata.fromCache) {
-          lastSyncErrorMessage = null;
-        }
-        maybeMarkReady();
-      }
-      updatePendingFlags();
-    },
+    applyHabitsSnap,
     (err) => {
       habitsLoaded = true;
+      diagHabits = 'err';
       maybeMarkReady();
       lastSyncErrorMessage = err.message;
       refreshSyncState();
@@ -364,56 +550,10 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   const unsubCompletions = onSnapshot(
     collection(db, 'users', uid, 'completions'),
     { includeMetadataChanges: true },
-    (snap) => {
-      const prev = useHabitatStore.getState().completions;
-      const next: Record<string, Completion> = {};
-      snap.forEach((d) => {
-        if (pendingCompletionDeletes.has(d.id)) return;
-        const data = d.data({ serverTimestamps: 'estimate' });
-        const remoteUpdated = readTimestampMs(
-          data.updatedAt,
-          prev[d.id]?.updatedAt ?? Date.now()
-        );
-        const pending = pendingCompletionUpserts.get(d.id);
-        if (pending && (d.metadata.hasPendingWrites || pending.updatedAt > remoteUpdated)) {
-          next[d.id] = pending;
-          return;
-        }
-        const existing = prev[d.id];
-        if (
-          d.metadata.hasPendingWrites &&
-          existing &&
-          existing.updatedAt > remoteUpdated
-        ) {
-          next[d.id] = existing;
-          return;
-        }
-        next[d.id] = {
-          ...(data as Omit<Completion, 'id' | 'updatedAt'>),
-          id: d.id,
-          updatedAt: remoteUpdated,
-        };
-      });
-
-      for (const [id, pending] of pendingCompletionUpserts) {
-        if (!pendingCompletionDeletes.has(id) && !next[id]) {
-          next[id] = pending;
-        }
-      }
-
-      useHabitatStore.getState().setCompletions(next);
-      completionsPending = snap.metadata.hasPendingWrites;
-      if (!snap.metadata.fromCache || !isOnline()) {
-        completionsLoaded = true;
-        if (!snap.metadata.fromCache) {
-          lastSyncErrorMessage = null;
-        }
-        maybeMarkReady();
-      }
-      updatePendingFlags();
-    },
+    applyCompletionsSnap,
     (err) => {
       completionsLoaded = true;
+      diagCompletions = 'err';
       maybeMarkReady();
       lastSyncErrorMessage = err.message;
       refreshSyncState();
@@ -423,41 +563,10 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   const unsubSettings = onSnapshot(
     doc(db, 'users', uid, 'settings', 'preferences'),
     { includeMetadataChanges: true },
-    (snap) => {
-      settingsPending = snap.metadata.hasPendingWrites;
-      if (!snap.metadata.fromCache || !isOnline()) {
-        settingsLoaded = true;
-        if (!snap.metadata.fromCache) {
-          lastSyncErrorMessage = null;
-        }
-        maybeMarkReady();
-      }
-      updatePendingFlags();
-
-      if (!snap.exists()) return;
-      const data = snap.data({ serverTimestamps: 'estimate' }) as Partial<UserSettings>;
-      const remoteUpdated = readTimestampMs(data.updatedAt, 0);
-      const hadDeviceSettings = hasDeviceSettingsForUser(uid);
-      const currentSettings = useHabitatStore.getState().settings;
-      const shouldAdoptRemote =
-        remoteUpdated >= currentSettings.updatedAt ||
-        !hadDeviceSettings ||
-        (Boolean(data.onboardingCompleted) &&
-          !currentSettings.onboardingCompleted &&
-          !snap.metadata.hasPendingWrites);
-      if (shouldAdoptRemote) {
-        const filtered = mergeRemoteSettingsWithDeviceLock(data, uid);
-        useHabitatStore.getState().setSettings({
-          ...filtered,
-          updatedAt: Math.max(currentSettings.updatedAt, remoteUpdated),
-        });
-        if (!hadDeviceSettings) {
-          saveDeviceSettingsForUser(uid, useHabitatStore.getState().settings);
-        }
-      }
-    },
+    applySettingsSnap,
     (err) => {
       settingsLoaded = true;
+      diagSettings = 'err';
       maybeMarkReady();
       lastSyncErrorMessage = err.message;
       refreshSyncState();
@@ -466,18 +575,7 @@ export function startUserSync(uid: string, isPreview = false): () => void {
 
   const unsubAchievements = onSnapshot(
     collection(db, 'users', uid, 'achievements'),
-    (snap) => {
-      const list: UnlockedAchievement[] = [];
-      snap.forEach((d) => {
-        const data = d.data({ serverTimestamps: 'estimate' });
-        list.push({
-          id: d.id,
-          unlockedAt: readTimestampMs(data.unlockedAt, Date.now()),
-          habitId: typeof data.habitId === 'string' ? data.habitId : undefined,
-        });
-      });
-      useHabitatStore.getState().setUnlockedAchievements(list);
-    },
+    applyAchievementsSnap,
     (err) => {
       lastSyncErrorMessage = err.message;
       refreshSyncState();
@@ -490,6 +588,10 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   });
 
   return () => {
+    disposed = true;
+    if (activeForceSyncFn === syncFromServerNow) {
+      activeForceSyncFn = null;
+    }
     window.clearTimeout(syncTimeout);
     window.removeEventListener('online', updateNetworkState);
     window.removeEventListener('offline', updateNetworkState);
