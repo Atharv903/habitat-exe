@@ -26,12 +26,68 @@ import type {
 } from '../types/habitat';
 
 const PREVIEW_STORAGE_KEY = 'habitat_exe_preview_data_v1';
+const UID_CACHE_PREFIX = 'habitat_uid_cache_';
 
 interface PreviewSnapshot {
   habits: Habit[];
   completions: Record<string, Completion>;
   settings: UserSettings;
   unlockedAchievements: UnlockedAchievement[];
+}
+
+let activeSyncUid: string | null = null;
+let inFlightWrites = 0;
+let hasPendingCacheWrites = false;
+let lastSyncErrorMessage: string | null = null;
+
+const pendingHabitUpserts = new Map<string, Habit>();
+const pendingHabitDeletes = new Set<string>();
+const pendingCompletionUpserts = new Map<string, Completion>();
+const pendingCompletionDeletes = new Set<string>();
+
+function resetPendingSyncState(): void {
+  inFlightWrites = 0;
+  hasPendingCacheWrites = false;
+  lastSyncErrorMessage = null;
+  pendingHabitUpserts.clear();
+  pendingHabitDeletes.clear();
+  pendingCompletionUpserts.clear();
+  pendingCompletionDeletes.clear();
+}
+
+function refreshSyncState(): void {
+  const store = useHabitatStore.getState();
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    store.setSyncState('offline', lastSyncErrorMessage);
+    return;
+  }
+  if (lastSyncErrorMessage) {
+    store.setSyncState('error', lastSyncErrorMessage);
+    return;
+  }
+  if (inFlightWrites > 0 || hasPendingCacheWrites) {
+    store.setSyncState('syncing');
+    return;
+  }
+  store.setSyncState('synced');
+}
+
+function persistUidCacheFor(uid: string | undefined): void {
+  if (typeof localStorage === 'undefined' || !uid) return;
+  try {
+    const s = useHabitatStore.getState();
+    localStorage.setItem(
+      `${UID_CACHE_PREFIX}${uid}`,
+      JSON.stringify({
+        habits: s.habits,
+        completions: s.completions,
+        settings: s.settings,
+        unlockedAchievements: s.unlockedAchievements,
+      })
+    );
+  } catch {
+    // Ignore quota errors
+  }
 }
 
 function readTimestampMs(value: unknown, fallback = Date.now()): number {
@@ -48,21 +104,26 @@ function readTimestampMs(value: unknown, fallback = Date.now()): number {
   return fallback;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 /**
- * Strips `undefined` properties recursively so Firestore setDoc never fails.
+ * Strips `undefined` properties recursively from plain objects/arrays so
+ * Firestore setDoc never fails while preserving FieldValue / Timestamp / Date.
  */
-function stripUndefined<T extends Record<string, unknown>>(obj: T): DocumentData {
+export function stripUndefined<T extends Record<string, unknown>>(obj: T): DocumentData {
   const out: DocumentData = {};
   for (const [k, v] of Object.entries(obj)) {
     if (v === undefined) continue;
     if (Array.isArray(v)) {
-      out[k] = v.map((item) =>
-        item && typeof item === 'object' && !Array.isArray(item)
-          ? stripUndefined(item as Record<string, unknown>)
-          : item
-      );
-    } else if (v && typeof v === 'object' && !(v instanceof Date)) {
-      out[k] = stripUndefined(v as Record<string, unknown>);
+      out[k] = v
+        .filter((item) => item !== undefined)
+        .map((item) => (isPlainObject(item) ? stripUndefined(item) : item));
+    } else if (isPlainObject(v)) {
+      out[k] = stripUndefined(v);
     } else {
       out[k] = v;
     }
@@ -117,6 +178,13 @@ export function clearPreviewStoreFromLocal(): void {
   localStorage.removeItem(PREVIEW_STORAGE_KEY);
 }
 
+let lastMonotonicTs = 0;
+function nextTimestampMs(): number {
+  const now = Date.now();
+  lastMonotonicTs = now > lastMonotonicTs ? now : lastMonotonicTs + 1;
+  return lastMonotonicTs;
+}
+
 /**
  * Starts realtime Firestore listeners for `users/{uid}/habits`, `completions`,
  * `settings`, and `achievements`, plus online/offline & pending-write tracking.
@@ -125,13 +193,17 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   const store = useHabitatStore.getState();
 
   const updateNetworkState = () => {
-    const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
-    const current = useHabitatStore.getState().syncState;
-    if (!online) {
-      useHabitatStore.getState().setSyncState('offline');
-    } else if (current === 'offline') {
-      useHabitatStore.getState().setSyncState('synced');
+    if (isPreview) {
+      const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+      const current = useHabitatStore.getState().syncState;
+      if (!online) {
+        useHabitatStore.getState().setSyncState('offline');
+      } else if (current === 'offline') {
+        useHabitatStore.getState().setSyncState('synced');
+      }
+      return;
     }
+    refreshSyncState();
   };
 
   window.addEventListener('online', updateNetworkState);
@@ -163,12 +235,17 @@ export function startUserSync(uid: string, isPreview = false): () => void {
     };
   }
 
+  if (activeSyncUid !== uid) {
+    resetPendingSyncState();
+    activeSyncUid = uid;
+  }
+
   const { db } = services;
   store.setInitialSyncReady(false);
-  store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
+  refreshSyncState();
 
   // Instant local hydration per uid so returning users never wait on network
-  const uidCacheKey = `habitat_uid_cache_${uid}`;
+  const uidCacheKey = `${UID_CACHE_PREFIX}${uid}`;
   try {
     const cachedRaw = localStorage.getItem(uidCacheKey);
     if (cachedRaw) {
@@ -191,34 +268,30 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   }
 
   let habitsLoaded = false;
+  let completionsLoaded = false;
   let settingsLoaded = false;
+  let habitsPending = false;
+  let completionsPending = false;
+  let settingsPending = false;
+
+  const updatePendingFlags = () => {
+    hasPendingCacheWrites = habitsPending || completionsPending || settingsPending;
+    refreshSyncState();
+  };
+
   const maybeMarkReady = () => {
-    if (habitsLoaded && settingsLoaded) {
+    if (habitsLoaded && completionsLoaded && settingsLoaded) {
       useHabitatStore.getState().setInitialSyncReady(true);
     }
   };
 
-  // Never block the UI longer than 1.2s if Firestore handshake is slow/blocked
+  // Never block the UI longer than 2.5s if Firestore handshake is slow/blocked
   const syncTimeout = window.setTimeout(() => {
     useHabitatStore.getState().setInitialSyncReady(true);
-  }, 1200);
+  }, 2500);
 
-  const persistUidCache = () => {
-    try {
-      const s = useHabitatStore.getState();
-      localStorage.setItem(
-        uidCacheKey,
-        JSON.stringify({
-          habits: s.habits,
-          completions: s.completions,
-          settings: s.settings,
-          unlockedAchievements: s.unlockedAchievements,
-        })
-      );
-    } catch {
-      // Ignore quota errors
-    }
-  };
+  const isOnline = () =>
+    typeof navigator === 'undefined' ? true : navigator.onLine;
 
   const unsubHabits = onSnapshot(
     collection(db, 'users', uid, 'habits'),
@@ -227,14 +300,20 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       const localMap = new Map(
         useHabitatStore.getState().habits.map((h) => [h.id, h])
       );
-      const next: Habit[] = [];
+      const nextMap = new Map<string, Habit>();
 
       snap.forEach((d) => {
-        const data = d.data();
+        if (pendingHabitDeletes.has(d.id)) return;
+        const data = d.data({ serverTimestamps: 'estimate' });
         const remoteUpdated = readTimestampMs(
           data.updatedAt,
           localMap.get(d.id)?.updatedAt ?? Date.now()
         );
+        const pending = pendingHabitUpserts.get(d.id);
+        if (pending && (d.metadata.hasPendingWrites || pending.updatedAt > remoteUpdated)) {
+          nextMap.set(d.id, pending);
+          return;
+        }
         const existing = localMap.get(d.id);
         // LWW check: keep local optimistic item if strictly newer and pending
         if (
@@ -242,10 +321,10 @@ export function startUserSync(uid: string, isPreview = false): () => void {
           existing &&
           existing.updatedAt > remoteUpdated
         ) {
-          next.push(existing);
+          nextMap.set(d.id, existing);
           return;
         }
-        next.push({
+        nextMap.set(d.id, {
           ...(data as Omit<Habit, 'id' | 'createdAt' | 'updatedAt'>),
           id: d.id,
           createdAt: readTimestampMs(data.createdAt, remoteUpdated),
@@ -253,19 +332,28 @@ export function startUserSync(uid: string, isPreview = false): () => void {
         });
       });
 
-      useHabitatStore.getState().setHabits(next);
-      habitsLoaded = true;
-      maybeMarkReady();
-      if (snap.metadata.hasPendingWrites) {
-        useHabitatStore
-          .getState()
-          .setSyncState(navigator.onLine ? 'syncing' : 'offline');
+      for (const [id, pending] of pendingHabitUpserts) {
+        if (!pendingHabitDeletes.has(id) && !nextMap.has(id)) {
+          nextMap.set(id, pending);
+        }
       }
+
+      useHabitatStore.getState().setHabits(Array.from(nextMap.values()));
+      habitsPending = snap.metadata.hasPendingWrites;
+      if (!snap.metadata.fromCache || !isOnline()) {
+        habitsLoaded = true;
+        if (!snap.metadata.fromCache) {
+          lastSyncErrorMessage = null;
+        }
+        maybeMarkReady();
+      }
+      updatePendingFlags();
     },
     (err) => {
       habitsLoaded = true;
       maybeMarkReady();
-      useHabitatStore.getState().setSyncState('error', err.message);
+      lastSyncErrorMessage = err.message;
+      refreshSyncState();
     }
   );
 
@@ -276,11 +364,17 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       const prev = useHabitatStore.getState().completions;
       const next: Record<string, Completion> = {};
       snap.forEach((d) => {
-        const data = d.data();
+        if (pendingCompletionDeletes.has(d.id)) return;
+        const data = d.data({ serverTimestamps: 'estimate' });
         const remoteUpdated = readTimestampMs(
           data.updatedAt,
           prev[d.id]?.updatedAt ?? Date.now()
         );
+        const pending = pendingCompletionUpserts.get(d.id);
+        if (pending && (d.metadata.hasPendingWrites || pending.updatedAt > remoteUpdated)) {
+          next[d.id] = pending;
+          return;
+        }
         const existing = prev[d.id];
         if (
           d.metadata.hasPendingWrites &&
@@ -296,30 +390,62 @@ export function startUserSync(uid: string, isPreview = false): () => void {
           updatedAt: remoteUpdated,
         };
       });
+
+      for (const [id, pending] of pendingCompletionUpserts) {
+        if (!pendingCompletionDeletes.has(id) && !next[id]) {
+          next[id] = pending;
+        }
+      }
+
       useHabitatStore.getState().setCompletions(next);
+      completionsPending = snap.metadata.hasPendingWrites;
+      if (!snap.metadata.fromCache || !isOnline()) {
+        completionsLoaded = true;
+        if (!snap.metadata.fromCache) {
+          lastSyncErrorMessage = null;
+        }
+        maybeMarkReady();
+      }
+      updatePendingFlags();
     },
     (err) => {
-      habitsLoaded = true;
+      completionsLoaded = true;
       maybeMarkReady();
-      useHabitatStore.getState().setSyncState('error', err.message);
+      lastSyncErrorMessage = err.message;
+      refreshSyncState();
     }
   );
 
   const unsubSettings = onSnapshot(
     doc(db, 'users', uid, 'settings', 'preferences'),
+    { includeMetadataChanges: true },
     (snap) => {
-      settingsLoaded = true;
-      maybeMarkReady();
+      settingsPending = snap.metadata.hasPendingWrites;
+      if (!snap.metadata.fromCache || !isOnline()) {
+        settingsLoaded = true;
+        if (!snap.metadata.fromCache) {
+          lastSyncErrorMessage = null;
+        }
+        maybeMarkReady();
+      }
+      updatePendingFlags();
+
       if (!snap.exists()) return;
-      const data = snap.data() as Partial<UserSettings>;
+      const data = snap.data({ serverTimestamps: 'estimate' }) as Partial<UserSettings>;
       const remoteUpdated = readTimestampMs(data.updatedAt, 0);
       const hadDeviceSettings = hasDeviceSettingsForUser(uid);
-      const localUpdated = useHabitatStore.getState().settings.updatedAt;
-      if (remoteUpdated >= localUpdated || !hadDeviceSettings) {
+      const currentSettings = useHabitatStore.getState().settings;
+      const shouldAdoptRemote =
+        remoteUpdated >= currentSettings.updatedAt ||
+        !hadDeviceSettings ||
+        (Boolean(data.onboardingCompleted) &&
+          !currentSettings.onboardingCompleted &&
+          !snap.metadata.hasPendingWrites);
+      if (shouldAdoptRemote) {
         const filtered = mergeRemoteSettingsWithDeviceLock(data, uid);
         useHabitatStore.getState().setSettings({
           ...filtered,
-          updatedAt: Math.max(localUpdated, remoteUpdated),
+          updatedAt: Math.max(currentSettings.updatedAt, remoteUpdated),
         });
         if (!hadDeviceSettings) {
           saveDeviceSettingsForUser(uid, useHabitatStore.getState().settings);
@@ -327,9 +453,10 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       }
     },
     (err) => {
-      habitsLoaded = true;
+      settingsLoaded = true;
       maybeMarkReady();
-      useHabitatStore.getState().setSyncState('error', err.message);
+      lastSyncErrorMessage = err.message;
+      refreshSyncState();
     }
   );
 
@@ -338,7 +465,7 @@ export function startUserSync(uid: string, isPreview = false): () => void {
     (snap) => {
       const list: UnlockedAchievement[] = [];
       snap.forEach((d) => {
-        const data = d.data();
+        const data = d.data({ serverTimestamps: 'estimate' });
         list.push({
           id: d.id,
           unlockedAt: readTimestampMs(data.unlockedAt, Date.now()),
@@ -346,16 +473,16 @@ export function startUserSync(uid: string, isPreview = false): () => void {
         });
       });
       useHabitatStore.getState().setUnlockedAchievements(list);
+    },
+    (err) => {
+      lastSyncErrorMessage = err.message;
+      refreshSyncState();
     }
   );
 
   const unsubInSync = onSnapshotsInSync(db, () => {
-    persistUidCache();
-    if (!navigator.onLine) {
-      useHabitatStore.getState().setSyncState('offline');
-    } else {
-      useHabitatStore.getState().setSyncState('synced');
-    }
+    persistUidCacheFor(uid);
+    refreshSyncState();
   });
 
   return () => {
@@ -367,6 +494,10 @@ export function startUserSync(uid: string, isPreview = false): () => void {
     unsubSettings();
     unsubAchievements();
     unsubInSync();
+    if (activeSyncUid === uid) {
+      activeSyncUid = null;
+      resetPendingSyncState();
+    }
   };
 }
 
@@ -374,23 +505,29 @@ async function commitWrite(
   label: string,
   op: () => Promise<unknown>
 ): Promise<void> {
+  inFlightWrites += 1;
+  refreshSyncState();
   try {
     await op();
+    lastSyncErrorMessage = null;
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : `${label} failed.`;
+    lastSyncErrorMessage = msg;
     const store = useHabitatStore.getState();
-    store.setSyncState('error', msg);
     store.pushToast({
       title: 'Cloud Sync Error',
       message: msg,
       kind: 'error',
     });
+  } finally {
+    inFlightWrites = Math.max(0, inFlightWrites - 1);
+    refreshSyncState();
   }
 }
 
 export async function saveHabit(habit: Habit): Promise<void> {
   const store = useHabitatStore.getState();
-  const now = Date.now();
+  const now = nextTimestampMs();
   const optimistic: Habit = { ...habit, updatedAt: now };
   store.upsertHabitLocal(optimistic);
 
@@ -400,25 +537,35 @@ export async function saveHabit(habit: Habit): Promise<void> {
     savePreviewStoreToLocal();
     return;
   }
+  persistUidCacheFor(user.uid);
 
   const services = getFirebaseServices();
   if (!services) return;
-  store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
+
+  pendingHabitDeletes.delete(habit.id);
+  pendingHabitUpserts.set(habit.id, optimistic);
 
   const payload = stripUndefined({
     ...optimistic,
     updatedAt: serverTimestamp(),
   });
-  await commitWrite('Save habit', () =>
-    setDoc(doc(services.db, 'users', user.uid, 'habits', habit.id), payload, {
-      merge: true,
-    })
-  );
+  try {
+    await commitWrite('Save habit', () =>
+      setDoc(doc(services.db, 'users', user.uid, 'habits', habit.id), payload, {
+        merge: true,
+      })
+    );
+  } finally {
+    if (pendingHabitUpserts.get(habit.id)?.updatedAt === optimistic.updatedAt) {
+      pendingHabitUpserts.delete(habit.id);
+    }
+    persistUidCacheFor(user.uid);
+  }
 }
 
 export async function saveHabitOrders(orderedHabits: Habit[]): Promise<void> {
   const store = useHabitatStore.getState();
-  const now = Date.now();
+  const now = nextTimestampMs();
   const updated = orderedHabits.map((h, index) => ({
     ...h,
     sortOrder: index,
@@ -432,10 +579,15 @@ export async function saveHabitOrders(orderedHabits: Habit[]): Promise<void> {
     savePreviewStoreToLocal();
     return;
   }
+  persistUidCacheFor(user.uid);
 
   const services = getFirebaseServices();
   if (!services) return;
-  store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
+
+  for (const h of updated) {
+    pendingHabitDeletes.delete(h.id);
+    pendingHabitUpserts.set(h.id, h);
+  }
 
   const batch = writeBatch(services.db);
   for (const h of updated) {
@@ -445,7 +597,16 @@ export async function saveHabitOrders(orderedHabits: Habit[]): Promise<void> {
       { merge: true }
     );
   }
-  await commitWrite('Reorder habits', () => batch.commit());
+  try {
+    await commitWrite('Reorder habits', () => batch.commit());
+  } finally {
+    for (const h of updated) {
+      if (pendingHabitUpserts.get(h.id)?.updatedAt === h.updatedAt) {
+        pendingHabitUpserts.delete(h.id);
+      }
+    }
+    persistUidCacheFor(user.uid);
+  }
 }
 
 export async function deleteHabit(habitId: string): Promise<void> {
@@ -458,18 +619,26 @@ export async function deleteHabit(habitId: string): Promise<void> {
     savePreviewStoreToLocal();
     return;
   }
+  persistUidCacheFor(user.uid);
 
   const services = getFirebaseServices();
   if (!services) return;
-  store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
-  await commitWrite('Delete habit', () =>
-    deleteDoc(doc(services.db, 'users', user.uid, 'habits', habitId))
-  );
+
+  pendingHabitUpserts.delete(habitId);
+  pendingHabitDeletes.add(habitId);
+  try {
+    await commitWrite('Delete habit', () =>
+      deleteDoc(doc(services.db, 'users', user.uid, 'habits', habitId))
+    );
+  } finally {
+    pendingHabitDeletes.delete(habitId);
+    persistUidCacheFor(user.uid);
+  }
 }
 
 export async function saveCompletion(completion: Completion): Promise<void> {
   const store = useHabitatStore.getState();
-  const now = Date.now();
+  const now = nextTimestampMs();
   const docId = `${completion.habitId}_${completion.date}`;
   const optimistic: Completion = { ...completion, id: docId, updatedAt: now };
   store.upsertCompletionLocal(optimistic);
@@ -480,18 +649,28 @@ export async function saveCompletion(completion: Completion): Promise<void> {
     savePreviewStoreToLocal();
     return;
   }
+  persistUidCacheFor(user.uid);
 
   const services = getFirebaseServices();
   if (!services) return;
-  store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
 
-  await commitWrite('Save check-in', () =>
-    setDoc(
-      doc(services.db, 'users', user.uid, 'completions', docId),
-      stripUndefined({ ...optimistic, updatedAt: serverTimestamp() }),
-      { merge: true }
-    )
-  );
+  pendingCompletionDeletes.delete(docId);
+  pendingCompletionUpserts.set(docId, optimistic);
+
+  try {
+    await commitWrite('Save check-in', () =>
+      setDoc(
+        doc(services.db, 'users', user.uid, 'completions', docId),
+        stripUndefined({ ...optimistic, updatedAt: serverTimestamp() }),
+        { merge: true }
+      )
+    );
+  } finally {
+    if (pendingCompletionUpserts.get(docId)?.updatedAt === optimistic.updatedAt) {
+      pendingCompletionUpserts.delete(docId);
+    }
+    persistUidCacheFor(user.uid);
+  }
 }
 
 export async function deleteCompletion(completionId: string): Promise<void> {
@@ -504,20 +683,28 @@ export async function deleteCompletion(completionId: string): Promise<void> {
     savePreviewStoreToLocal();
     return;
   }
+  persistUidCacheFor(user.uid);
 
   const services = getFirebaseServices();
   if (!services) return;
-  store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
-  await commitWrite('Delete check-in', () =>
-    deleteDoc(doc(services.db, 'users', user.uid, 'completions', completionId))
-  );
+
+  pendingCompletionUpserts.delete(completionId);
+  pendingCompletionDeletes.add(completionId);
+  try {
+    await commitWrite('Delete check-in', () =>
+      deleteDoc(doc(services.db, 'users', user.uid, 'completions', completionId))
+    );
+  } finally {
+    pendingCompletionDeletes.delete(completionId);
+    persistUidCacheFor(user.uid);
+  }
 }
 
 export async function saveSettings(
   partial: Partial<UserSettings>
 ): Promise<void> {
   const store = useHabitatStore.getState();
-  const now = Date.now();
+  const now = nextTimestampMs();
   const next: UserSettings = {
     ...store.settings,
     ...partial,
@@ -534,10 +721,10 @@ export async function saveSettings(
     savePreviewStoreToLocal();
     return;
   }
+  persistUidCacheFor(user.uid);
 
   const services = getFirebaseServices();
   if (!services) return;
-  store.setSyncState(navigator.onLine ? 'syncing' : 'offline');
 
   await commitWrite('Save settings', () =>
     setDoc(
@@ -546,6 +733,7 @@ export async function saveSettings(
       { merge: true }
     )
   );
+  persistUidCacheFor(user.uid);
 }
 
 export async function saveUnlockedAchievement(
@@ -561,15 +749,19 @@ export async function saveUnlockedAchievement(
     savePreviewStoreToLocal();
     return;
   }
+  persistUidCacheFor(user.uid);
 
   const services = getFirebaseServices();
   if (!services) return;
-  await setDoc(
-    doc(services.db, 'users', user.uid, 'achievements', item.id),
-    stripUndefined({
-      ...item,
-      unlockedAt: serverTimestamp(),
-    }),
-    { merge: true }
+  await commitWrite('Save achievement', () =>
+    setDoc(
+      doc(services.db, 'users', user.uid, 'achievements', item.id),
+      stripUndefined({
+        ...item,
+        unlockedAt: serverTimestamp(),
+      }),
+      { merge: true }
+    )
   );
+  persistUidCacheFor(user.uid);
 }

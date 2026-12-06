@@ -418,11 +418,14 @@ const AppShell: React.FC = () => {
     };
   }, [pushToast, resetData, setAuthReady, setUser]);
 
+  const userUid = user?.uid ?? null;
+  const userIsPreview = Boolean(user?.isPreview);
+
   useEffect(() => {
-    if (!user) return;
-    const stopSync = startUserSync(user.uid, Boolean(user.isPreview));
+    if (!userUid) return;
+    const stopSync = startUserSync(userUid, userIsPreview);
     return () => stopSync();
-  }, [user]);
+  }, [userUid, userIsPreview]);
 
   // Subtle room-tone shift when moving through doorways / routes
   useEffect(() => {

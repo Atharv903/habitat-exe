@@ -18,7 +18,9 @@ import {
 import {
   collection,
   getDocs,
+  getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   writeBatch,
@@ -63,12 +65,23 @@ export function getFirebaseServices(): {
     setPersistence(authInstance, browserLocalPersistence).catch(() => {
       // Fallback safely if browser blocks IndexedDB auth persistence
     });
-    dbInstance = initializeFirestore(appInstance, {
-      experimentalAutoDetectLongPolling: true,
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-      }),
-    });
+    try {
+      dbInstance = initializeFirestore(appInstance, {
+        experimentalAutoDetectLongPolling: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      });
+    } catch {
+      try {
+        dbInstance = initializeFirestore(appInstance, {
+          experimentalAutoDetectLongPolling: true,
+          localCache: memoryLocalCache(),
+        });
+      } catch {
+        dbInstance = getFirestore(appInstance);
+      }
+    }
   }
 
   return {

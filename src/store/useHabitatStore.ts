@@ -152,6 +152,8 @@ function loadInitialSettings(): UserSettings {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      onboardingCompleted: false,
+      updatedAt: 0,
       featureFlags: {
         ...DEFAULT_SETTINGS.featureFlags,
         ...(parsed.featureFlags ?? {}),
