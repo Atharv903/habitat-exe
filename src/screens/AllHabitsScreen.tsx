@@ -188,7 +188,7 @@ export const AllHabitsScreen: React.FC = () => {
       {visibleHabits.length === 0 ? (
         <Window title="No Matching Records" icon="info">
           <div style={{ textAlign: 'center', padding: '12px 6px' }}>
-            <EmptyScene variant="exit" />
+            <EmptyScene variant="exit" theme={settings.theme} />
             <p style={{ margin: '10px 0' }}>
               No matching habits.
             </p>
@@ -251,14 +251,14 @@ export const AllHabitsScreen: React.FC = () => {
                         aria-label={`Move ${habit.name} up`}
                         onClick={() => void handleMove(habit.id, -1)}
                       >
-                        ▲
+                        ^
                       </RetroButton>
                       <RetroButton
                         compact
                         aria-label={`Move ${habit.name} down`}
                         onClick={() => void handleMove(habit.id, 1)}
                       >
-                        ▼
+                        v
                       </RetroButton>
                     </div>
                   )}

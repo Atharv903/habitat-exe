@@ -39,7 +39,9 @@ export const BootScreen: React.FC<BootScreenProps> = ({
     const handleGestureUnlock = () => {
       void soundEngine.unlock().then(() => {
         if (soundEnabled) {
-          soundEngine.play('boot');
+          soundEngine.play(
+            soundEngine.getTheme() === 'amber' ? 'amber_poweron' : 'boot'
+          );
         }
       });
     };

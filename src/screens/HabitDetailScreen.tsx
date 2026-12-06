@@ -107,6 +107,7 @@ export const HabitDetailScreen: React.FC = () => {
         <RetroHeatmap
           endDate={todayStr}
           weeks={16}
+          amberStyle={settings.theme === 'amber'}
           onSelectDate={(d) => setInspectDate(d)}
           getCell={(dateStr) => {
             const c = completions[`${habit.id}_${dateStr}`];

@@ -136,6 +136,7 @@ export const OnboardingWizard: React.FC = () => {
                       ['teal', 'Teal Desktop'],
                       ['terminal', 'Phosphor Terminal'],
                       ['fluorescent', 'Office Fluorescent'],
+                      ['amber', 'Amber LCD'],
                     ] as [ThemeVariant, string][]
                   ).map(([key, label]) => (
                     <RetroButton
@@ -215,12 +216,12 @@ export const OnboardingWizard: React.FC = () => {
             <div style={{ display: 'flex', gap: 8 }}>
               {step > 1 && (
                 <RetroButton onClick={() => setStep((s) => s - 1)}>
-                  ◀ Back
+                  &lt; Back
                 </RetroButton>
               )}
               {step < 3 ? (
                 <RetroButton variant="primary" onClick={() => setStep((s) => s + 1)}>
-                  Next ▶
+                  Next &gt;
                 </RetroButton>
               ) : (
                 <RetroButton variant="primary" onClick={() => void handleFinish()}>

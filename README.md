@@ -1,23 +1,16 @@
 # HABITAT.EXE
 
-A retro early-2000s desktop habit tracker with a liminal-space soul, built with React, TypeScript, Vite, Zustand, and Firebase (Google Auth, offline-first Firestore with multi-tab IndexedDB persistence, Cloud Messaging, and Hosting).
+A retro early-2000s desktop & feature-phone habit tracker with a liminal-space soul, built with React, TypeScript, Vite, Zustand, Web Audio API, and Firebase (Google Auth, offline-first Firestore with multi-tab IndexedDB persistence, Cloud Messaging, and Hosting).
 
 ---
 
 ## Features
-- **Y2K Window Chrome & Themes**: Custom beveled 3D windows, Start menu, taskbar with live clock & sync tray, segmented installer progress bars, balloon notifications, and 3 themes (**Teal Desktop**, **Phosphor Terminal**, **Office Fluorescent**).
-- **Liminal Atmosphere**: Faint ceiling-tile grid, subtle 22-second fluorescent flicker, dust motes, time-of-day color tinting (dawn / noon / dusk / night / 3 AM empty hallway), CRT scanlines, CSS/SVG liminal empty scenes, Web Audio API retro sounds, and a skippable BIOS boot sequence.
-- **Complete Habit Tracking**:
-  - Habit types: Yes/No, Numeric Count, Built-in Timer, and Sub-task Checklist
-  - Good habits & Quit habits (days avoided)
-  - Schedules: Daily, Specific Weekdays, X Times Per Week, Every N Days, Monthly
-  - One-tap check-in, swipe right/left gestures, notes, mood tags, skips, missed markers, and weekly grace days
-  - Day rollover hour setting (default 4:00 AM) so late-night check-ins count for the previous day
-- **Analytics & Quality of Life**:
-  - Calendar with past-day backfill, per-habit & overall GitHub-style retro heatmaps
-  - Phosphor-terminal Insights screen (weekly/monthly/yearly stats, best weekday, trends)
-  - Weekly Review & System-message Achievement unlocks
-  - JSON & CSV export/import, local/FCM reminders with snooze, Setup Wizard, and installable PWA
+- **4 Selectable Themes**: **Teal Desktop**, **Phosphor Terminal**, **Office Fluorescent**, and **Amber LCD** (strictly monochrome `#FFA81A` backlight + `#1A0F00` pixel ink with ordered Bayer dithering, drifting off-center hot spot, idle dimming, handset Status Bar, `>=52px` Softkey Bar, 3×3 Grid & Numbered Menus, and deadpan `"HABITAT"` Messages inbox).
+- **POV-120 Optics Engine**: 3-tier optical pipeline (`Off` / `Subtle` / `POV-120` / `Extreme`) with startup 60fps frame-time benchmark, Tier 2 SVG `feDisplacementMap` radial barrel distortion (zero central distortion, edge-capped `<=10px` mobile / `<=16px` desktop), Tier 1/3 glass silhouette fallback, outer-edge `>=52px` hit targets, and one-tap **Clean Mode**.
+- **Glitch Engine ("Very Light")**: Rare CSS-driven artifacts (`Off` / `Whisper` / `Light`) capped at `3/min`, suppressed during input focus, active timers, dialogs, and within `500ms` of taps, and compliant with WCAG 2.3.1 luminance limits.
+- **Liminal Atmosphere v2**: Global time-of-day light model, 10 theme-adaptive inline SVG empty scenes, 60+ deadpan lowercase ambient phrases (with `03:33`, `11:11`, `00:00` triggers), doorway screen transitions, and **100% locally bundled offline fonts** (`@fontsource/pixelify-sans`, `ibm-plex-mono`, `vt323`, `tiny5` — zero CDN requests).
+- **Cinematic UI Sound Design & Sound Lab**: Pre-rendered Web Audio `OfflineAudioContext` sound engine (`-12 dBFS` UI / `-6 dBFS` milestone targets, `-1 dBTP` brickwall limiter, `1.2s` carpeted-office reverb, Amber monophonic pack, glitch-sound ties, `@capacitor/haptics` + `navigator.vibrate`, and live Oscilloscope/Spectrum **Sound Lab** at `/sound-lab`).
+- **Complete Habit Tracking & Analytics**: Yes/No, Count, Timer, and Checklist habits; Good & Quit habits; 5 schedule modes; rollover hour; Calendar backfill, Phosphor/Amber heatmaps, Weekly Review, Achievements, Reminders/Snooze, JSON/CSV export & import, and installable PWA.
 
 ---
 
@@ -36,16 +29,13 @@ npm test
 npm run build
 ```
 
-> **Note:** If `.env` does not have Firebase credentials yet, HABITAT.EXE lets you enter **Local Offline Preview** mode so all screens, streaks, heatmaps, exports, and themes can be tested immediately in browser storage.
-
 ---
 
 ## Exact Firebase Setup Steps
 
 ### 1. Create a Firebase Project & Register Web App
 1. Open the [Firebase Console](https://console.firebase.google.com/) and click **Add project**.
-2. Once created, click **Add app** → **Web (`</>`)** and register your app (optionally check Firebase Hosting).
-3. Copy the SDK config values into a new `.env` file based on `.env.example`:
+2. Register a **Web (`</>`)** app and copy the SDK config into `.env` (see [.env.example](.env.example)):
    - `VITE_FIREBASE_API_KEY`
    - `VITE_FIREBASE_AUTH_DOMAIN`
    - `VITE_FIREBASE_PROJECT_ID`
@@ -54,32 +44,28 @@ npm run build
    - `VITE_FIREBASE_APP_ID`
 
 ### 2. Enable Google Authentication & Authorized Domains
-1. In the Firebase Console, go to **Build → Authentication → Sign-in method**.
-2. Click **Add new provider → Google**, enable it, choose a project support email, and save.
-3. Under **Authentication → Settings → Authorized domains**, verify that:
-   - `localhost` is listed for local development
-   - Your production domain (e.g., `your-project.web.app` and `your-project.firebaseapp.com`, or custom domain) is added before deploying.
+1. Go to **Build → Authentication → Sign-in method → Add new provider → Google → Enable**.
+2. Under **Authentication → Settings → Authorized domains**, ensure `localhost` and your live domain (e.g. `habitat-exe.netlify.app` or `your-project.web.app`) are listed.
 
 ### 3. Enable Firestore Database & Deploy Security Rules
-1. Go to **Build → Firestore Database → Create database** (choose Production mode and your nearest region).
-2. Install Firebase CLI if needed (`npm install -g firebase-tools`), sign in (`firebase login`), and select your project (`firebase use <project-id>`).
-3. Deploy the included security rules (`firestore.rules`) and indexes (`firestore.indexes.json`):
+1. Go to **Build → Firestore Database → Create database** (Production mode).
+2. Deploy `firestore.rules` and `firestore.indexes.json`:
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes
 ```
 
-`firestore.rules` restricts every document under `users/{uid}/**` so users can only read and write their own data.
+### 4. (Optional) Web Push VAPID Key
+Generate a key pair under **Project Settings → Cloud Messaging → Web configuration** and set `VITE_FIREBASE_VAPID_KEY` in `.env`.
 
-### 4. (Optional) Enable Firebase Cloud Messaging (Web Push Reminders)
-1. Go to **Project Settings → Cloud Messaging → Web configuration**.
-2. Under **Web Push certificates**, click **Generate key pair**.
-3. Copy the generated public VAPID key into `.env` as `VITE_FIREBASE_VAPID_KEY`.
+### 5. Android Capacitor Build (Optional)
+To package `dist/` as an Android APK with native `@capacitor/haptics`:
 
-### 5. Deploy to Firebase Hosting
 ```bash
 npm run build
-firebase deploy --only hosting
+npx cap init HABITAT com.habitat.exe --web-dir dist
+npm install @capacitor/core @capacitor/android @capacitor/haptics
+npx cap add android
+npx cap sync android
+npx cap open android
 ```
-
-`firebase.json` is pre-configured to serve `dist/` with SPA fallback rewrites to `/index.html`.

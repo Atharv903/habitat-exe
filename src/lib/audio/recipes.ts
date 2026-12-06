@@ -36,7 +36,14 @@ export type SoundId =
   | 'timer_tick'
   | 'timer_finish'
   | 'boot'
-  | 'shutdown';
+  | 'shutdown'
+  | 'amber_beep'
+  | 'amber_tick'
+  | 'amber_poweron'
+  | 'amber_sms'
+  | 'amber_gsm_buzz'
+  | 'glitch_relay'
+  | 'glitch_dropout';
 
 export interface SoundRecipeMeta {
   id: SoundId;
@@ -86,6 +93,13 @@ export const SOUND_CATALOG: SoundRecipeMeta[] = [
   { id: 'timer_finish', label: 'Timer Finish', category: 'feedback', variations: 2, targetPeakDbfs: -8, reverbSend: 0.4, durationSec: 0.9 },
   { id: 'boot', label: 'Boot Sequence', category: 'feedback', variations: 1, targetPeakDbfs: -6, reverbSend: 0.42, durationSec: 2.4 },
   { id: 'shutdown', label: 'Shutdown / Sign-Out', category: 'feedback', variations: 1, targetPeakDbfs: -8, reverbSend: 0.4, durationSec: 1.5 },
+  { id: 'amber_beep', label: 'Amber Key Beep', category: 'ui', variations: 4, targetPeakDbfs: -12, reverbSend: 0.14, durationSec: 0.055, highFrequency: true },
+  { id: 'amber_tick', label: 'Amber Keypad Tick', category: 'ui', variations: 4, targetPeakDbfs: -16, reverbSend: 0.08, durationSec: 0.03, highFrequency: true },
+  { id: 'amber_poweron', label: 'Amber Power-On Chime', category: 'feedback', variations: 1, targetPeakDbfs: -7, reverbSend: 0.3, durationSec: 0.42 },
+  { id: 'amber_sms', label: 'Amber SMS Alert', category: 'feedback', variations: 2, targetPeakDbfs: -9, reverbSend: 0.25, durationSec: 0.34 },
+  { id: 'amber_gsm_buzz', label: 'Amber GSM Buzz', category: 'ui', variations: 2, targetPeakDbfs: -16, reverbSend: 0.1, durationSec: 0.26 },
+  { id: 'glitch_relay', label: 'Glitch Relay Tick', category: 'ui', variations: 2, targetPeakDbfs: -18, reverbSend: 0.12, durationSec: 0.04 },
+  { id: 'glitch_dropout', label: 'Glitch Dropout', category: 'ui', variations: 2, targetPeakDbfs: -19, reverbSend: 0.08, durationSec: 0.06 },
 ];
 
 export const SOUND_META_MAP = new Map<SoundId, SoundRecipeMeta>(
@@ -470,6 +484,52 @@ export async function renderSoundBuffer(
       addTone(ctx, shelf, 0.18, 0.65, 329.63, 220, 'triangle', 0.38, 2600);
       addTone(ctx, shelf, 0.42, 0.8, 220, 110, 'sine', 0.45, 1400);
       addSpeakerSafeThump(ctx, shelf, 0.85, 0.45, 85, 0.65);
+      break;
+    }
+    case 'amber_beep': {
+      addTransient(ctx, shelf, 0, 0.004, 3000 * vPitch, 0.5, seed, 2.0);
+      addTone(ctx, shelf, 0.002, 0.042, 1180 * vPitch, 1180 * vPitch, 'square', 0.55, 4200);
+      useRetroHold = true;
+      break;
+    }
+    case 'amber_tick': {
+      addTransient(ctx, shelf, 0, 0.003, 3600 * vPitch, 0.6, seed, 2.4);
+      addTone(ctx, shelf, 0, 0.018, 880 * vPitch, 740 * vPitch, 'square', 0.4, 3200);
+      useRetroHold = true;
+      break;
+    }
+    case 'amber_poweron': {
+      // Original short two-note monophonic chime (D5 -> A5)
+      addTransient(ctx, shelf, 0, 0.005, 2400, 0.4, seed);
+      addTone(ctx, shelf, 0.01, 0.13, 587.33, 587.33, 'square', 0.55, 3600);
+      addTone(ctx, shelf, 0.15, 0.24, 880.0, 880.0, 'square', 0.6, 4200);
+      useRetroHold = true;
+      break;
+    }
+    case 'amber_sms': {
+      // Deadpan double-pulse SMS alert (F5 -> F5)
+      addTone(ctx, shelf, 0.0, 0.09, 698.46, 698.46, 'square', 0.55, 3800);
+      addTone(ctx, shelf, 0.14, 0.12, 698.46, 698.46, 'square', 0.58, 3800);
+      useRetroHold = true;
+      break;
+    }
+    case 'amber_gsm_buzz': {
+      // Quiet 217Hz TDMA GSM-interference burst
+      for (let i = 0; i < 4; i++) {
+        addTone(ctx, shelf, i * 0.055, 0.032, 217, 217, 'sawtooth', 0.35, 1900);
+        addTransient(ctx, shelf, i * 0.055, 0.018, 1750, 0.25, seed + i, 2.5);
+      }
+      useRetroHold = true;
+      break;
+    }
+    case 'glitch_relay': {
+      addTransient(ctx, shelf, 0, 0.004, 2100, 0.65, seed, 2.2);
+      addTone(ctx, shelf, 0.002, 0.025, 310, 220, 'triangle', 0.4, 1600);
+      break;
+    }
+    case 'glitch_dropout': {
+      addTransient(ctx, shelf, 0, 0.006, 950, 0.5, seed, 1.4);
+      addTone(ctx, shelf, 0, 0.04, 130, 85, 'sine', 0.45, 500);
       break;
     }
   }

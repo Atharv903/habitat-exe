@@ -89,7 +89,7 @@ export const CalendarScreen: React.FC = () => {
           }}
         >
           <RetroButton compact onClick={() => shiftMonth(-1)}>
-            ◀ Prev
+            &lt; Prev
           </RetroButton>
           <RetroButton
             compact
@@ -103,7 +103,7 @@ export const CalendarScreen: React.FC = () => {
             Today
           </RetroButton>
           <RetroButton compact onClick={() => shiftMonth(1)}>
-            Next ▶
+            Next &gt;
           </RetroButton>
         </div>
 
@@ -136,12 +136,26 @@ export const CalendarScreen: React.FC = () => {
             const { scheduled, done } = dayStats(dateStr);
             const ratio = scheduled > 0 ? done / scheduled : 0;
 
-            let bg = 'var(--bg-surface)';
-            if (done > 0 && ratio >= 1) bg = '#2B8A3E';
-            else if (done > 0) bg = '#4292C6';
+            const isAmber = settings.theme === 'amber';
+            let bg: string | undefined = isAmber ? 'transparent' : 'var(--bg-surface)';
+            let ditherClass: string | undefined;
+            if (isAmber) {
+              if (done > 0 && ratio >= 1) ditherClass = 'dither-4';
+              else if (done > 0) ditherClass = 'dither-2';
+            } else {
+              if (done > 0 && ratio >= 1) bg = '#2B8A3E';
+              else if (done > 0) bg = '#4292C6';
+            }
 
-            const textColor =
-              done > 0 ? '#FFFFFF' : inMonth ? 'var(--text-primary)' : 'var(--text-muted)';
+            const textColor = isAmber
+              ? done > 0 && ratio >= 1
+                ? '#FFA81A'
+                : '#1A0F00'
+              : done > 0
+                ? '#FFFFFF'
+                : inMonth
+                  ? 'var(--text-primary)'
+                  : 'var(--text-muted)';
 
             return (
               <button
@@ -150,6 +164,7 @@ export const CalendarScreen: React.FC = () => {
                 onClick={() => setSelectedDate(dateStr)}
                 aria-label={`${dateStr}: ${done} of ${scheduled} completed`}
                 aria-pressed={isSelected}
+                className={ditherClass}
                 style={{
                   minHeight: 44,
                   padding: '4px 2px',
@@ -157,7 +172,7 @@ export const CalendarScreen: React.FC = () => {
                     ? '2px solid var(--focus-ring)'
                     : '1px solid var(--border-shadow)',
                   boxShadow: isSelected ? 'var(--bevel-inset)' : 'var(--bevel-outset)',
-                  background: bg,
+                  background: ditherClass ? undefined : bg,
                   color: textColor,
                   opacity: inMonth ? (isFuture ? 0.65 : 1) : 0.45,
                   display: 'flex',

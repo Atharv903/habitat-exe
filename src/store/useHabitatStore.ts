@@ -5,6 +5,8 @@ import type {
   BalloonToastItem,
   Completion,
   Habit,
+  InboxMessage,
+  OpticsTier,
   SyncState,
   UnlockedAchievement,
   UserSettings,
@@ -16,6 +18,8 @@ export interface AuthUserSummary {
   displayName: string | null;
   isPreview?: boolean;
 }
+
+const LOCAL_OPTICS_KEY = 'habitat_optics_v1';
 
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: 'teal',
@@ -29,12 +33,56 @@ export const DEFAULT_SETTINGS: UserSettings = {
   reduceAudioIntensity: false,
   crtEnabled: true,
   reduceMotion: false,
+  lensPreset: 'off',
+  lensStrength: 70,
+  glitchIntensity: 'whisper',
+  grainEnabled: true,
+  bloomEnabled: true,
+  hotspotEnabled: true,
+  idleDimmingEnabled: true,
+  atmosphereIntensity: 100,
+  performanceModeAuto: true,
+  cleanMode: false,
+  featureFlags: {
+    amberLcd: true,
+    opticsEngine: true,
+    glitchEngine: true,
+    liminalV2: true,
+  },
   weekStartsOn: 1,
   rolloverHour: 4,
   timeFormat: '12h',
   onboardingCompleted: false,
   updatedAt: 0,
 };
+
+function loadInitialSettings(): UserSettings {
+  if (typeof localStorage === 'undefined') return DEFAULT_SETTINGS;
+  try {
+    const raw = localStorage.getItem(LOCAL_OPTICS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<UserSettings>;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      featureFlags: {
+        ...DEFAULT_SETTINGS.featureFlags,
+        ...(parsed.featureFlags ?? {}),
+      },
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function persistLocalSettingsCache(settings: UserSettings): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(LOCAL_OPTICS_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 interface HabitatStore {
   user: AuthUserSummary | null;
@@ -46,7 +94,12 @@ interface HabitatStore {
   completions: Record<string, Completion>; // keyed by `${habitId}_${date}`
   settings: UserSettings;
   unlockedAchievements: UnlockedAchievement[];
+  inboxMessages: InboxMessage[];
   toasts: BalloonToastItem[];
+  activeTimerCount: number;
+  openDialogCount: number;
+  opticsTier: OpticsTier;
+  opticsNotice: string | null;
 
   setUser: (user: AuthUserSummary | null) => void;
   setAuthReady: (ready: boolean) => void;
@@ -60,8 +113,14 @@ interface HabitatStore {
   removeCompletionLocal: (completionId: string) => void;
   setSettings: (settings: Partial<UserSettings>) => void;
   setUnlockedAchievements: (items: UnlockedAchievement[]) => void;
+  addInboxMessage: (msg: Omit<InboxMessage, 'id' | 'createdAt' | 'read'>) => void;
+  markInboxMessageRead: (id: string) => void;
+  markAllInboxRead: () => void;
   pushToast: (toast: Omit<BalloonToastItem, 'id' | 'createdAt'>) => void;
   dismissToast: (id: string) => void;
+  adjustActiveTimers: (delta: number) => void;
+  adjustOpenDialogs: (delta: number) => void;
+  setOpticsTier: (tier: OpticsTier, notice?: string | null) => void;
   resetData: () => void;
 }
 
@@ -73,9 +132,24 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
   lastSyncError: null,
   habits: [],
   completions: {},
-  settings: DEFAULT_SETTINGS,
+  settings: loadInitialSettings(),
   unlockedAchievements: [],
+  inboxMessages: [
+    {
+      id: 'msg_welcome',
+      sender: 'HABITAT',
+      subject: 'terminal ready',
+      body: '0 others online. check-ins are saved locally and synced when connected.',
+      kind: 'system',
+      createdAt: Date.now(),
+      read: false,
+    },
+  ],
   toasts: [],
+  activeTimerCount: 0,
+  openDialogCount: 0,
+  opticsTier: 'tier1',
+  opticsNotice: null,
 
   setUser: (user) => set({ user }),
   setAuthReady: (authReady) => set({ authReady }),
@@ -118,11 +192,43 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
       return { completions: next };
     }),
   setSettings: (partial) =>
-    set((state) => ({
-      settings: { ...state.settings, ...partial },
-    })),
+    set((state) => {
+      const merged: UserSettings = {
+        ...DEFAULT_SETTINGS,
+        ...state.settings,
+        ...partial,
+        featureFlags: {
+          ...DEFAULT_SETTINGS.featureFlags,
+          ...state.settings.featureFlags,
+          ...(partial.featureFlags ?? {}),
+        },
+      };
+      persistLocalSettingsCache(merged);
+      return { settings: merged };
+    }),
   setUnlockedAchievements: (unlockedAchievements) =>
     set({ unlockedAchievements }),
+  addInboxMessage: (msg) =>
+    set((state) => {
+      const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const entry: InboxMessage = {
+        ...msg,
+        id,
+        createdAt: Date.now(),
+        read: false,
+      };
+      return { inboxMessages: [entry, ...state.inboxMessages].slice(0, 40) };
+    }),
+  markInboxMessageRead: (id) =>
+    set((state) => ({
+      inboxMessages: state.inboxMessages.map((m) =>
+        m.id === id ? { ...m, read: true } : m
+      ),
+    })),
+  markAllInboxRead: () =>
+    set((state) => ({
+      inboxMessages: state.inboxMessages.map((m) => ({ ...m, read: true })),
+    })),
   pushToast: (toast) =>
     set((state) => {
       if (toast.kind === 'error') {
@@ -134,7 +240,6 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
         id,
         createdAt: Date.now(),
       };
-      // Auto-dismiss after 5 seconds
       if (typeof window !== 'undefined') {
         window.setTimeout(() => {
           useHabitatStore.getState().dismissToast(id);
@@ -146,12 +251,24 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
     set((state) => ({
       toasts: state.toasts.filter((t) => t.id !== id),
     })),
+  adjustActiveTimers: (delta) =>
+    set((state) => ({
+      activeTimerCount: Math.max(0, state.activeTimerCount + delta),
+    })),
+  adjustOpenDialogs: (delta) =>
+    set((state) => ({
+      openDialogCount: Math.max(0, state.openDialogCount + delta),
+    })),
+  setOpticsTier: (opticsTier, opticsNotice = null) =>
+    set({ opticsTier, opticsNotice }),
   resetData: () =>
     set({
       habits: [],
       completions: {},
       unlockedAchievements: [],
-      settings: DEFAULT_SETTINGS,
+      settings: loadInitialSettings(),
       initialSyncReady: false,
+      activeTimerCount: 0,
+      openDialogCount: 0,
     }),
 }));

@@ -19,7 +19,11 @@ import { Window } from '../components/retro/Window';
 import { RetroButton } from '../components/retro/RetroButton';
 import { RetroInput, RetroSelect } from '../components/retro/RetroInput';
 import { Dialog } from '../components/retro/Dialog';
-import type { ThemeVariant } from '../types/habitat';
+import type {
+  GlitchIntensity,
+  LensPreset,
+  ThemeVariant,
+} from '../types/habitat';
 
 export const SettingsScreen: React.FC = () => {
   const navigate = useNavigate();
@@ -28,6 +32,8 @@ export const SettingsScreen: React.FC = () => {
     habits,
     completions,
     settings,
+    opticsTier,
+    opticsNotice,
     unlockedAchievements,
     setUser,
     resetData,
@@ -143,12 +149,20 @@ export const SettingsScreen: React.FC = () => {
                 ['teal', 'Teal Desktop'],
                 ['terminal', 'Phosphor Terminal'],
                 ['fluorescent', 'Office Fluorescent'],
+                ['amber', 'Amber LCD'],
               ] as [ThemeVariant, string][]
             ).map(([key, label]) => (
               <RetroButton
                 key={key}
                 variant={settings.theme === key ? 'primary' : 'default'}
-                onClick={() => void saveSettings({ theme: key })}
+                onClick={() =>
+                  void saveSettings({
+                    theme: key,
+                    ...(key === 'amber' && settings.lensPreset === 'off'
+                      ? { lensPreset: 'pov120' }
+                      : {}),
+                  })
+                }
               >
                 {label}
               </RetroButton>
@@ -175,6 +189,190 @@ export const SettingsScreen: React.FC = () => {
             />
             <span>Reduce motion</span>
           </label>
+        </div>
+      </Window>
+
+      <Window title="Optics & Atmosphere" icon="terminal">
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span className="retro-badge">
+              TIER:{' '}
+              {settings.cleanMode
+                ? 'BYPASSED (CLEAN)'
+                : settings.lensPreset === 'off'
+                  ? 'LENS OFF'
+                  : settings.reduceMotion
+                    ? 'OFF (REDUCE MOTION)'
+                    : opticsTier.toUpperCase()}
+            </span>
+            {opticsNotice && <span className="retro-badge">{opticsNotice}</span>}
+            <RetroButton
+              compact
+              variant={settings.cleanMode ? 'primary' : 'default'}
+              onClick={() =>
+                void saveSettings({ cleanMode: !settings.cleanMode })
+              }
+            >
+              {settings.cleanMode ? 'Clean Mode: ON (Tap to Restore)' : 'Clean Mode (1-Tap Off)'}
+            </RetroButton>
+          </div>
+
+          {settings.cleanMode && (
+            <div className="retro-well" style={{ padding: 8, fontSize: 12 }}>
+              Clean Mode is ON — Lens, Glitch, Grain, Bloom, Hot Spot, and Idle Dimming are bypassed. Tap "Clean Mode: ON" or adjust any control below to re-enable.
+            </div>
+          )}
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: 8,
+            }}
+          >
+            <RetroSelect
+              label="Lens"
+              value={settings.lensPreset}
+              onChange={(e) =>
+                void saveSettings({
+                  lensPreset: e.target.value as LensPreset,
+                  cleanMode: false,
+                })
+              }
+            >
+              <option value="off">Off</option>
+              <option value="subtle">Subtle</option>
+              <option value="pov120">POV-120</option>
+              <option value="extreme">Extreme</option>
+            </RetroSelect>
+
+            <RetroSelect
+              label="Glitch"
+              value={settings.glitchIntensity}
+              onChange={(e) =>
+                void saveSettings({
+                  glitchIntensity: e.target.value as GlitchIntensity,
+                  cleanMode: false,
+                })
+              }
+            >
+              <option value="off">Off</option>
+              <option value="whisper">Whisper</option>
+              <option value="light">Light</option>
+            </RetroSelect>
+          </div>
+
+          <label style={{ fontSize: 13 }}>
+            <div>Lens strength ({settings.lensStrength}%)</div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={settings.lensStrength}
+              onChange={(e) =>
+                void saveSettings({
+                  lensStrength: Number(e.target.value),
+                  cleanMode: false,
+                })
+              }
+              style={{ width: '100%', minHeight: 36 }}
+            />
+          </label>
+
+          <label style={{ fontSize: 13 }}>
+            <div>Atmosphere ({settings.atmosphereIntensity}%)</div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={settings.atmosphereIntensity}
+              onChange={(e) =>
+                void saveSettings({
+                  atmosphereIntensity: Number(e.target.value),
+                  cleanMode: false,
+                })
+              }
+              style={{ width: '100%', minHeight: 36 }}
+            />
+          </label>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: 6,
+            }}
+          >
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.grainEnabled}
+                onChange={(e) =>
+                  void saveSettings({
+                    grainEnabled: e.target.checked,
+                    cleanMode: false,
+                  })
+                }
+                style={{ width: 20, height: 20 }}
+              />
+              <span>Grain</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.bloomEnabled}
+                onChange={(e) =>
+                  void saveSettings({
+                    bloomEnabled: e.target.checked,
+                    cleanMode: false,
+                  })
+                }
+                style={{ width: 20, height: 20 }}
+              />
+              <span>Bloom / Halation</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.hotspotEnabled}
+                onChange={(e) =>
+                  void saveSettings({
+                    hotspotEnabled: e.target.checked,
+                    cleanMode: false,
+                  })
+                }
+                style={{ width: 20, height: 20 }}
+              />
+              <span>Backlight hot spot</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.idleDimmingEnabled}
+                onChange={(e) =>
+                  void saveSettings({
+                    idleDimmingEnabled: e.target.checked,
+                    cleanMode: false,
+                  })
+                }
+                style={{ width: 20, height: 20 }}
+              />
+              <span>Idle dimming</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.performanceModeAuto}
+                onChange={(e) =>
+                  void saveSettings({ performanceModeAuto: e.target.checked })
+                }
+                style={{ width: 20, height: 20 }}
+              />
+              <span>Performance mode (auto)</span>
+            </label>
+          </div>
         </div>
       </Window>
 

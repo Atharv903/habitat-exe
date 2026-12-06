@@ -75,7 +75,12 @@ export function installGlobalSoundDelegation(): () => void {
       return;
     }
 
+    const isAmber = soundEngine.getTheme() === 'amber';
     if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'menuitem') {
+      if (isAmber && (!attr || attr === 'default' || attr === 'primary' || attr === 'amber_beep')) {
+        soundEngine.play('amber_beep', { clientX: e.clientX });
+        return;
+      }
       const isPrimary = el.classList.contains('retro-btn--primary');
       soundEngine.play(isPrimary ? 'primary_down' : 'button_down', {
         clientX: e.clientX,
@@ -96,7 +101,11 @@ export function installGlobalSoundDelegation(): () => void {
     const dist = Math.abs(e.clientX - downX);
     const velocity = Math.max(0.75, Math.min(1.3, 120 / elapsed + dist * 0.002));
 
+    const isAmber = soundEngine.getTheme() === 'amber';
     if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'menuitem') {
+      if (isAmber && (!attr || attr === 'default' || attr === 'primary' || attr === 'amber_beep')) {
+        return;
+      }
       const isPrimary = el.classList.contains('retro-btn--primary') || attr === 'primary';
       soundEngine.play(isPrimary ? 'primary_up' : 'button_up', {
         clientX: e.clientX,
@@ -118,6 +127,10 @@ export function installGlobalSoundDelegation(): () => void {
 
   const onInput = (e: Event) => {
     const el = e.target;
+    const tickId: SoundId =
+      soundEngine.getTheme() === 'amber' ? 'amber_tick' : 'slider_tick';
+    const keyId: SoundId =
+      soundEngine.getTheme() === 'amber' ? 'amber_tick' : 'key_tick';
     if (el instanceof HTMLInputElement && el.type === 'range') {
       const now = performance.now();
       if (now - lastSliderTick < 40) return;
@@ -126,7 +139,7 @@ export function installGlobalSoundDelegation(): () => void {
       const max = Number(el.max) || 100;
       const val = Number(el.value) || 0;
       const norm = max > min ? (val - min) / (max - min) : 0.5;
-      soundEngine.play('slider_tick', {
+      soundEngine.play(tickId, {
         pitchMultiplier: 0.8 + norm * 0.5,
         skipHaptic: true,
       });
@@ -135,7 +148,7 @@ export function installGlobalSoundDelegation(): () => void {
       el instanceof HTMLTextAreaElement
     ) {
       if (el.type !== 'checkbox' && el.type !== 'range' && el.type !== 'file') {
-        soundEngine.play('key_tick', { skipHaptic: true });
+        soundEngine.play(keyId, { skipHaptic: true });
       }
     }
   };

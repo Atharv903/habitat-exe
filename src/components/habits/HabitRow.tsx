@@ -3,6 +3,7 @@ import { RetroButton } from '../retro/RetroButton';
 import { PixelIcon } from '../icons/PixelIcon';
 import { SegmentedProgress } from '../retro/SegmentedProgress';
 import { soundEngine } from '../../lib/audio/SoundEngine';
+import { useHabitatStore } from '../../store/useHabitatStore';
 import type { Completion, Habit } from '../../types/habitat';
 import type { HabitStreakStats } from '../../lib/streaks';
 
@@ -50,10 +51,14 @@ export const HabitRow: React.FC<HabitRowProps> = ({
 
   useEffect(() => {
     if (!timerRunning) return;
+    useHabitatStore.getState().adjustActiveTimers(1);
     const id = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      useHabitatStore.getState().adjustActiveTimers(-1);
+    };
   }, [timerRunning]);
 
   const status = completion?.status;

@@ -8,8 +8,10 @@ import {
   type SoundRecipeMeta,
 } from './recipes';
 import { triggerHaptic, type HapticPattern } from './haptics';
+import type { ThemeVariant } from '../../types/habitat';
 
 export interface AudioMixSettings {
+  theme: ThemeVariant;
   soundEnabled: boolean;
   masterVolume: number;
   uiVolume: number;
@@ -57,6 +59,7 @@ interface ActiveVoice {
 }
 
 const DEFAULT_MIX: AudioMixSettings = {
+  theme: 'teal',
   soundEnabled: true,
   masterVolume: 0.6,
   uiVolume: 0.85,
@@ -97,6 +100,7 @@ class SoundEngine {
   private ambienceRunning = false;
   private ambienceStopFn: (() => void) | null = null;
   private ambienceCreakTimer: number | null = null;
+  private ambienceHvacFilter: BiquadFilterNode | null = null;
 
   private readonly maxVoices = 16;
 
@@ -126,6 +130,36 @@ class SoundEngine {
 
   public isReady(): boolean {
     return this.prerenderDone;
+  }
+
+  public getTheme(): ThemeVariant {
+    return this.settings.theme;
+  }
+
+  public shiftRoomTone(routePath: string): void {
+    if (!this.ctx || !this.ambienceHvacFilter || !this.ambienceRunning) return;
+    let hash = 0;
+    for (let i = 0; i < routePath.length; i++) {
+      hash = (hash * 31 + routePath.charCodeAt(i)) | 0;
+    }
+    const targetHz = 175 + (Math.abs(hash) % 70);
+    this.ambienceHvacFilter.frequency.setTargetAtTime(
+      targetHz,
+      this.ctx.currentTime,
+      0.35
+    );
+  }
+
+  public briefAmbienceDropout(durationMs = 220): void {
+    this.play('glitch_dropout', { skipHaptic: true });
+    if (!this.ctx || !this.ambienceDuckGain || !this.ambienceRunning) return;
+    const now = this.ctx.currentTime;
+    this.ambienceDuckGain.gain.setTargetAtTime(0.2, now, 0.015);
+    window.setTimeout(() => {
+      if (this.ctx && this.ambienceDuckGain) {
+        this.ambienceDuckGain.gain.setTargetAtTime(1.0, this.ctx.currentTime, 0.08);
+      }
+    }, durationMs);
   }
 
   public getAnalyser(): AnalyserNode | null {
@@ -530,6 +564,7 @@ class SoundEngine {
     const hvacFilter = ctx.createBiquadFilter();
     hvacFilter.type = 'lowpass';
     hvacFilter.frequency.value = 210;
+    this.ambienceHvacFilter = hvacFilter;
 
     // Slow LFO so HVAC never sounds like a static loop
     const lfo = ctx.createOscillator();
@@ -597,6 +632,7 @@ class SoundEngine {
         window.clearTimeout(this.ambienceCreakTimer);
         this.ambienceCreakTimer = null;
       }
+      this.ambienceHvacFilter = null;
     };
   }
 

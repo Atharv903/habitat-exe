@@ -13,6 +13,7 @@ interface RetroHeatmapProps {
   getCell: (dateStr: string) => { level: 0 | 1 | 2 | 3 | 4; label: string };
   onSelectDate?: (dateStr: string) => void;
   terminalStyle?: boolean;
+  amberStyle?: boolean;
 }
 
 /**
@@ -24,6 +25,7 @@ export const RetroHeatmap: React.FC<RetroHeatmapProps> = ({
   getCell,
   onSelectDate,
   terminalStyle = false,
+  amberStyle = false,
 }) => {
   // Align columns to end on the week containing endDate
   const endDow = getWeekday(endDate);
@@ -73,14 +75,19 @@ export const RetroHeatmap: React.FC<RetroHeatmapProps> = ({
   };
 
   return (
-    <div style={{ overflowX: 'auto', paddingBottom: 4 }}>
+    <div style={{ overflowX: 'auto', maxWidth: '100%', paddingBottom: 4 }}>
       <div
         style={{
           display: 'inline-flex',
           gap: 3,
           padding: 6,
-          background: terminalStyle ? '#050905' : 'var(--bg-well)',
-          boxShadow: 'var(--bevel-inset)',
+          background: amberStyle
+            ? 'transparent'
+            : terminalStyle
+              ? '#050905'
+              : 'var(--bg-well)',
+          boxShadow: amberStyle ? 'none' : 'var(--bevel-inset)',
+          border: amberStyle ? '1px solid #1A0F00' : undefined,
         }}
         role="grid"
         aria-label="Activity heatmap"
@@ -96,15 +103,18 @@ export const RetroHeatmap: React.FC<RetroHeatmapProps> = ({
                 type="button"
                 title={cell.label}
                 aria-label={cell.label}
+                className={amberStyle ? `dither-${cell.level}` : undefined}
                 onClick={() => onSelectDate?.(cell.date)}
                 style={{
                   width: 13,
                   height: 13,
                   padding: 0,
-                  border: terminalStyle
-                    ? '1px solid #183E1E'
-                    : '1px solid var(--border-shadow)',
-                  background: levelColor(cell.level),
+                  border: amberStyle
+                    ? '1px solid #1A0F00'
+                    : terminalStyle
+                      ? '1px solid #183E1E'
+                      : '1px solid var(--border-shadow)',
+                  background: amberStyle ? undefined : levelColor(cell.level),
                   cursor: onSelectDate ? 'pointer' : 'default',
                 }}
               />

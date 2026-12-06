@@ -4,7 +4,23 @@
  * shifts never move historical check-ins onto adjacent days.
  */
 
-export type ThemeVariant = 'teal' | 'terminal' | 'fluorescent';
+export type ThemeVariant = 'teal' | 'terminal' | 'fluorescent' | 'amber';
+
+export type LensPreset = 'off' | 'subtle' | 'pov120' | 'extreme';
+
+export type GlitchIntensity = 'off' | 'whisper' | 'light';
+
+export type OpticsTier = 'tier1' | 'tier2' | 'tier3';
+
+export interface InboxMessage {
+  id: string;
+  sender: string;
+  subject: string;
+  body: string;
+  kind: 'reminder' | 'achievement' | 'weekly_review' | 'system';
+  createdAt: number;
+  read: boolean;
+}
 
 export type HabitType = 'boolean' | 'count' | 'timer' | 'checklist';
 
@@ -105,6 +121,23 @@ export interface UserSettings {
   reduceAudioIntensity: boolean;
   crtEnabled: boolean;
   reduceMotion: boolean;
+  // Optics, Glitch & Liminal v2 settings + feature flags
+  lensPreset: LensPreset;
+  lensStrength: number; // 0..100
+  glitchIntensity: GlitchIntensity; // default 'whisper'
+  grainEnabled: boolean;
+  bloomEnabled: boolean;
+  hotspotEnabled: boolean;
+  idleDimmingEnabled: boolean;
+  atmosphereIntensity: number; // 0..100
+  performanceModeAuto: boolean;
+  cleanMode: boolean; // one-tap disable lens, glitches, grain, dimming
+  featureFlags: {
+    amberLcd: boolean;
+    opticsEngine: boolean;
+    glitchEngine: boolean;
+    liminalV2: boolean;
+  };
   weekStartsOn: 0 | 1; // 0 = Sun, 1 = Mon
   rolloverHour: number; // 0..12, default 4 (4:00 AM)
   timeFormat: '12h' | '24h';

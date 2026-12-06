@@ -48,7 +48,11 @@ export function triggerHaptic(pattern: HapticPattern, enabled: boolean): void {
     }
   }
 
-  if (typeof navigator.vibrate === 'function') {
+  const hasUserActivation =
+    !('userActivation' in navigator) ||
+    Boolean((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive);
+
+  if (typeof navigator.vibrate === 'function' && hasUserActivation) {
     try {
       switch (pattern) {
         case 'press':

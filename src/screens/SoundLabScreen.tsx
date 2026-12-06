@@ -5,10 +5,13 @@ import { RetroButton } from '../components/retro/RetroButton';
 import { soundEngine, type SoundAuditItem } from '../lib/audio/SoundEngine';
 import { SOUND_CATALOG, type SoundId } from '../lib/audio/recipes';
 import { useSound } from '../lib/audio/useSound';
+import { useHabitatStore } from '../store/useHabitatStore';
 
 export const SoundLabScreen: React.FC = () => {
   const navigate = useNavigate();
   const { play, unlock, ready } = useSound();
+  const theme = useHabitatStore((s) => s.settings.theme);
+  const isAmber = theme === 'amber';
 
   const [selectedId, setSelectedId] = useState<SoundId>('habit_complete');
   const [variation, setVariation] = useState(0);
@@ -59,15 +62,15 @@ export const SoundLabScreen: React.FC = () => {
         // Oscilloscope
         const sCtx = scope.getContext('2d');
         if (sCtx) {
-          sCtx.fillStyle = '#070D07';
+          sCtx.fillStyle = isAmber ? '#FFA81A' : '#070D07';
           sCtx.fillRect(0, 0, scope.width, scope.height);
-          sCtx.strokeStyle = '#14381A';
+          sCtx.strokeStyle = isAmber ? '#5A3A00' : '#14381A';
           sCtx.beginPath();
           sCtx.moveTo(0, scope.height / 2);
           sCtx.lineTo(scope.width, scope.height / 2);
           sCtx.stroke();
 
-          sCtx.strokeStyle = '#33FF66';
+          sCtx.strokeStyle = isAmber ? '#1A0F00' : '#33FF66';
           sCtx.lineWidth = 1.5;
           sCtx.beginPath();
           const step = scope.width / timeData.length;
@@ -84,7 +87,7 @@ export const SoundLabScreen: React.FC = () => {
         analyser.getByteFrequencyData(freqData);
         const fCtx = spec.getContext('2d');
         if (fCtx) {
-          fCtx.fillStyle = '#070D07';
+          fCtx.fillStyle = isAmber ? '#FFA81A' : '#070D07';
           fCtx.fillRect(0, 0, spec.width, spec.height);
           const bars = 32;
           const barW = Math.floor(spec.width / bars);
@@ -92,7 +95,11 @@ export const SoundLabScreen: React.FC = () => {
             const idx = Math.floor((b / bars) * (freqData.length * 0.45));
             const val = freqData[idx] / 255;
             const h = Math.max(2, Math.floor(val * (spec.height - 4)));
-            fCtx.fillStyle = val > 0.85 ? '#FFD166' : '#33FF66';
+            fCtx.fillStyle = isAmber
+              ? '#1A0F00'
+              : val > 0.85
+                ? '#FFD166'
+                : '#33FF66';
             fCtx.fillRect(b * barW + 1, spec.height - h, barW - 2, h);
           }
         }
@@ -102,7 +109,7 @@ export const SoundLabScreen: React.FC = () => {
 
     raf = window.requestAnimationFrame(draw);
     return () => window.cancelAnimationFrame(raf);
-  }, []);
+  }, [isAmber]);
 
   const triggerPreview = (id: SoundId, varIdx = variation) => {
     void unlock().then(() => {
@@ -134,9 +141,9 @@ export const SoundLabScreen: React.FC = () => {
       >
         <div
           style={{
-            background: '#070D07',
-            color: '#33FF66',
-            border: '2px solid #1B6E32',
+            background: isAmber ? 'transparent' : '#070D07',
+            color: isAmber ? '#1A0F00' : '#33FF66',
+            border: isAmber ? '2px solid #1A0F00' : '2px solid #1B6E32',
             padding: 10,
             fontFamily: 'var(--font-mono)',
           }}
@@ -149,25 +156,25 @@ export const SoundLabScreen: React.FC = () => {
             }}
           >
             <div>
-              <div style={{ fontSize: 11, color: '#8BFFA8', marginBottom: 4 }}>
+              <div style={{ fontSize: 11, color: isAmber ? '#5A3A00' : '#8BFFA8', marginBottom: 4 }}>
                 OSCILLOSCOPE
               </div>
               <canvas
                 ref={scopeRef}
                 width={260}
                 height={76}
-                style={{ width: '100%', height: 76, border: '1px solid #1B6E32' }}
+                style={{ width: '100%', height: 76, border: isAmber ? '1px solid #1A0F00' : '1px solid #1B6E32' }}
               />
             </div>
             <div>
-              <div style={{ fontSize: 11, color: '#8BFFA8', marginBottom: 4 }}>
+              <div style={{ fontSize: 11, color: isAmber ? '#5A3A00' : '#8BFFA8', marginBottom: 4 }}>
                 SPECTRUM ANALYZER
               </div>
               <canvas
                 ref={specRef}
                 width={260}
                 height={76}
-                style={{ width: '100%', height: 76, border: '1px solid #1B6E32' }}
+                style={{ width: '100%', height: 76, border: isAmber ? '1px solid #1A0F00' : '1px solid #1B6E32' }}
               />
             </div>
           </div>

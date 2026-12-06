@@ -32,7 +32,21 @@ import { OnboardingWizard } from './screens/OnboardingWizard';
 import { TodayScreen } from './screens/TodayScreen';
 import { BootScreen } from './screens/BootScreen';
 import { LiminalBackdrop } from './components/liminal/LiminalBackdrop';
+import { OpticsRoot } from './components/optics/OpticsRoot';
+import { AmberStatusBar } from './components/amber/AmberStatusBar';
+import { AmberSoftkeyBar } from './components/amber/AmberSoftkeyBar';
+import {
+  AmberMessagesScreen,
+  AmberPhoneMenu,
+} from './components/amber/AmberPhoneMenu';
+import { getEffectiveDate } from './lib/dates';
+import { isHabitScheduledOnDate } from './lib/streaks';
 import { getTimeMood } from './lib/ambientCopy';
+import {
+  applyLightModelToRoot,
+  computeGlobalLightModel,
+} from './lib/lightModel';
+import { GlitchScheduler } from './lib/glitch/glitchScheduler';
 import { soundEngine } from './lib/audio/SoundEngine';
 import { installGlobalSoundDelegation } from './lib/audio/useSound';
 import type { AchievementDefinition, Habit } from './types/habitat';
@@ -78,12 +92,16 @@ const AppShell: React.FC = () => {
     habits,
     completions,
     unlockedAchievements,
+    inboxMessages,
+    activeTimerCount,
+    openDialogCount,
     settings,
     syncState,
     lastSyncError,
     toasts,
     setUser,
     setAuthReady,
+    addInboxMessage,
     resetData,
     dismissToast,
     pushToast,
@@ -94,6 +112,12 @@ const AppShell: React.FC = () => {
   const [unlockedDialog, setUnlockedDialog] =
     useState<AchievementDefinition | null>(null);
   const [dueReminderHabit, setDueReminderHabit] = useState<Habit | null>(null);
+  const [idleDimLevel, setIdleDimLevel] = useState<0 | 25 | 45>(0);
+  const [cosmeticHiccup, setCosmeticHiccup] = useState(false);
+  const [rollingBarActive, setRollingBarActive] = useState(false);
+  const screenSurfaceRef = React.useRef<HTMLDivElement>(null);
+  const lastInteractionMsRef = React.useRef<number>(Date.now());
+  const lastHabitCompleteMsRef = React.useRef<number>(0);
   const [booting, setBooting] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(BOOT_SHOWN_KEY) !== '1';
@@ -108,6 +132,7 @@ const AppShell: React.FC = () => {
 
   useEffect(() => {
     soundEngine.updateSettings({
+      theme: settings.theme,
       soundEnabled: settings.soundEnabled,
       masterVolume: settings.masterVolume,
       uiVolume: settings.uiVolume,
@@ -125,24 +150,208 @@ const AppShell: React.FC = () => {
     settings.masterVolume,
     settings.reduceAudioIntensity,
     settings.soundEnabled,
+    settings.theme,
     settings.uiVolume,
   ]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', settings.theme);
-    document.documentElement.setAttribute(
+    const markTap = () => {
+      lastInteractionMsRef.current = Date.now();
+    };
+    window.addEventListener('pointerdown', markTap, { passive: true });
+    window.addEventListener('keydown', markTap, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', markTap);
+      window.removeEventListener('keydown', markTap);
+    };
+  }, []);
+
+  // Glitch Engine ("Very Light") scheduler
+  useEffect(() => {
+    const el = screenSurfaceRef.current;
+    if (!el || !user) return;
+    const scheduler = new GlitchScheduler();
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    scheduler.start(el, {
+      getGateContext: () => {
+        const s = useHabitatStore.getState();
+        const activeEl = document.activeElement as HTMLElement | null;
+        const activeTag = activeEl?.tagName ?? '';
+        const inputType =
+          activeTag === 'INPUT'
+            ? ((activeEl as HTMLInputElement).type || 'text').toLowerCase()
+            : '';
+        const isTextInputType =
+          inputType === 'text' ||
+          inputType === 'search' ||
+          inputType === 'email' ||
+          inputType === 'password' ||
+          inputType === 'url' ||
+          inputType === 'tel' ||
+          inputType === 'number';
+        const isInputFocused =
+          activeTag === 'TEXTAREA' ||
+          Boolean(activeEl?.isContentEditable) ||
+          isTextInputType;
+        return {
+          intensity: s.settings.glitchIntensity,
+          enabledByFlag: s.settings.featureFlags.glitchEngine,
+          cleanMode: s.settings.cleanMode,
+          reduceMotion: s.settings.reduceMotion,
+          prefersReducedMotion: Boolean(prefersReduced),
+          isInputFocused,
+          activeTimerCount: s.activeTimerCount,
+          openDialogCount: s.openDialogCount,
+          lastInteractionMs: lastInteractionMsRef.current,
+          lastHabitCompleteMs: lastHabitCompleteMsRef.current,
+        };
+      },
+      getTheme: () => useHabitatStore.getState().settings.theme,
+      isOnlineSynced: () => useHabitatStore.getState().syncState === 'synced',
+      onStatusHiccup: (active) => setCosmeticHiccup(active),
+      onRollingBar: (active) => setRollingBarActive(active),
+      onSoundTie: (kind) => {
+        if (kind === 'backlight_dip') {
+          soundEngine.play('glitch_relay', { skipHaptic: true });
+        } else if (kind === 'status_hiccup') {
+          soundEngine.briefAmbienceDropout(220);
+        }
+      },
+    });
+
+    return () => scheduler.stop();
+  }, [
+    user,
+    booting,
+    authReady,
+    initialSyncReady,
+    settings.onboardingCompleted,
+    settings.glitchIntensity,
+    settings.cleanMode,
+    settings.reduceMotion,
+    settings.featureFlags.glitchEngine,
+  ]);
+
+  // Idle dimming (20s -> -25%, 60s -> -45%, disabled during timers/dialogs/clean mode)
+  useEffect(() => {
+    const canDim =
+      settings.theme === 'amber' &&
+      settings.idleDimmingEnabled &&
+      !settings.cleanMode &&
+      !settings.reduceMotion &&
+      activeTimerCount === 0 &&
+      openDialogCount === 0;
+
+    if (!canDim) {
+      setIdleDimLevel(0);
+      return;
+    }
+
+    let t20 = 0;
+    let t60 = 0;
+    const arm = () => {
+      setIdleDimLevel(0);
+      window.clearTimeout(t20);
+      window.clearTimeout(t60);
+      t20 = window.setTimeout(() => setIdleDimLevel(25), 20_000);
+      t60 = window.setTimeout(() => setIdleDimLevel(45), 60_000);
+    };
+    arm();
+    window.addEventListener('pointerdown', arm, { passive: true });
+    window.addEventListener('keydown', arm, { passive: true });
+    return () => {
+      window.clearTimeout(t20);
+      window.clearTimeout(t60);
+      window.removeEventListener('pointerdown', arm);
+      window.removeEventListener('keydown', arm);
+    };
+  }, [
+    activeTimerCount,
+    openDialogCount,
+    settings.cleanMode,
+    settings.idleDimmingEnabled,
+    settings.reduceMotion,
+    settings.theme,
+  ]);
+
+  useEffect(() => {
+    const syncLight = () => {
+      const effectiveAtmosphere = settings.cleanMode
+        ? 0
+        : settings.atmosphereIntensity;
+      const snap = computeGlobalLightModel(new Date(), effectiveAtmosphere);
+      applyLightModelToRoot(snap, effectiveAtmosphere);
+    };
+    syncLight();
+    const timer = window.setInterval(syncLight, 8000);
+    return () => window.clearInterval(timer);
+  }, [settings.atmosphereIntensity, settings.cleanMode]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', settings.theme);
+    root.setAttribute(
       'data-crt',
-      settings.crtEnabled ? 'on' : 'off'
+      settings.crtEnabled && !settings.cleanMode ? 'on' : 'off'
     );
-    document.documentElement.setAttribute(
+    root.setAttribute(
+      'data-grain',
+      settings.grainEnabled && !settings.cleanMode && settings.atmosphereIntensity > 0
+        ? 'on'
+        : 'off'
+    );
+    root.setAttribute(
+      'data-bloom',
+      settings.bloomEnabled && !settings.cleanMode ? 'on' : 'off'
+    );
+    root.setAttribute(
+      'data-hotspot',
+      settings.hotspotEnabled && !settings.cleanMode ? 'on' : 'off'
+    );
+    root.setAttribute(
       'data-reduce-motion',
       settings.reduceMotion ? 'on' : 'off'
     );
-    document.documentElement.setAttribute('data-time-mood', getTimeMood());
-  }, [settings.crtEnabled, settings.reduceMotion, settings.theme]);
+    root.setAttribute('data-time-mood', getTimeMood());
+  }, [
+    settings.atmosphereIntensity,
+    settings.bloomEnabled,
+    settings.cleanMode,
+    settings.crtEnabled,
+    settings.grainEnabled,
+    settings.hotspotEnabled,
+    settings.reduceMotion,
+    settings.theme,
+  ]);
 
   useEffect(() => {
     let active = true;
+
+    if (
+      import.meta.env.DEV &&
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('devPreview=1') ||
+        sessionStorage.getItem('habitat_dev_preview') === '1')
+    ) {
+      try {
+        sessionStorage.setItem('habitat_dev_preview', '1');
+      } catch {
+        // Ignore
+      }
+      setUser({
+        uid: 'local-preview',
+        email: 'dev@habitat.local',
+        displayName: 'Dev Verifier',
+        isPreview: true,
+      });
+      setAuthReady(true);
+      return () => {
+        active = false;
+      };
+    }
 
     if (!isFirebaseConfigured()) {
       try {
@@ -215,14 +424,35 @@ const AppShell: React.FC = () => {
     return () => stopSync();
   }, [user]);
 
+  // Subtle room-tone shift when moving through doorways / routes
+  useEffect(() => {
+    soundEngine.shiftRoomTone(location.pathname);
+  }, [location.pathname]);
+
   useEffect(() => {
     if (!user) return;
     const stopReminders = startReminderEngine(
       () => useHabitatStore.getState().habits,
-      (habit) => setDueReminderHabit(habit)
+      (habit) => {
+        addInboxMessage({
+          sender: 'HABITAT',
+          subject: 'reminder',
+          body: `scheduled: ${habit.name.toLowerCase()}.`,
+          kind: 'reminder',
+        });
+        if (settings.theme === 'amber') {
+          if (Math.random() < 0.25) {
+            soundEngine.play('amber_gsm_buzz', { skipHaptic: true });
+            window.setTimeout(() => soundEngine.play('amber_sms'), 220);
+          } else {
+            soundEngine.play('amber_sms');
+          }
+        }
+        setDueReminderHabit(habit);
+      }
     );
     return () => stopReminders();
-  }, [user]);
+  }, [addInboxMessage, settings.theme, user]);
 
   // Evaluate achievement unlocks whenever habits or completions change
   useEffect(() => {
@@ -240,13 +470,21 @@ const AppShell: React.FC = () => {
         id: def.id,
         unlockedAt: Date.now(),
       });
+      addInboxMessage({
+        sender: 'HABITAT',
+        subject: 'milestone',
+        body: `${def.title.toLowerCase()} — ${def.description.toLowerCase()}`,
+        kind: 'achievement',
+      });
     }
-    soundEngine.play('achievement');
+    soundEngine.play(settings.theme === 'amber' ? 'amber_sms' : 'achievement');
     setUnlockedDialog(newly[0]);
   }, [
+    addInboxMessage,
     completions,
     habits,
     settings.rolloverHour,
+    settings.theme,
     settings.weekStartsOn,
     unlockedAchievements,
     user,
@@ -295,7 +533,11 @@ const AppShell: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="desktop-stage">
+      <div
+        className={`desktop-stage ${
+          settings.theme === 'amber' ? 'amber-screen-surface' : ''
+        }`}
+      >
         <LoginDialog />
         <BalloonToastStack toasts={toasts} onDismiss={dismissToast} />
       </div>
@@ -319,6 +561,50 @@ const AppShell: React.FC = () => {
     );
   }
 
+  const isAmberHandset =
+    settings.theme === 'amber' && settings.featureFlags.amberLcd;
+
+  const todayDateStr = getEffectiveDate(new Date(), settings.rolloverHour);
+  const activeScheduledToday = habits.filter(
+    (h) => !h.archived && isHabitScheduledOnDate(h, todayDateStr)
+  );
+  const completedToday = activeScheduledToday.filter(
+    (h) => completions[`${h.id}_${todayDateStr}`]?.status === 'completed'
+  ).length;
+  const completionRatio =
+    activeScheduledToday.length > 0
+      ? completedToday / activeScheduledToday.length
+      : 0;
+  const unreadCount = inboxMessages.filter((m) => !m.read).length;
+
+  const amberCenterLabel =
+    location.pathname === '/'
+      ? 'Today'
+      : location.pathname === '/menu'
+        ? 'Menu'
+        : location.pathname === '/habits'
+          ? 'Habits'
+          : location.pathname === '/habits/new'
+            ? 'New Habit'
+            : location.pathname === '/calendar'
+              ? 'Calendar'
+              : location.pathname === '/insights'
+                ? 'Insights'
+                : location.pathname === '/messages'
+                  ? 'Messages'
+                  : location.pathname === '/settings'
+                    ? 'Settings'
+                    : location.pathname === '/sound-lab'
+                      ? 'Sound Lab'
+                      : 'HABITAT';
+
+  const dimClass =
+    idleDimLevel === 45
+      ? 'amber-idle-dim-45'
+      : idleDimLevel === 25
+        ? 'amber-idle-dim-25'
+        : '';
+
   return (
     <div className="desktop-stage">
       <LiminalBackdrop
@@ -326,50 +612,89 @@ const AppShell: React.FC = () => {
         reduceMotion={settings.reduceMotion}
       />
       <main className="monitor-frame">
-        <div className="monitor-screen">
+        <div
+          ref={screenSurfaceRef}
+          className={`monitor-screen ${
+            isAmberHandset ? 'amber-screen-surface' : ''
+          } ${dimClass}`}
+        >
+          {rollingBarActive && (
+            <div className="glitch-rolling-bar" aria-hidden="true" />
+          )}
+          {isAmberHandset && (
+            <AmberStatusBar
+              syncState={cosmeticHiccup ? 'offline' : syncState}
+              unreadCount={unreadCount}
+              completionRatio={completionRatio}
+              timeFormat={settings.timeFormat}
+              onOpenSync={() => setSyncDialogOpen(true)}
+              onOpenMessages={() => navigate('/messages')}
+            />
+          )}
           <Suspense fallback={<LoadingDialog message="Opening module..." progress={75} />}>
-            <Routes>
-              <Route path="/" element={<TodayScreen />} />
-              <Route path="/setup" element={<OnboardingWizard />} />
-              <Route path="/habits" element={<AllHabitsScreen />} />
-              <Route path="/habits/new" element={<HabitFormScreen />} />
-              <Route path="/habits/:id/edit" element={<HabitFormScreen />} />
-              <Route path="/habits/:id" element={<HabitDetailScreen />} />
-              <Route path="/calendar" element={<CalendarScreen />} />
-              <Route path="/insights" element={<InsightsScreen />} />
-              <Route path="/achievements" element={<AchievementsScreen />} />
-              <Route path="/weekly-review" element={<WeeklyReviewScreen />} />
-              <Route path="/settings" element={<SettingsScreen />} />
-              <Route path="/sound-lab" element={<SoundLabScreen />} />
-              <Route path="*" element={<TodayScreen />} />
-            </Routes>
+            <div key={location.pathname} className="doorway-enter">
+              <Routes>
+                <Route path="/" element={<TodayScreen />} />
+                <Route path="/menu" element={<AmberPhoneMenu />} />
+                <Route path="/messages" element={<AmberMessagesScreen />} />
+                <Route path="/setup" element={<OnboardingWizard />} />
+                <Route path="/habits" element={<AllHabitsScreen />} />
+                <Route path="/habits/new" element={<HabitFormScreen />} />
+                <Route path="/habits/:id/edit" element={<HabitFormScreen />} />
+                <Route path="/habits/:id" element={<HabitDetailScreen />} />
+                <Route path="/calendar" element={<CalendarScreen />} />
+                <Route path="/insights" element={<InsightsScreen />} />
+                <Route path="/achievements" element={<AchievementsScreen />} />
+                <Route path="/weekly-review" element={<WeeklyReviewScreen />} />
+                <Route path="/settings" element={<SettingsScreen />} />
+                <Route path="/sound-lab" element={<SoundLabScreen />} />
+                <Route path="*" element={<TodayScreen />} />
+              </Routes>
+            </div>
           </Suspense>
+          {isAmberHandset && (
+            <AmberSoftkeyBar
+              leftLabel={location.pathname === '/menu' ? 'Today' : 'Menu'}
+              centerLabel={amberCenterLabel}
+              rightLabel={location.pathname === '/' ? '+ New' : 'Back'}
+              onLeft={() =>
+                navigate(location.pathname === '/menu' ? '/' : '/menu')
+              }
+              onRight={() =>
+                location.pathname === '/' ? navigate('/habits/new') : navigate(-1)
+              }
+            />
+          )}
         </div>
       </main>
 
       <BalloonToastStack toasts={toasts} onDismiss={dismissToast} />
 
-      <StartMenu
-        open={startOpen}
-        onClose={() => setStartOpen(false)}
-        onNavigate={(path) => navigate(path)}
-        onOpenAbout={() => setAboutOpen(true)}
-        onSignOut={() => void handleSignOut()}
-        userEmail={user.email}
-      />
+      {!isAmberHandset && (
+        <>
+          <StartMenu
+            open={startOpen}
+            onClose={() => setStartOpen(false)}
+            onNavigate={(path) => navigate(path)}
+            onOpenAbout={() => setAboutOpen(true)}
+            onSignOut={() => void handleSignOut()}
+            userEmail={user.email}
+          />
 
-      <Taskbar
-        currentPath={location.pathname}
-        onNavigate={(path) => {
-          setStartOpen(false);
-          navigate(path);
-        }}
-        startOpen={startOpen}
-        onToggleStart={() => setStartOpen((v) => !v)}
-        syncState={syncState}
-        timeFormat={settings.timeFormat}
-        onShowSyncStatus={() => setSyncDialogOpen(true)}
-      />
+          <Taskbar
+            currentPath={location.pathname}
+            onNavigate={(path) => {
+              setStartOpen(false);
+              navigate(path);
+            }}
+            startOpen={startOpen}
+            onToggleStart={() => setStartOpen((v) => !v)}
+            syncState={syncState}
+            timeFormat={settings.timeFormat}
+            onShowSyncStatus={() => setSyncDialogOpen(true)}
+          />
+        </>
+      )}
 
       <Dialog
         open={syncDialogOpen}
@@ -456,7 +781,9 @@ const AppShell: React.FC = () => {
 
 export const App: React.FC = () => (
   <BrowserRouter>
-    <AppShell />
+    <OpticsRoot>
+      <AppShell />
+    </OpticsRoot>
   </BrowserRouter>
 );
 

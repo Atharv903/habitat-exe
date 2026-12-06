@@ -163,14 +163,22 @@ export const TodayScreen: React.FC = () => {
     });
   };
 
-  const ambientLine = getAmbientPhrase(now, scheduledToday.length, settings.timeFormat);
+  const ambientLine = getAmbientPhrase(now, {
+    allDone: scheduledToday.length > 0 && completedScheduledCount === scheduledToday.length,
+    empty: activeHabits.length === 0,
+    offline: useHabitatStore.getState().syncState === 'offline',
+    seedOffset: scheduledToday.length,
+    timeFormat: settings.timeFormat,
+  });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div className="ambient-bar">
-        <span>{ambientLine}</span>
-        <span className="retro-badge">HALLWAY 1/1</span>
-      </div>
+      {!settings.cleanMode && (
+        <div className="ambient-bar">
+          <span>{ambientLine}</span>
+          <span className="retro-badge">0 others online</span>
+        </div>
+      )}
 
       <Window
         title={`Today — ${formatHumanDate(effectiveDate)}`}
@@ -244,7 +252,7 @@ export const TodayScreen: React.FC = () => {
         <Window title="Empty Corridor" icon="door">
           <div style={{ textAlign: 'center', padding: '16px 8px' }}>
             <EmptyScene
-              variant={activeHabits.length === 0 ? 'corridor' : 'lightpool'}
+              theme={settings.theme}
             />
             <p style={{ margin: '10px 0 12px 0', fontWeight: 700 }}>
               {activeHabits.length === 0

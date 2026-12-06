@@ -12,7 +12,7 @@
 .liminal-grid {
   position: absolute;
   inset: 0;
-  opacity: 0.14;
+  opacity: calc(0.18 * var(--atmosphere-scale, 1));
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.16) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.16) 1px, transparent 1px),
@@ -20,41 +20,31 @@
   background-size: 64px 64px, 64px 64px, 4px 4px;
 }
 
-/* Time-of-day ambient tint */
+/* Time-of-day ambient tint driven by global light model */
 .liminal-tint {
   position: absolute;
   inset: 0;
-  transition: background-color 800ms ease;
+  opacity: var(--atmosphere-scale, 1);
+  background: radial-gradient(
+    circle at var(--hotspot-x, 45%) var(--hotspot-y, 40%),
+    var(--light-tint, rgba(238, 232, 205, 0.12)),
+    transparent 74%
+  );
+  transition: background 800ms ease, opacity 240ms ease;
 }
 
-[data-time-mood='dawn'] .liminal-tint {
-  background: radial-gradient(circle at 50% 20%, rgba(186, 214, 247, 0.16), transparent 70%);
+[data-hotspot='off'] .liminal-tint {
+  background: none;
 }
 
-[data-time-mood='noon'] .liminal-tint {
-  background: radial-gradient(circle at 50% 15%, rgba(238, 232, 205, 0.12), transparent 72%);
-}
-
-[data-time-mood='dusk'] .liminal-tint {
-  background: radial-gradient(circle at 50% 20%, rgba(235, 168, 92, 0.15), transparent 72%);
-}
-
-[data-time-mood='night'] .liminal-tint {
-  background: radial-gradient(circle at 50% 20%, rgba(30, 50, 75, 0.22), rgba(0, 0, 0, 0.28) 80%);
-}
-
-[data-time-mood='empty'] .liminal-tint {
-  background: radial-gradient(circle at 50% 18%, rgba(216, 224, 184, 0.18), rgba(10, 22, 12, 0.35) 82%);
-}
-
-/* Gentle radial vignette */
+/* Gentle radial vignette driven by global light model */
 .liminal-vignette {
   position: absolute;
   inset: 0;
   background: radial-gradient(
     ellipse at center,
-    transparent 55%,
-    rgba(0, 0, 0, 0.34) 100%
+    transparent 52%,
+    rgba(0, 0, 0, var(--light-vignette, 0.34)) 100%
   );
 }
 
@@ -96,8 +86,8 @@
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: rgba(255, 255, 240, 0.45);
-  box-shadow: 0 0 6px rgba(255, 255, 240, 0.35);
+  background: rgba(255, 255, 240, calc(0.45 * var(--atmosphere-scale, 1)));
+  box-shadow: 0 0 6px rgba(255, 255, 240, calc(0.35 * var(--atmosphere-scale, 1)));
   animation: dust-drift 12s linear infinite;
 }
 
@@ -118,11 +108,48 @@
   box-shadow: inset 0 0 42px rgba(51, 255, 102, 0.06);
 }
 
-/* Subtle chromatic aberration on active window titles when CRT is enabled */
-[data-crt='on'] .retro-titlebar__title {
+/* Subtle chromatic aberration + typography halation when Bloom / CRT are active */
+[data-bloom='on']:not([data-theme='amber']) .retro-titlebar__title {
   text-shadow:
     -0.6px 0 rgba(255, 60, 60, 0.35),
-    0.6px 0 rgba(60, 220, 255, 0.35);
+    0.6px 0 rgba(60, 220, 255, 0.35),
+    0 0 8px rgba(255, 255, 255, var(--light-halation, 0.22));
+}
+
+[data-bloom='on']:not([data-theme='amber']) .retro-h1,
+[data-bloom='on']:not([data-theme='amber']) .retro-h2 {
+  text-shadow: 0 0 10px rgba(255, 255, 255, var(--light-halation, 0.22));
+}
+
+[data-theme='terminal'][data-bloom='on'] .retro-h1,
+[data-theme='terminal'][data-bloom='on'] .retro-h2 {
+  text-shadow: 0 0 10px rgba(51, 255, 102, var(--light-halation, 0.25));
+}
+
+/* Doorway light-pool screen transition */
+@keyframes doorway-dolly {
+  0% {
+    opacity: 0.78;
+    transform: scale(0.992);
+    filter: brightness(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.doorway-enter {
+  animation: doorway-dolly 190ms ease-out;
+}
+
+[data-theme='amber'] .doorway-enter {
+  animation: doorway-dolly 140ms steps(3, end);
+}
+
+[data-reduce-motion='on'] .doorway-enter {
+  animation: none !important;
 }
 
 /* Ambient banner bar */

@@ -102,7 +102,7 @@ export const WeeklyReviewScreen: React.FC = () => {
           }}
         >
           <RetroButton compact onClick={() => setWeekOffset((w) => w - 1)}>
-            ◀ Prev Week
+            &lt; Prev Week
           </RetroButton>
           <RetroButton compact onClick={() => setWeekOffset(0)}>
             This Week
@@ -112,7 +112,7 @@ export const WeeklyReviewScreen: React.FC = () => {
             disabled={weekOffset >= 0}
             onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
           >
-            Next Week ▶
+            Next Week &gt;
           </RetroButton>
         </div>
 

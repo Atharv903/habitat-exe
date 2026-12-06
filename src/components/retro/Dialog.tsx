@@ -3,6 +3,7 @@ import { Window } from './Window';
 import { RetroButton } from './RetroButton';
 import { PixelIcon } from '../icons/PixelIcon';
 import { soundEngine } from '../../lib/audio/SoundEngine';
+import { useHabitatStore } from '../../store/useHabitatStore';
 
 interface DialogProps {
   open: boolean;
@@ -33,9 +34,12 @@ export const Dialog: React.FC<DialogProps> = ({
   children,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
+    useHabitatStore.getState().adjustOpenDialogs(1);
     soundEngine.play('dialog_open');
     const prevFocus = document.activeElement as HTMLElement | null;
 
@@ -55,7 +59,7 @@ export const Dialog: React.FC<DialogProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === 'Tab') {
@@ -75,9 +79,10 @@ export const Dialog: React.FC<DialogProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      useHabitatStore.getState().adjustOpenDialogs(-1);
       prevFocus?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
