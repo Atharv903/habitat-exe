@@ -64,6 +64,7 @@ export function getFirebaseServices(): {
       // Fallback safely if browser blocks IndexedDB auth persistence
     });
     dbInstance = initializeFirestore(appInstance, {
+      experimentalAutoDetectLongPolling: true,
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
