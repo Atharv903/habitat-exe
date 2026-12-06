@@ -67,7 +67,7 @@ export function getFirebaseServices(): {
     });
     try {
       dbInstance = initializeFirestore(appInstance, {
-        experimentalAutoDetectLongPolling: true,
+        experimentalForceLongPolling: true,
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
         }),
@@ -75,7 +75,7 @@ export function getFirebaseServices(): {
     } catch {
       try {
         dbInstance = initializeFirestore(appInstance, {
-          experimentalAutoDetectLongPolling: true,
+          experimentalForceLongPolling: true,
           localCache: memoryLocalCache(),
         });
       } catch {

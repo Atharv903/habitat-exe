@@ -727,6 +727,9 @@ const AppShell: React.FC = () => {
         <p style={{ margin: '0 0 6px 0' }}>
           Status: <strong className="mono-stat">{syncState.toUpperCase()}</strong>
         </p>
+        <p style={{ margin: '0 0 6px 0', fontSize: 12 }}>
+          Account: <span className="mono-stat">{user.email ?? 'Unknown'}</span> ({user.uid})
+        </p>
         <p style={{ margin: 0, fontSize: 13 }}>
           {user.isPreview
             ? 'Running in Local Offline Preview (saved to browser storage).'

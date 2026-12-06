@@ -38,6 +38,7 @@ interface PreviewSnapshot {
 let activeSyncUid: string | null = null;
 let inFlightWrites = 0;
 let hasPendingCacheWrites = false;
+let hasServerHandshake = false;
 let lastSyncErrorMessage: string | null = null;
 
 const pendingHabitUpserts = new Map<string, Habit>();
@@ -48,6 +49,7 @@ const pendingCompletionDeletes = new Set<string>();
 function resetPendingSyncState(): void {
   inFlightWrites = 0;
   hasPendingCacheWrites = false;
+  hasServerHandshake = false;
   lastSyncErrorMessage = null;
   pendingHabitUpserts.clear();
   pendingHabitDeletes.clear();
@@ -65,7 +67,7 @@ function refreshSyncState(): void {
     store.setSyncState('error', lastSyncErrorMessage);
     return;
   }
-  if (inFlightWrites > 0 || hasPendingCacheWrites) {
+  if (!hasServerHandshake || inFlightWrites > 0 || hasPendingCacheWrites) {
     store.setSyncState('syncing');
     return;
   }
@@ -281,7 +283,9 @@ export function startUserSync(uid: string, isPreview = false): () => void {
 
   const maybeMarkReady = () => {
     if (habitsLoaded && completionsLoaded && settingsLoaded) {
+      hasServerHandshake = true;
       useHabitatStore.getState().setInitialSyncReady(true);
+      refreshSyncState();
     }
   };
 
