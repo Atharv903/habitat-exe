@@ -99,11 +99,14 @@ export const OnboardingWizard: React.FC = () => {
   return (
     <div
       style={{
-        minHeight: '100dvh',
+        minHeight: '100%',
+        width: '100%',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 16,
+        padding: 12,
+        position: 'relative',
+        zIndex: 2,
       }}
     >
       <div style={{ width: '100%', maxWidth: 460 }}>
@@ -130,7 +133,14 @@ export const OnboardingWizard: React.FC = () => {
             <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
               <div className="retro-groupbox">
                 <span className="retro-groupbox__legend">Desktop Theme</span>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                    gap: 6,
+                    marginTop: 6,
+                  }}
+                >
                   {(
                     [
                       ['teal', 'Teal Desktop'],
@@ -143,7 +153,14 @@ export const OnboardingWizard: React.FC = () => {
                       key={key}
                       compact
                       variant={settings.theme === key ? 'primary' : 'default'}
-                      onClick={() => void saveSettings({ theme: key })}
+                      onClick={() =>
+                        void saveSettings({
+                          theme: key,
+                          ...(key === 'amber' && settings.lensPreset === 'off'
+                            ? { lensPreset: 'pov120' }
+                            : {}),
+                        })
+                      }
                     >
                       {label}
                     </RetroButton>

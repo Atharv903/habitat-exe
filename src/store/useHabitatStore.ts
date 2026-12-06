@@ -20,6 +20,93 @@ export interface AuthUserSummary {
 }
 
 const LOCAL_OPTICS_KEY = 'habitat_optics_v1';
+const DEVICE_THEME_PREFIX = 'habitat_device_theme_v1:';
+
+export const DEVICE_SCOPED_SETTING_KEYS = [
+  'theme',
+  'crtEnabled',
+  'reduceMotion',
+  'lensPreset',
+  'lensStrength',
+  'glitchIntensity',
+  'grainEnabled',
+  'bloomEnabled',
+  'hotspotEnabled',
+  'idleDimmingEnabled',
+  'atmosphereIntensity',
+  'performanceModeAuto',
+  'cleanMode',
+] as const;
+
+export type DeviceScopedSettings = Pick<
+  UserSettings,
+  (typeof DEVICE_SCOPED_SETTING_KEYS)[number]
+>;
+
+export function extractDeviceSettings(s: UserSettings): DeviceScopedSettings {
+  return {
+    theme: s.theme,
+    crtEnabled: s.crtEnabled,
+    reduceMotion: s.reduceMotion,
+    lensPreset: s.lensPreset,
+    lensStrength: s.lensStrength,
+    glitchIntensity: s.glitchIntensity,
+    grainEnabled: s.grainEnabled,
+    bloomEnabled: s.bloomEnabled,
+    hotspotEnabled: s.hotspotEnabled,
+    idleDimmingEnabled: s.idleDimmingEnabled,
+    atmosphereIntensity: s.atmosphereIntensity,
+    performanceModeAuto: s.performanceModeAuto,
+    cleanMode: s.cleanMode,
+  };
+}
+
+export function loadDeviceSettingsForUser(
+  uid: string
+): Partial<DeviceScopedSettings> | null {
+  if (typeof localStorage === 'undefined' || !uid) return null;
+  try {
+    const raw = localStorage.getItem(`${DEVICE_THEME_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DeviceScopedSettings>;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDeviceSettingsForUser(
+  uid: string,
+  settings: UserSettings
+): void {
+  if (typeof localStorage === 'undefined' || !uid) return;
+  try {
+    localStorage.setItem(
+      `${DEVICE_THEME_PREFIX}${uid}`,
+      JSON.stringify(extractDeviceSettings(settings))
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function hasDeviceSettingsForUser(uid: string): boolean {
+  return loadDeviceSettingsForUser(uid) !== null;
+}
+
+export function mergeRemoteSettingsWithDeviceLock(
+  remote: Partial<UserSettings>,
+  uid: string
+): Partial<UserSettings> {
+  if (!hasDeviceSettingsForUser(uid)) {
+    return remote;
+  }
+  const accountOnly: Partial<UserSettings> = { ...remote };
+  for (const key of DEVICE_SCOPED_SETTING_KEYS) {
+    delete accountOnly[key];
+  }
+  return accountOnly;
+}
 
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: 'teal',
@@ -151,7 +238,18 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
   opticsTier: 'tier1',
   opticsNotice: null,
 
-  setUser: (user) => set({ user }),
+  setUser: (user) =>
+    set((state) => {
+      if (!user) return { user: null };
+      const savedDevice = loadDeviceSettingsForUser(user.uid);
+      if (!savedDevice) return { user };
+      const merged: UserSettings = {
+        ...state.settings,
+        ...savedDevice,
+      };
+      persistLocalSettingsCache(merged);
+      return { user, settings: merged };
+    }),
   setAuthReady: (authReady) => set({ authReady }),
   setInitialSyncReady: (initialSyncReady) => set({ initialSyncReady }),
   setSyncState: (syncState, lastSyncError = null) =>

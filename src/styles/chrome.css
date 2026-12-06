@@ -223,6 +223,11 @@ body {
   font-size: 13px;
 }
 
+.retro-btn--compact:active:not(:disabled),
+.retro-btn--compact.retro-btn--pressed {
+  padding: 7px 9px 5px 11px;
+}
+
 /* Inputs — always >= 16px to prevent iOS Safari zoom on focus */
 .retro-input,
 .retro-select,

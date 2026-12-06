@@ -525,7 +525,11 @@ const AppShell: React.FC = () => {
 
   if (!authReady) {
     return (
-      <div className="desktop-stage">
+      <div
+        className={`desktop-stage amber-standalone-stage ${
+          settings.theme === 'amber' ? 'amber-screen-surface' : ''
+        }`}
+      >
         <LoadingDialog message="Please wait... verifying terminal credentials." />
       </div>
     );
@@ -534,7 +538,7 @@ const AppShell: React.FC = () => {
   if (!user) {
     return (
       <div
-        className={`desktop-stage ${
+        className={`desktop-stage amber-standalone-stage ${
           settings.theme === 'amber' ? 'amber-screen-surface' : ''
         }`}
       >
@@ -546,7 +550,11 @@ const AppShell: React.FC = () => {
 
   if (!initialSyncReady) {
     return (
-      <div className="desktop-stage">
+      <div
+        className={`desktop-stage amber-standalone-stage ${
+          settings.theme === 'amber' ? 'amber-screen-surface' : ''
+        }`}
+      >
         <LoadingDialog message="Please wait... synchronizing hallway records." />
       </div>
     );
@@ -554,7 +562,15 @@ const AppShell: React.FC = () => {
 
   if (!settings.onboardingCompleted && habits.length === 0 && location.pathname !== '/setup') {
     return (
-      <div className="desktop-stage">
+      <div
+        className={`desktop-stage amber-standalone-stage ${
+          settings.theme === 'amber' ? 'amber-screen-surface' : ''
+        }`}
+      >
+        <LiminalBackdrop
+          crtEnabled={settings.crtEnabled}
+          reduceMotion={settings.reduceMotion}
+        />
         <OnboardingWizard />
         <BalloonToastStack toasts={toasts} onDismiss={dismissToast} />
       </div>

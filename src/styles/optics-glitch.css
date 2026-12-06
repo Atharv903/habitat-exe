@@ -92,6 +92,10 @@ html:not([data-theme='amber']) .optics-lens-active .desktop-stage {
   height: calc(100% - 56px - env(safe-area-inset-bottom, 0px));
 }
 
+html:not([data-theme='amber']) .optics-lens-active .desktop-stage.amber-standalone-stage {
+  height: 100%;
+}
+
 .optics-lens-active .taskbar {
   bottom: 0;
   left: 0;

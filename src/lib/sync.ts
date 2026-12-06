@@ -13,6 +13,9 @@ import {
 import { getFirebaseServices } from './firebase';
 import {
   DEFAULT_SETTINGS,
+  hasDeviceSettingsForUser,
+  mergeRemoteSettingsWithDeviceLock,
+  saveDeviceSettingsForUser,
   useHabitatStore,
 } from '../store/useHabitatStore';
 import type {
@@ -95,7 +98,11 @@ export function loadPreviewStoreFromLocal(): void {
       store.setCompletions(parsed.completions);
     }
     if (parsed.settings && typeof parsed.settings === 'object') {
-      store.setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+      const uid = store.user?.uid;
+      const scoped = uid
+        ? mergeRemoteSettingsWithDeviceLock(parsed.settings, uid)
+        : parsed.settings;
+      store.setSettings({ ...DEFAULT_SETTINGS, ...store.settings, ...scoped });
     }
     if (Array.isArray(parsed.unlockedAchievements)) {
       store.setUnlockedAchievements(parsed.unlockedAchievements);
@@ -303,14 +310,19 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       settingsLoaded = true;
       maybeMarkReady();
       if (!snap.exists()) return;
-      const data = snap.data();
+      const data = snap.data() as Partial<UserSettings>;
       const remoteUpdated = readTimestampMs(data.updatedAt, 0);
+      const hadDeviceSettings = hasDeviceSettingsForUser(uid);
       const localUpdated = useHabitatStore.getState().settings.updatedAt;
-      if (remoteUpdated >= localUpdated) {
+      if (remoteUpdated >= localUpdated || !hadDeviceSettings) {
+        const filtered = mergeRemoteSettingsWithDeviceLock(data, uid);
         useHabitatStore.getState().setSettings({
-          ...(data as Partial<UserSettings>),
-          updatedAt: remoteUpdated,
+          ...filtered,
+          updatedAt: Math.max(localUpdated, remoteUpdated),
         });
+        if (!hadDeviceSettings) {
+          saveDeviceSettingsForUser(uid, useHabitatStore.getState().settings);
+        }
       }
     },
     (err) => {
@@ -513,6 +525,9 @@ export async function saveSettings(
   store.setSettings(next);
 
   const user = store.user;
+  if (user) {
+    saveDeviceSettingsForUser(user.uid, next);
+  }
   if (!user) return;
   if (user.isPreview) {
     savePreviewStoreToLocal();
