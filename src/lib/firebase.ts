@@ -77,12 +77,10 @@ export function getFirebaseServices(): {
   };
 }
 
-function shouldPreferRedirect(): boolean {
+function isEmbeddedInAppBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
-  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-  const isInApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|Twitter|LinkedIn/i.test(ua);
-  return isMobile || isInApp;
+  return /FBAN|FBAV|Instagram|Line\/|MicroMessenger|LinkedIn/i.test(ua);
 }
 
 function createGoogleProvider(): GoogleAuthProvider {
@@ -92,8 +90,9 @@ function createGoogleProvider(): GoogleAuthProvider {
 }
 
 /**
- * Signs in with Google using signInWithPopup on desktop and automatic fallback
- * to signInWithRedirect on mobile, in-app browsers, or popup-blocked contexts.
+ * Signs in with Google using signInWithPopup first (even on mobile Safari/Chrome,
+ * avoiding cross-origin redirect cookie partitioning on third-party hosts),
+ * falling back to signInWithRedirect only in embedded WebViews or popup-blocked cases.
  */
 export async function signInWithGoogle(): Promise<User | null> {
   const services = getFirebaseServices();
@@ -102,7 +101,7 @@ export async function signInWithGoogle(): Promise<User | null> {
   }
   const provider = createGoogleProvider();
 
-  if (shouldPreferRedirect()) {
+  if (isEmbeddedInAppBrowser()) {
     await signInWithRedirect(services.auth, provider);
     return null;
   }
@@ -114,8 +113,7 @@ export async function signInWithGoogle(): Promise<User | null> {
     const code = (err as { code?: string })?.code ?? '';
     if (
       code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-browser' ||
-      code === 'auth/cancelled-popup-request'
+      code === 'auth/operation-not-supported-in-this-browser'
     ) {
       await signInWithRedirect(services.auth, provider);
       return null;
@@ -183,7 +181,7 @@ export async function deleteAccountAndAllData(uid: string): Promise<void> {
     const code = (err as { code?: string })?.code ?? '';
     if (code === 'auth/requires-recent-login') {
       const provider = createGoogleProvider();
-      if (shouldPreferRedirect()) {
+      if (isEmbeddedInAppBrowser()) {
         await reauthenticateWithRedirect(currentUser, provider);
         return;
       }

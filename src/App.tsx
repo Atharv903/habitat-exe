@@ -143,11 +143,6 @@ const AppShell: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    resolveAuthRedirectResult().catch((err: unknown) => {
-      if (!active) return;
-      const msg = err instanceof Error ? err.message : 'Redirect sign-in failed.';
-      pushToast({ title: 'Auth Notice', message: msg, kind: 'error' });
-    });
 
     if (!isFirebaseConfigured()) {
       try {
@@ -168,25 +163,49 @@ const AppShell: React.FC = () => {
       };
     }
 
-    const unsub = subscribeToAuthState((fbUser) => {
-      if (!active) return;
-      if (fbUser) {
-        setUser({
-          uid: fbUser.uid,
-          email: fbUser.email,
-          displayName: fbUser.displayName,
-          isPreview: false,
+    let unsubAuth: (() => void) | null = null;
+
+    // Resolve any pending OAuth redirect BEFORE marking authReady so mobile
+    // redirect logins never flash or bounce back to LoginDialog.
+    resolveAuthRedirectResult()
+      .then((redirectUser) => {
+        if (!active) return;
+        if (redirectUser) {
+          setUser({
+            uid: redirectUser.uid,
+            email: redirectUser.email,
+            displayName: redirectUser.displayName,
+            isPreview: false,
+          });
+        }
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        const msg = err instanceof Error ? err.message : 'Redirect sign-in failed.';
+        pushToast({ title: 'Auth Notice', message: msg, kind: 'error' });
+      })
+      .finally(() => {
+        if (!active) return;
+        unsubAuth = subscribeToAuthState((fbUser) => {
+          if (!active) return;
+          if (fbUser) {
+            setUser({
+              uid: fbUser.uid,
+              email: fbUser.email,
+              displayName: fbUser.displayName,
+              isPreview: false,
+            });
+          } else {
+            setUser(null);
+            resetData();
+          }
+          setAuthReady(true);
         });
-      } else {
-        setUser(null);
-        resetData();
-      }
-      setAuthReady(true);
-    });
+      });
 
     return () => {
       active = false;
-      unsub();
+      unsubAuth?.();
     };
   }, [pushToast, resetData, setAuthReady, setUser]);
 
