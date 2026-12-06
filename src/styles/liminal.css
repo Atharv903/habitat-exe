@@ -79,15 +79,15 @@
 @keyframes dust-drift {
   0% {
     transform: translate3d(0, 0, 0);
-    opacity: 0.15;
+    opacity: 0.1;
   }
   50% {
-    transform: translate3d(18px, -24px, 0);
-    opacity: 0.4;
+    transform: translate3d(24px, -42px, 0);
+    opacity: 0.36;
   }
   100% {
-    transform: translate3d(-10px, -48px, 0);
-    opacity: 0.15;
+    transform: translate3d(-12px, -84px, 0);
+    opacity: 0.08;
   }
 }
 
@@ -95,9 +95,10 @@
   position: absolute;
   width: 3px;
   height: 3px;
-  background: rgba(255, 255, 240, 0.55);
-  border-radius: 0;
-  animation: dust-drift 18s linear infinite;
+  border-radius: 50%;
+  background: rgba(255, 255, 240, 0.45);
+  box-shadow: 0 0 6px rgba(255, 255, 240, 0.35);
+  animation: dust-drift 12s linear infinite;
 }
 
 /* CRT scanline + subtle grain overlay */
@@ -154,7 +155,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .liminal-dust,
+  .liminal-dust {
+    display: none;
+  }
   .liminal-flicker {
     animation: none !important;
   }
@@ -163,7 +166,10 @@
   }
 }
 
-[data-reduce-motion='on'] .liminal-dust,
+[data-reduce-motion='on'] .liminal-dust {
+  display: none;
+}
+
 [data-reduce-motion='on'] .liminal-flicker {
   animation: none !important;
 }

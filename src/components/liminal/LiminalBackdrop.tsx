@@ -6,11 +6,14 @@ interface LiminalBackdropProps {
 }
 
 const DUST_MOTES = [
-  { left: '14%', top: '24%', delay: '0s' },
-  { left: '38%', top: '68%', delay: '4s' },
-  { left: '62%', top: '36%', delay: '8s' },
-  { left: '78%', top: '74%', delay: '12s' },
-  { left: '88%', top: '20%', delay: '15s' },
+  { left: '6%', top: '30%', delay: '0s', duration: '11s' },
+  { left: '11%', top: '64%', delay: '-3s', duration: '13s' },
+  { left: '16%', top: '82%', delay: '-6s', duration: '10s' },
+  { left: '22%', top: '42%', delay: '-2s', duration: '14s' },
+  { left: '78%', top: '52%', delay: '-5s', duration: '12s' },
+  { left: '84%', top: '76%', delay: '-1s', duration: '11s' },
+  { left: '89%', top: '34%', delay: '-7s', duration: '13s' },
+  { left: '94%', top: '62%', delay: '-4s', duration: '10s' },
 ];
 
 export const LiminalBackdrop: React.FC<LiminalBackdropProps> = ({
@@ -32,6 +35,7 @@ export const LiminalBackdrop: React.FC<LiminalBackdropProps> = ({
                 left: mote.left,
                 top: mote.top,
                 animationDelay: mote.delay,
+                animationDuration: mote.duration,
               }}
             />
           ))}
