@@ -501,28 +501,48 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   };
 }
 
-async function commitWrite(
+function dispatchWrite(
   label: string,
-  op: () => Promise<unknown>
-): Promise<void> {
+  op: () => Promise<unknown>,
+  onSettled?: () => void
+): void {
   inFlightWrites += 1;
   refreshSyncState();
+  let promise: Promise<unknown>;
   try {
-    await op();
-    lastSyncErrorMessage = null;
+    promise = op();
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : `${label} failed.`;
     lastSyncErrorMessage = msg;
-    const store = useHabitatStore.getState();
-    store.pushToast({
+    useHabitatStore.getState().pushToast({
       title: 'Cloud Sync Error',
       message: msg,
       kind: 'error',
     });
-  } finally {
+    onSettled?.();
     inFlightWrites = Math.max(0, inFlightWrites - 1);
     refreshSyncState();
+    return;
   }
+
+  void promise
+    .then(() => {
+      lastSyncErrorMessage = null;
+    })
+    .catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : `${label} failed.`;
+      lastSyncErrorMessage = msg;
+      useHabitatStore.getState().pushToast({
+        title: 'Cloud Sync Error',
+        message: msg,
+        kind: 'error',
+      });
+    })
+    .finally(() => {
+      onSettled?.();
+      inFlightWrites = Math.max(0, inFlightWrites - 1);
+      refreshSyncState();
+    });
 }
 
 export async function saveHabit(habit: Habit): Promise<void> {
@@ -549,18 +569,19 @@ export async function saveHabit(habit: Habit): Promise<void> {
     ...optimistic,
     updatedAt: serverTimestamp(),
   });
-  try {
-    await commitWrite('Save habit', () =>
+  dispatchWrite(
+    'Save habit',
+    () =>
       setDoc(doc(services.db, 'users', user.uid, 'habits', habit.id), payload, {
         merge: true,
-      })
-    );
-  } finally {
-    if (pendingHabitUpserts.get(habit.id)?.updatedAt === optimistic.updatedAt) {
-      pendingHabitUpserts.delete(habit.id);
+      }),
+    () => {
+      if (pendingHabitUpserts.get(habit.id)?.updatedAt === optimistic.updatedAt) {
+        pendingHabitUpserts.delete(habit.id);
+      }
+      persistUidCacheFor(user.uid);
     }
-    persistUidCacheFor(user.uid);
-  }
+  );
 }
 
 export async function saveHabitOrders(orderedHabits: Habit[]): Promise<void> {
@@ -597,16 +618,18 @@ export async function saveHabitOrders(orderedHabits: Habit[]): Promise<void> {
       { merge: true }
     );
   }
-  try {
-    await commitWrite('Reorder habits', () => batch.commit());
-  } finally {
-    for (const h of updated) {
-      if (pendingHabitUpserts.get(h.id)?.updatedAt === h.updatedAt) {
-        pendingHabitUpserts.delete(h.id);
+  dispatchWrite(
+    'Reorder habits',
+    () => batch.commit(),
+    () => {
+      for (const h of updated) {
+        if (pendingHabitUpserts.get(h.id)?.updatedAt === h.updatedAt) {
+          pendingHabitUpserts.delete(h.id);
+        }
       }
+      persistUidCacheFor(user.uid);
     }
-    persistUidCacheFor(user.uid);
-  }
+  );
 }
 
 export async function deleteHabit(habitId: string): Promise<void> {
@@ -626,14 +649,14 @@ export async function deleteHabit(habitId: string): Promise<void> {
 
   pendingHabitUpserts.delete(habitId);
   pendingHabitDeletes.add(habitId);
-  try {
-    await commitWrite('Delete habit', () =>
-      deleteDoc(doc(services.db, 'users', user.uid, 'habits', habitId))
-    );
-  } finally {
-    pendingHabitDeletes.delete(habitId);
-    persistUidCacheFor(user.uid);
-  }
+  dispatchWrite(
+    'Delete habit',
+    () => deleteDoc(doc(services.db, 'users', user.uid, 'habits', habitId)),
+    () => {
+      pendingHabitDeletes.delete(habitId);
+      persistUidCacheFor(user.uid);
+    }
+  );
 }
 
 export async function saveCompletion(completion: Completion): Promise<void> {
@@ -657,20 +680,21 @@ export async function saveCompletion(completion: Completion): Promise<void> {
   pendingCompletionDeletes.delete(docId);
   pendingCompletionUpserts.set(docId, optimistic);
 
-  try {
-    await commitWrite('Save check-in', () =>
+  dispatchWrite(
+    'Save check-in',
+    () =>
       setDoc(
         doc(services.db, 'users', user.uid, 'completions', docId),
         stripUndefined({ ...optimistic, updatedAt: serverTimestamp() }),
         { merge: true }
-      )
-    );
-  } finally {
-    if (pendingCompletionUpserts.get(docId)?.updatedAt === optimistic.updatedAt) {
-      pendingCompletionUpserts.delete(docId);
+      ),
+    () => {
+      if (pendingCompletionUpserts.get(docId)?.updatedAt === optimistic.updatedAt) {
+        pendingCompletionUpserts.delete(docId);
+      }
+      persistUidCacheFor(user.uid);
     }
-    persistUidCacheFor(user.uid);
-  }
+  );
 }
 
 export async function deleteCompletion(completionId: string): Promise<void> {
@@ -690,14 +714,14 @@ export async function deleteCompletion(completionId: string): Promise<void> {
 
   pendingCompletionUpserts.delete(completionId);
   pendingCompletionDeletes.add(completionId);
-  try {
-    await commitWrite('Delete check-in', () =>
-      deleteDoc(doc(services.db, 'users', user.uid, 'completions', completionId))
-    );
-  } finally {
-    pendingCompletionDeletes.delete(completionId);
-    persistUidCacheFor(user.uid);
-  }
+  dispatchWrite(
+    'Delete check-in',
+    () => deleteDoc(doc(services.db, 'users', user.uid, 'completions', completionId)),
+    () => {
+      pendingCompletionDeletes.delete(completionId);
+      persistUidCacheFor(user.uid);
+    }
+  );
 }
 
 export async function saveSettings(
@@ -726,14 +750,18 @@ export async function saveSettings(
   const services = getFirebaseServices();
   if (!services) return;
 
-  await commitWrite('Save settings', () =>
-    setDoc(
-      doc(services.db, 'users', user.uid, 'settings', 'preferences'),
-      stripUndefined({ ...next, updatedAt: serverTimestamp() }),
-      { merge: true }
-    )
+  dispatchWrite(
+    'Save settings',
+    () =>
+      setDoc(
+        doc(services.db, 'users', user.uid, 'settings', 'preferences'),
+        stripUndefined({ ...next, updatedAt: serverTimestamp() }),
+        { merge: true }
+      ),
+    () => {
+      persistUidCacheFor(user.uid);
+    }
   );
-  persistUidCacheFor(user.uid);
 }
 
 export async function saveUnlockedAchievement(
@@ -753,15 +781,19 @@ export async function saveUnlockedAchievement(
 
   const services = getFirebaseServices();
   if (!services) return;
-  await commitWrite('Save achievement', () =>
-    setDoc(
-      doc(services.db, 'users', user.uid, 'achievements', item.id),
-      stripUndefined({
-        ...item,
-        unlockedAt: serverTimestamp(),
-      }),
-      { merge: true }
-    )
+  dispatchWrite(
+    'Save achievement',
+    () =>
+      setDoc(
+        doc(services.db, 'users', user.uid, 'achievements', item.id),
+        stripUndefined({
+          ...item,
+          unlockedAt: serverTimestamp(),
+        }),
+        { merge: true }
+      ),
+    () => {
+      persistUidCacheFor(user.uid);
+    }
   );
-  persistUidCacheFor(user.uid);
 }
