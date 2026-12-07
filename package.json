@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e:sync": "firebase emulators:exec --project habitat-fe6e7 --only auth,firestore \"node tests/e2e/twoDeviceSync.mjs\"",
+    "test:e2e:sync": "tests\\e2e\\node_modules\\.bin\\firebase.cmd emulators:exec --project habitat-fe6e7 --only auth,firestore \"node tests/e2e/twoDeviceSync.mjs\"",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],
@@ -30,8 +30,6 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "firebase-tools": "^13.35.1",
-    "playwright": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

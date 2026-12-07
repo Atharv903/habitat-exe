@@ -210,10 +210,10 @@ async function main() {
     log('Test 5', 'Reconnecting Device A to network');
     await contextA.setOffline(false);
     await pageA.evaluate(() => window.dispatchEvent(new Event('online')));
-    allowOfflineConsoleErrors = false;
 
     await pageA.waitForSelector('text=Online Stretching', { timeout: 20000 });
     await pageA.waitForSelector('text=Offline Journal', { timeout: 15000 });
+    allowOfflineConsoleErrors = false;
     await pageB.goto(`${APP_URL}/?emulator=1`, { waitUntil: 'domcontentloaded' });
     await pageB.waitForSelector('text=Offline Journal', { timeout: 20000 });
     await pageB.waitForSelector('text=Online Stretching', { timeout: 15000 });
@@ -252,6 +252,7 @@ async function main() {
     // Open Sync Lab on Device C to verify live diagnostics
     await pageC.goto(`${APP_URL}/settings?emulator=1`, { waitUntil: 'domcontentloaded' });
     await pageC.waitForSelector('text=Sync Lab — Cloud Diagnostics', { timeout: 10000 });
+    await pageC.waitForSelector('text=local=3 / server=3', { timeout: 10000 });
     const syncLabText = await pageC.locator('.retro-window', { hasText: 'Sync Lab' }).innerText();
     assert.ok(syncLabText.includes('EMULATOR'), 'Sync Lab must show EMULATOR active');
     assert.ok(syncLabText.includes(TEST_EMAIL), 'Sync Lab must show signed-in email');

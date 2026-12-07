@@ -14,6 +14,7 @@ import {
   subscribeToAuthState,
 } from './lib/firebase';
 import {
+  forcePushDirtyQueue,
   forceServerSync,
   resetLocalSyncCache,
   saveUnlockedAchievement,
@@ -797,6 +798,13 @@ const AppShell: React.FC = () => {
             : 'Firestore multi-tab IndexedDB persistence is enabled. Offline actions synchronize automatically when reconnected.'}
         </p>
         {!user.isPreview && (
+          <p style={{ margin: '6px 0 0 0', fontSize: 11, color: 'var(--text-secondary)' }}>
+            Build: <span className="mono-stat">{syncReport.appBuildVersion}</span> | SW:{' '}
+            <span className="mono-stat">{syncReport.swVersion}</span> | Queue:{' '}
+            <span className="mono-stat">{syncReport.pendingQueueSize}</span>
+          </p>
+        )}
+        {!user.isPreview && (
           <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
             <RetroButton
               compact
@@ -804,6 +812,23 @@ const AppShell: React.FC = () => {
               onClick={() => void forceServerSync()}
             >
               Sync Now
+            </RetroButton>
+            {syncReport.pendingQueueSize > 0 && (
+              <RetroButton
+                compact
+                onClick={() => void forcePushDirtyQueue()}
+              >
+                Push Pending ({syncReport.pendingQueueSize})
+              </RetroButton>
+            )}
+            <RetroButton
+              compact
+              onClick={() => {
+                setSyncDialogOpen(false);
+                navigate('/settings');
+              }}
+            >
+              Open Sync Lab
             </RetroButton>
             <RetroButton
               compact
@@ -814,9 +839,15 @@ const AppShell: React.FC = () => {
           </div>
         )}
         {lastSyncError && (
-          <p style={{ margin: '6px 0 0 0', color: 'var(--danger-red)', fontSize: 12 }}>
-            {lastSyncError}
-          </p>
+          <div style={{ marginTop: 6, color: 'var(--danger-red)', fontSize: 12 }}>
+            <div>{lastSyncError}</div>
+            {lastSyncError.toLowerCase().includes('unavailable') && (
+              <div style={{ marginTop: 4, fontSize: 11 }}>
+                Tip: If you are online, check Brave Shields / uBlock Origin / VPN rules for{' '}
+                <span className="mono-stat">firestore.googleapis.com</span>.
+              </div>
+            )}
+          </div>
         )}
       </Dialog>
 

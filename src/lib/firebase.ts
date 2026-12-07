@@ -140,7 +140,7 @@ export function getFirebaseServices(): {
             }),
           })
         : initializeFirestore(appInstance, {
-            experimentalForceLongPolling: true,
+            experimentalAutoDetectLongPolling: true,
             localCache: persistentLocalCache({
               tabManager: persistentMultipleTabManager(),
             }),
@@ -150,7 +150,7 @@ export function getFirebaseServices(): {
       initNotes.push(`Firestore persistent cache fallback: ${msg1}`);
       try {
         dbInstance = initializeFirestore(appInstance, {
-          experimentalForceLongPolling: true,
+          experimentalAutoDetectLongPolling: true,
           localCache: memoryLocalCache(),
         });
       } catch (err2: unknown) {
