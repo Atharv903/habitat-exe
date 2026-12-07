@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { getEffectiveDate } from '../lib/dates';
@@ -63,9 +63,16 @@ export const HabitFormScreen: React.FC = () => {
   const [reminderTimes, setReminderTimes] = useState<string[]>([]);
   const [newReminderTime, setNewReminderTime] = useState('09:00');
   const [error, setError] = useState<string | null>(null);
+  const hydratedIdRef = useRef<string | null>(null);
 
+  // Hydrate fields only once per habit id so incoming Firestore snapshots never overwrite in-progress edits.
   useEffect(() => {
-    if (!existing) return;
+    if (!existing) {
+      hydratedIdRef.current = null;
+      return;
+    }
+    if (hydratedIdRef.current === existing.id) return;
+    hydratedIdRef.current = existing.id;
     setName(existing.name);
     setDescription(existing.description);
     setCategory(existing.category);

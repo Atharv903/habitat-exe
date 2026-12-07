@@ -2,7 +2,14 @@ import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { deleteAccountAndAllData, signOutFirebase } from '../lib/firebase';
-import { clearPreviewStoreFromLocal, saveSettings } from '../lib/sync';
+import {
+  clearPreviewStoreFromLocal,
+  forcePushDirtyQueue,
+  forceServerSync,
+  resetLocalSyncCache,
+  saveSettings,
+} from '../lib/sync';
+import { getEffectiveDate, getTimezoneInfo } from '../lib/dates';
 import {
   getNotificationPermission,
   requestReminderPermission,
@@ -33,6 +40,10 @@ export const SettingsScreen: React.FC = () => {
     habits,
     completions,
     settings,
+    syncState,
+    lastSyncError,
+    syncReport,
+    swUpdateAction,
     opticsTier,
     opticsNotice,
     unlockedAchievements,
@@ -40,6 +51,7 @@ export const SettingsScreen: React.FC = () => {
     resetData,
     pushToast,
   } = useHabitatStore();
+  const [syncLabBusy, setSyncLabBusy] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [permStatus, setPermStatus] = useState(getNotificationPermission());
@@ -614,6 +626,239 @@ export const SettingsScreen: React.FC = () => {
             Re-run Setup Wizard
           </RetroButton>
         </div>
+      </Window>
+
+      <Window title="Sync Lab — Cloud Diagnostics" icon="terminal">
+        {(() => {
+          const tz = getTimezoneInfo();
+          const todayKey = getEffectiveDate(new Date(), settings.rolloverHour);
+          const colNames = ['habits', 'completions', 'settings', 'achievements'] as const;
+          const diagPayload = {
+            projectId: syncReport.projectId,
+            emulatorActive: syncReport.emulatorActive,
+            authProvider: syncReport.authProvider,
+            authState: syncReport.authState,
+            uid: syncReport.uid,
+            email: syncReport.email,
+            syncState,
+            lastSyncError,
+            firstServerHandshakeDone: syncReport.firstServerHandshakeDone,
+            serverHandshakeStatus: syncReport.serverHandshakeStatus,
+            pendingQueueSize: syncReport.pendingQueueSize,
+            inFlightWrites: syncReport.inFlightWrites,
+            appBuildVersion: syncReport.appBuildVersion,
+            swVersion: syncReport.swVersion,
+            swUpdateAvailable: syncReport.swUpdateAvailable,
+            timezone: tz.timeZone,
+            utcOffset: tz.offsetLabel,
+            rolloverHour: settings.rolloverHour,
+            todayDateKey: todayKey,
+            collections: syncReport.collections,
+            events: syncReport.events,
+          };
+
+          const handleCopyDiag = async () => {
+            const text = JSON.stringify(diagPayload, null, 2);
+            try {
+              await navigator.clipboard.writeText(text);
+              pushToast({
+                title: 'Diagnostics Copied',
+                message: 'Sync Lab report copied to clipboard.',
+                kind: 'success',
+              });
+            } catch {
+              pushToast({
+                title: 'Clipboard Blocked',
+                message: 'Copy manually from Sync Lab event log.',
+                kind: 'warning',
+              });
+            }
+          };
+
+          return (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                <span className="retro-badge">SYNC: {syncState.toUpperCase()}</span>
+                <span className="retro-badge">
+                  HANDSHAKE: {syncReport.serverHandshakeStatus.toUpperCase()}
+                </span>
+                <span className="retro-badge">QUEUE: {syncReport.pendingQueueSize}</span>
+                {syncReport.emulatorActive && (
+                  <span className="retro-badge">EMULATOR</span>
+                )}
+                {syncReport.swUpdateAvailable && swUpdateAction && (
+                  <RetroButton
+                    compact
+                    variant="primary"
+                    onClick={() => swUpdateAction()}
+                  >
+                    New Version Available (Reload)
+                  </RetroButton>
+                )}
+              </div>
+
+              <div
+                className="retro-well"
+                style={{
+                  display: 'grid',
+                  gap: 4,
+                  fontSize: 12,
+                  fontFamily: 'var(--font-mono)',
+                  wordBreak: 'break-word',
+                }}
+              >
+                <div>projectId: {syncReport.projectId}</div>
+                <div>
+                  auth: {syncReport.authState} ({syncReport.authProvider})
+                </div>
+                <div>uid: {syncReport.uid ?? 'none'}</div>
+                <div>email: {syncReport.email ?? 'none'}</div>
+                <div>
+                  build: {syncReport.appBuildVersion} | sw: {syncReport.swVersion}
+                </div>
+                <div>
+                  tz: {tz.timeZone} ({tz.offsetLabel}) | today: {todayKey} (rollover {settings.rolloverHour}h)
+                </div>
+                <div>
+                  pendingWrites(inflight/queue): {syncReport.inFlightWrites} /{' '}
+                  {syncReport.pendingQueueSize}
+                </div>
+                {lastSyncError && (
+                  <div style={{ color: 'var(--danger-red)' }}>
+                    lastError: {lastSyncError}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gap: 6 }}>
+                {colNames.map((colName) => {
+                  const col = syncReport.collections[colName];
+                  return (
+                    <div
+                      key={colName}
+                      className="retro-sunken"
+                      style={{
+                        fontSize: 11,
+                        fontFamily: 'var(--font-mono)',
+                        padding: 6,
+                        display: 'grid',
+                        gap: 2,
+                      }}
+                    >
+                      <div>
+                        <strong>{colName}</strong>: status={col.status} | fromCache=
+                        {String(col.fromCache)} | hasPendingWrites=
+                        {String(col.hasPendingWrites)}
+                      </div>
+                      <div>
+                        local={col.localCount} / server=
+                        {col.serverCount === null ? '?' : col.serverCount} | lastSnap=
+                        {col.lastSnapshotAt
+                          ? new Date(col.lastSnapshotAt).toLocaleTimeString()
+                          : 'never'}{' '}
+                        | lastSrv=
+                        {col.lastServerSnapshotAt
+                          ? new Date(col.lastServerSnapshotAt).toLocaleTimeString()
+                          : 'never'}
+                      </div>
+                      {col.errorMessage && (
+                        <div style={{ color: 'var(--danger-red)' }}>
+                          err: {col.errorMessage}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <RetroButton
+                  compact
+                  variant="primary"
+                  disabled={syncLabBusy || Boolean(user?.isPreview)}
+                  onClick={async () => {
+                    setSyncLabBusy(true);
+                    try {
+                      await forceServerSync();
+                      pushToast({ title: 'Sync Lab', message: 'Force pull completed.' });
+                    } finally {
+                      setSyncLabBusy(false);
+                    }
+                  }}
+                >
+                  Force pull
+                </RetroButton>
+                <RetroButton
+                  compact
+                  disabled={syncLabBusy || Boolean(user?.isPreview)}
+                  onClick={async () => {
+                    setSyncLabBusy(true);
+                    try {
+                      const res = await forcePushDirtyQueue();
+                      pushToast({
+                        title: 'Force Push',
+                        message: `Flushed ${res.flushed}, remaining ${res.remaining}.`,
+                      });
+                    } finally {
+                      setSyncLabBusy(false);
+                    }
+                  }}
+                >
+                  Force push (dirty only)
+                </RetroButton>
+                <RetroButton
+                  compact
+                  disabled={syncLabBusy || !user || Boolean(user.isPreview)}
+                  onClick={() => {
+                    if (user) void resetLocalSyncCache(user.uid);
+                  }}
+                >
+                  Clear local cache (keeps server data)
+                </RetroButton>
+                <RetroButton compact onClick={() => void handleCopyDiag()}>
+                  Copy diagnostics to clipboard
+                </RetroButton>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                  Last {syncReport.events.length} Sync Events / Errors (max 20)
+                </div>
+                <div
+                  className="retro-sunken"
+                  style={{
+                    maxHeight: 150,
+                    overflowY: 'auto',
+                    fontSize: 11,
+                    fontFamily: 'var(--font-mono)',
+                    padding: 6,
+                    display: 'grid',
+                    gap: 3,
+                  }}
+                >
+                  {syncReport.events.length === 0 ? (
+                    <span className="retro-muted">No sync events recorded yet.</span>
+                  ) : (
+                    syncReport.events.map((ev) => (
+                      <div
+                        key={ev.id}
+                        style={{
+                          color:
+                            ev.level === 'error'
+                              ? 'var(--danger-red)'
+                              : 'inherit',
+                        }}
+                      >
+                        [{new Date(ev.ts).toLocaleTimeString()}] {ev.level.toUpperCase()}:{' '}
+                        {ev.message}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </Window>
 
       <Window title="Account & Security" icon="key">

@@ -7,6 +7,10 @@ import type {
   Habit,
   InboxMessage,
   OpticsTier,
+  SyncCollectionDiag,
+  SyncCollectionName,
+  SyncEventEntry,
+  SyncReportState,
   SyncState,
   UnlockedAchievement,
   UserSettings,
@@ -16,7 +20,50 @@ export interface AuthUserSummary {
   uid: string;
   email: string | null;
   displayName: string | null;
+  providerId?: string;
   isPreview?: boolean;
+}
+
+function emptyCollectionDiag(): SyncCollectionDiag {
+  return {
+    status: 'idle',
+    fromCache: false,
+    hasPendingWrites: false,
+    lastSnapshotAt: null,
+    lastServerSnapshotAt: null,
+    localCount: 0,
+    serverCount: null,
+    errorMessage: null,
+  };
+}
+
+export function createInitialSyncReport(): SyncReportState {
+  const buildVer =
+    typeof __APP_BUILD_VERSION__ !== 'undefined'
+      ? __APP_BUILD_VERSION__
+      : '1.0.0-dev';
+  return {
+    projectId: String(import.meta.env.VITE_FIREBASE_PROJECT_ID || 'unconfigured'),
+    authProvider: 'none',
+    authState: 'initializing',
+    uid: null,
+    email: null,
+    appBuildVersion: buildVer,
+    swVersion: 'not-registered',
+    swUpdateAvailable: false,
+    emulatorActive: false,
+    firstServerHandshakeDone: false,
+    serverHandshakeStatus: 'pending',
+    pendingQueueSize: 0,
+    inFlightWrites: 0,
+    collections: {
+      habits: emptyCollectionDiag(),
+      completions: emptyCollectionDiag(),
+      settings: emptyCollectionDiag(),
+      achievements: emptyCollectionDiag(),
+    },
+    events: [],
+  };
 }
 
 const LOCAL_OPTICS_KEY = 'habitat_optics_v1';
@@ -180,6 +227,8 @@ interface HabitatStore {
   syncState: SyncState;
   lastSyncError: string | null;
   syncDiagnostics: string | null;
+  syncReport: SyncReportState;
+  swUpdateAction: (() => void) | null;
   habits: Habit[];
   completions: Record<string, Completion>; // keyed by `${habitId}_${date}`
   settings: UserSettings;
@@ -196,6 +245,17 @@ interface HabitatStore {
   setInitialSyncReady: (ready: boolean) => void;
   setSyncState: (state: SyncState, error?: string | null) => void;
   setSyncDiagnostics: (diag: string | null) => void;
+  updateSyncReport: (
+    updater:
+      | Partial<SyncReportState>
+      | ((prev: SyncReportState) => SyncReportState)
+  ) => void;
+  updateCollectionDiag: (
+    col: SyncCollectionName,
+    patch: Partial<SyncCollectionDiag>
+  ) => void;
+  pushSyncEvent: (level: SyncEventEntry['level'], message: string) => void;
+  setSwUpdateAvailable: (available: boolean, applyFn?: (() => void) | null) => void;
   setHabits: (habits: Habit[]) => void;
   upsertHabitLocal: (habit: Habit) => void;
   removeHabitLocal: (habitId: string) => void;
@@ -222,6 +282,8 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
   syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced',
   lastSyncError: null,
   syncDiagnostics: null,
+  syncReport: createInitialSyncReport(),
+  swUpdateAction: null,
   habits: [],
   completions: {},
   settings: loadInitialSettings(),
@@ -245,17 +307,50 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
 
   setUser: (user) =>
     set((state) => {
-      if (!user) return { user: null };
+      if (!user) {
+        return {
+          user: null,
+          syncReport: {
+            ...state.syncReport,
+            uid: null,
+            email: null,
+            authProvider: 'none',
+            authState: state.authReady ? 'signed-out' : 'initializing',
+            firstServerHandshakeDone: false,
+            serverHandshakeStatus: 'pending',
+          },
+        };
+      }
       const savedDevice = loadDeviceSettingsForUser(user.uid);
-      if (!savedDevice) return { user };
+      const nextReport: SyncReportState = {
+        ...state.syncReport,
+        uid: user.uid,
+        email: user.email,
+        authProvider: user.isPreview ? 'preview' : user.providerId || 'google.com',
+        authState: user.isPreview ? 'preview' : 'authenticated',
+      };
+      if (!savedDevice) return { user, syncReport: nextReport };
       const merged: UserSettings = {
         ...state.settings,
         ...savedDevice,
       };
       persistLocalSettingsCache(merged);
-      return { user, settings: merged };
+      return { user, settings: merged, syncReport: nextReport };
     }),
-  setAuthReady: (authReady) => set({ authReady }),
+  setAuthReady: (authReady) =>
+    set((state) => ({
+      authReady,
+      syncReport: {
+        ...state.syncReport,
+        authState: state.user
+          ? state.user.isPreview
+            ? 'preview'
+            : 'authenticated'
+          : authReady
+            ? 'signed-out'
+            : 'initializing',
+      },
+    })),
   setInitialSyncReady: (initialSyncReady) => set({ initialSyncReady }),
   setSyncState: (syncState, lastSyncError = null) =>
     set((state) => {
@@ -267,10 +362,60 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
       return { syncState, lastSyncError };
     }),
   setSyncDiagnostics: (syncDiagnostics) => set({ syncDiagnostics }),
+  updateSyncReport: (updater) =>
+    set((state) => ({
+      syncReport:
+        typeof updater === 'function'
+          ? updater(state.syncReport)
+          : { ...state.syncReport, ...updater },
+    })),
+  updateCollectionDiag: (col, patch) =>
+    set((state) => ({
+      syncReport: {
+        ...state.syncReport,
+        collections: {
+          ...state.syncReport.collections,
+          [col]: {
+            ...state.syncReport.collections[col],
+            ...patch,
+          },
+        },
+      },
+    })),
+  pushSyncEvent: (level, message) =>
+    set((state) => {
+      const entry: SyncEventEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ts: Date.now(),
+        level,
+        message,
+      };
+      return {
+        syncReport: {
+          ...state.syncReport,
+          events: [entry, ...state.syncReport.events].slice(0, 20),
+        },
+      };
+    }),
+  setSwUpdateAvailable: (available, applyFn = null) =>
+    set((state) => ({
+      swUpdateAction: applyFn ?? state.swUpdateAction,
+      syncReport: {
+        ...state.syncReport,
+        swUpdateAvailable: available,
+      },
+    })),
   setHabits: (habits) =>
-    set({ habits: [...habits].sort((a, b) => a.sortOrder - b.sortOrder) }),
+    set({
+      habits: habits
+        .filter((h) => !h.deletedAt)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    }),
   upsertHabitLocal: (habit) =>
     set((state) => {
+      if (habit.deletedAt) {
+        return { habits: state.habits.filter((h) => h.id !== habit.id) };
+      }
       const exists = state.habits.some((h) => h.id === habit.id);
       const next = exists
         ? state.habits.map((h) => (h.id === habit.id ? habit : h))
@@ -281,14 +426,27 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
     set((state) => ({
       habits: state.habits.filter((h) => h.id !== habitId),
     })),
-  setCompletions: (completions) => set({ completions }),
+  setCompletions: (completions) => {
+    const clean: Record<string, Completion> = {};
+    for (const [k, v] of Object.entries(completions)) {
+      if (!v.deletedAt) clean[k] = v;
+    }
+    set({ completions: clean });
+  },
   upsertCompletionLocal: (completion) =>
-    set((state) => ({
-      completions: {
-        ...state.completions,
-        [completion.id]: completion,
-      },
-    })),
+    set((state) => {
+      if (completion.deletedAt) {
+        const next = { ...state.completions };
+        delete next[completion.id];
+        return { completions: next };
+      }
+      return {
+        completions: {
+          ...state.completions,
+          [completion.id]: completion,
+        },
+      };
+    }),
   removeCompletionLocal: (completionId) =>
     set((state) => {
       const next = { ...state.completions };

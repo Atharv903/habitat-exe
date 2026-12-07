@@ -17,6 +17,8 @@ import './styles/amber.css';
 import './styles/optics-glitch.css';
 import './styles/responsive.css';
 
+import { useHabitatStore } from './store/useHabitatStore';
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
@@ -24,9 +26,78 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 );
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Non-fatal if SW registration fails in restricted environments
-    });
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
   });
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        const readWorkerVersion = (worker: ServiceWorker | null) => {
+          if (!worker) return;
+          const channel = new MessageChannel();
+          channel.port1.onmessage = (ev) => {
+            const ver = (ev.data as { version?: string } | undefined)?.version;
+            if (ver) {
+              useHabitatStore.getState().updateSyncReport({ swVersion: ver });
+            }
+          };
+          worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+        };
+
+        readWorkerVersion(reg.active || navigator.serviceWorker.controller);
+
+        const promptWaiting = (worker: ServiceWorker | null) => {
+          if (!worker) return;
+          useHabitatStore.getState().setSwUpdateAvailable(true, () => {
+            worker.postMessage({ type: 'SKIP_WAITING' });
+          });
+          useHabitatStore.getState().pushSyncEvent('info', 'New app version available');
+        };
+
+        if (reg.waiting) {
+          promptWaiting(reg.waiting);
+        }
+
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (
+              installing.state === 'installed' &&
+              navigator.serviceWorker.controller
+            ) {
+              promptWaiting(reg.waiting || installing);
+            }
+            if (installing.state === 'activated') {
+              readWorkerVersion(installing);
+            }
+          });
+        });
+
+        reg.update().catch((err: unknown) => {
+          useHabitatStore
+            .getState()
+            .pushSyncEvent(
+              'warn',
+              `SW update check warning: ${err instanceof Error ? err.message : 'unknown'}`
+            );
+        });
+      })
+      .catch((err: unknown) => {
+        useHabitatStore.getState().updateSyncReport({ swVersion: 'registration-error' });
+        useHabitatStore
+          .getState()
+          .pushSyncEvent(
+            'warn',
+            `SW registration failed: ${err instanceof Error ? err.message : 'unknown'}`
+          );
+      });
+  });
+} else if ('serviceWorker' in navigator) {
+  useHabitatStore.getState().updateSyncReport({ swVersion: 'dev-disabled' });
 }

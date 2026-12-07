@@ -1,6 +1,8 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
   browserLocalPersistence,
+  connectAuthEmulator,
+  createUserWithEmailAndPassword,
   deleteUser,
   getAuth,
   getRedirectResult,
@@ -9,14 +11,17 @@ import {
   reauthenticateWithPopup,
   reauthenticateWithRedirect,
   setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updateProfile,
   type Auth,
   type User,
 } from 'firebase/auth';
 import {
   collection,
+  connectFirestoreEmulator,
   getDocs,
   getFirestore,
   initializeFirestore,
@@ -36,7 +41,37 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+export function isEmulatorActive(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+  if (!isLocalHost) return false;
+  if (import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true') return true;
+  if (import.meta.env.DEV && window.location.search.includes('emulator=1')) {
+    return true;
+  }
+  return false;
+}
+
+function getEmulatorPorts(): { authPort: number; firestorePort: number } {
+  if (typeof window === 'undefined') {
+    return { authPort: 9099, firestorePort: 8080 };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const authPort = Number(
+    params.get('authPort') || import.meta.env.VITE_AUTH_EMULATOR_PORT || 9099
+  );
+  const firestorePort = Number(
+    params.get('firestorePort') || import.meta.env.VITE_FIRESTORE_EMULATOR_PORT || 8080
+  );
+  return {
+    authPort: Number.isFinite(authPort) ? authPort : 9099,
+    firestorePort: Number.isFinite(firestorePort) ? firestorePort : 8080,
+  };
+}
+
 export function isFirebaseConfigured(): boolean {
+  if (isEmulatorActive()) return true;
   return Boolean(
     firebaseConfig.apiKey &&
       firebaseConfig.authDomain &&
@@ -46,9 +81,27 @@ export function isFirebaseConfigured(): boolean {
   );
 }
 
+export function getFirebaseRuntimeInfo(): {
+  projectId: string;
+  authDomain: string;
+  appId: string;
+  emulatorActive: boolean;
+  initNotes: string[];
+} {
+  return {
+    projectId: String(firebaseConfig.projectId || (isEmulatorActive() ? 'demo-habitat' : 'unconfigured')),
+    authDomain: String(firebaseConfig.authDomain || 'localhost'),
+    appId: String(firebaseConfig.appId || ''),
+    emulatorActive: isEmulatorActive(),
+    initNotes: [...initNotes],
+  };
+}
+
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;
+let emulatorsConnected = false;
+const initNotes: string[] = [];
 
 export function getFirebaseServices(): {
   app: FirebaseApp;
@@ -59,28 +112,62 @@ export function getFirebaseServices(): {
     return null;
   }
 
+  const useEmulator = isEmulatorActive();
+  const effectiveConfig = useEmulator
+    ? {
+        apiKey: firebaseConfig.apiKey || 'demo-emulator-api-key',
+        authDomain: firebaseConfig.authDomain || 'localhost',
+        projectId: firebaseConfig.projectId || 'demo-habitat',
+        storageBucket: firebaseConfig.storageBucket || 'demo-habitat.appspot.com',
+        messagingSenderId: firebaseConfig.messagingSenderId || '000000000000',
+        appId: firebaseConfig.appId || '1:000000000000:web:emulator',
+      }
+    : firebaseConfig;
+
   if (!appInstance) {
-    appInstance = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+    appInstance = getApps().length > 0 ? getApps()[0] : initializeApp(effectiveConfig);
     authInstance = getAuth(appInstance);
-    setPersistence(authInstance, browserLocalPersistence).catch(() => {
-      // Fallback safely if browser blocks IndexedDB auth persistence
+    setPersistence(authInstance, browserLocalPersistence).catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : 'Auth persistence fallback';
+      initNotes.push(`Auth persistence warning: ${msg}`);
     });
     try {
-      dbInstance = initializeFirestore(appInstance, {
-        experimentalForceLongPolling: true,
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-      });
-    } catch {
+      dbInstance = useEmulator
+        ? initializeFirestore(appInstance, {
+            experimentalForceLongPolling: true,
+            localCache: persistentLocalCache({
+              tabManager: persistentMultipleTabManager(),
+            }),
+          })
+        : initializeFirestore(appInstance, {
+            experimentalForceLongPolling: true,
+            localCache: persistentLocalCache({
+              tabManager: persistentMultipleTabManager(),
+            }),
+          });
+    } catch (err1: unknown) {
+      const msg1 = err1 instanceof Error ? err1.message : 'persistentLocalCache failed';
+      initNotes.push(`Firestore persistent cache fallback: ${msg1}`);
       try {
         dbInstance = initializeFirestore(appInstance, {
           experimentalForceLongPolling: true,
           localCache: memoryLocalCache(),
         });
-      } catch {
+      } catch (err2: unknown) {
+        const msg2 = err2 instanceof Error ? err2.message : 'memoryLocalCache fallback';
+        initNotes.push(`Firestore getFirestore fallback: ${msg2}`);
         dbInstance = getFirestore(appInstance);
       }
+    }
+
+    if (useEmulator && !emulatorsConnected && authInstance && dbInstance) {
+      const { authPort, firestorePort } = getEmulatorPorts();
+      connectAuthEmulator(authInstance, `http://127.0.0.1:${authPort}`, {
+        disableWarnings: true,
+      });
+      connectFirestoreEmulator(dbInstance, '127.0.0.1', firestorePort);
+      emulatorsConnected = true;
+      initNotes.push(`Connected to Firebase Emulators (auth:${authPort}, firestore:${firestorePort})`);
     }
   }
 
@@ -89,6 +176,56 @@ export function getFirebaseServices(): {
     auth: authInstance!,
     db: dbInstance!,
   };
+}
+
+/**
+ * Localhost-only emulator login helper used by multi-device Playwright tests
+ * to sign two isolated contexts into the exact same Firebase Auth Emulator UID.
+ */
+export async function signInEmulatorAccount(
+  email: string,
+  password: string,
+  displayName = 'Emulator Tester'
+): Promise<User> {
+  if (!isEmulatorActive()) {
+    throw new Error('Emulator sign-in is disabled outside localhost emulator mode.');
+  }
+  const services = getFirebaseServices();
+  if (!services) {
+    throw new Error('Firebase services unavailable.');
+  }
+
+  const createAccount = async () => {
+    const created = await createUserWithEmailAndPassword(services.auth, email, password);
+    if (displayName) {
+      await updateProfile(created.user, { displayName });
+    }
+    return created.user;
+  };
+
+  try {
+    const cred = await signInWithEmailAndPassword(services.auth, email, password);
+    return cred.user;
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code ?? '';
+    if (
+      code === 'auth/user-not-found' ||
+      code === 'auth/invalid-credential' ||
+      code === 'auth/invalid-login-credentials'
+    ) {
+      try {
+        return await createAccount();
+      } catch (createErr: unknown) {
+        const createCode = (createErr as { code?: string })?.code ?? '';
+        if (createCode === 'auth/email-already-in-use') {
+          const retry = await signInWithEmailAndPassword(services.auth, email, password);
+          return retry.user;
+        }
+        throw createErr;
+      }
+    }
+    throw err;
+  }
 }
 
 function isEmbeddedInAppBrowser(): boolean {

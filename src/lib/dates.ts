@@ -99,3 +99,26 @@ export function formatHumanDate(dateStr: string): string {
     year: 'numeric',
   });
 }
+
+export function getTimezoneInfo(now: Date = new Date()): {
+  timeZone: string;
+  offsetMinutes: number;
+  offsetLabel: string;
+} {
+  let timeZone = 'local';
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
+  } catch {
+    timeZone = 'local';
+  }
+  const offsetMinutes = -now.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMinutes);
+  const hh = pad2(Math.floor(abs / 60));
+  const mm = pad2(abs % 60);
+  return {
+    timeZone,
+    offsetMinutes,
+    offsetLabel: `UTC${sign}${hh}:${mm}`,
+  };
+}

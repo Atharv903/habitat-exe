@@ -102,6 +102,8 @@ const AppShell: React.FC = () => {
     syncState,
     lastSyncError,
     syncDiagnostics,
+    syncReport,
+    swUpdateAction,
     toasts,
     setUser,
     setAuthReady,
@@ -110,6 +112,7 @@ const AppShell: React.FC = () => {
     dismissToast,
     pushToast,
   } = useHabitatStore();
+  const [nowClock, setNowClock] = useState<number>(() => Date.now());
   const [startOpen, setStartOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
@@ -129,6 +132,18 @@ const AppShell: React.FC = () => {
       return false;
     }
   });
+
+  useEffect(() => {
+    const refreshClock = () => setNowClock(Date.now());
+    const id = window.setInterval(refreshClock, 30_000);
+    window.addEventListener('focus', refreshClock);
+    document.addEventListener('visibilitychange', refreshClock);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', refreshClock);
+      document.removeEventListener('visibilitychange', refreshClock);
+    };
+  }, []);
 
   useEffect(() => {
     return installGlobalSoundDelegation();
@@ -388,6 +403,7 @@ const AppShell: React.FC = () => {
             uid: redirectUser.uid,
             email: redirectUser.email,
             displayName: redirectUser.displayName,
+            providerId: redirectUser.providerData?.[0]?.providerId ?? 'google.com',
             isPreview: false,
           });
         }
@@ -406,6 +422,7 @@ const AppShell: React.FC = () => {
               uid: fbUser.uid,
               email: fbUser.email,
               displayName: fbUser.displayName,
+              providerId: fbUser.providerData?.[0]?.providerId ?? 'google.com',
               isPreview: false,
             });
           } else {
@@ -568,6 +585,22 @@ const AppShell: React.FC = () => {
   }
 
   if (!settings.onboardingCompleted && habits.length === 0 && location.pathname !== '/setup') {
+    if (
+      !user.isPreview &&
+      !syncReport.firstServerHandshakeDone &&
+      syncReport.serverHandshakeStatus === 'pending' &&
+      (typeof navigator === 'undefined' || navigator.onLine)
+    ) {
+      return (
+        <div
+          className={`desktop-stage amber-standalone-stage ${
+            settings.theme === 'amber' ? 'amber-screen-surface' : ''
+          }`}
+        >
+          <LoadingDialog message="Checking cloud records before setup..." />
+        </div>
+      );
+    }
     return (
       <div
         className={`desktop-stage amber-standalone-stage ${
@@ -587,7 +620,7 @@ const AppShell: React.FC = () => {
   const isAmberHandset =
     settings.theme === 'amber' && settings.featureFlags.amberLcd;
 
-  const todayDateStr = getEffectiveDate(new Date(), settings.rolloverHour);
+  const todayDateStr = getEffectiveDate(new Date(nowClock), settings.rolloverHour);
   const activeScheduledToday = habits.filter(
     (h) => !h.archived && isHabitScheduledOnDate(h, todayDateStr)
   );
@@ -656,6 +689,25 @@ const AppShell: React.FC = () => {
           )}
           <Suspense fallback={<LoadingDialog message="Opening module..." progress={75} />}>
             <div key={location.pathname} className="doorway-enter">
+              {syncReport.swUpdateAvailable && swUpdateAction && (
+                <div
+                  className="retro-well"
+                  role="status"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    marginBottom: 8,
+                    fontSize: 12,
+                  }}
+                >
+                  <span>New version available — update to sync latest bundle.</span>
+                  <RetroButton compact variant="primary" onClick={() => swUpdateAction()}>
+                    Reload App
+                  </RetroButton>
+                </div>
+              )}
               <Routes>
                 <Route path="/" element={<TodayScreen />} />
                 <Route path="/menu" element={<AmberPhoneMenu />} />

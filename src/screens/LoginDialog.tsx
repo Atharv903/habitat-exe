@@ -1,20 +1,30 @@
 import React, { useState } from 'react';
 import { Window } from '../components/retro/Window';
 import { RetroButton } from '../components/retro/RetroButton';
+import { RetroInput } from '../components/retro/RetroInput';
 import { PixelIcon } from '../components/icons/PixelIcon';
-import { isFirebaseConfigured, signInWithGoogle } from '../lib/firebase';
+import {
+  isEmulatorActive,
+  isFirebaseConfigured,
+  signInEmulatorAccount,
+  signInWithGoogle,
+} from '../lib/firebase';
 import { useHabitatStore } from '../store/useHabitatStore';
 
 /**
  * Single retro dialog window shown on first launch / signed-out state.
  * Handles Google Sign-In (popup on desktop, redirect fallback on mobile/blocked),
+ * emulator sign-in when running against localhost Firebase Emulator,
  * and allows Local Offline Preview when Firebase .env keys have not been added yet.
  */
 export const LoginDialog: React.FC = () => {
   const { setUser, pushToast } = useHabitatStore();
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [emuEmail, setEmuEmail] = useState('test@habitat.local');
+  const [emuPassword, setEmuPassword] = useState('habitat-test-123');
   const configured = isFirebaseConfigured();
+  const emulator = isEmulatorActive();
 
   const handleGoogleSignIn = async () => {
     setBusy(true);
@@ -118,6 +128,53 @@ export const LoginDialog: React.FC = () => {
               <PixelIcon name="key" size={16} />
               <span>{busy ? 'Connecting...' : 'Sign in with Google'}</span>
             </RetroButton>
+
+            {emulator && (
+              <div
+                className="retro-well"
+                style={{
+                  display: 'grid',
+                  gap: 8,
+                  marginTop: 6,
+                  padding: 8,
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 700 }}>
+                  Firebase Emulator Test Sign-In (localhost only)
+                </div>
+                <RetroInput
+                  aria-label="Emulator email"
+                  type="email"
+                  value={emuEmail}
+                  onChange={(e) => setEmuEmail(e.target.value)}
+                />
+                <RetroInput
+                  aria-label="Emulator password"
+                  type="password"
+                  value={emuPassword}
+                  onChange={(e) => setEmuPassword(e.target.value)}
+                />
+                <RetroButton
+                  variant="primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setErrorMsg(null);
+                    try {
+                      await signInEmulatorAccount(emuEmail.trim(), emuPassword);
+                    } catch (err: unknown) {
+                      const msg =
+                        err instanceof Error ? err.message : 'Emulator sign-in failed.';
+                      setErrorMsg(msg);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Sign in Emulator Account
+                </RetroButton>
+              </div>
+            )}
 
             {!configured && (
               <RetroButton onClick={handlePreviewSignIn}>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Window } from './Window';
 import { RetroButton } from './RetroButton';
 import { PixelIcon } from '../icons/PixelIcon';
@@ -86,7 +87,7 @@ export const Dialog: React.FC<DialogProps> = ({
 
   if (!open) return null;
 
-  return (
+  const dialogContent = (
     <div
       className="retro-modal-backdrop"
       role="dialog"
@@ -125,4 +126,11 @@ export const Dialog: React.FC<DialogProps> = ({
       </div>
     </div>
   );
+
+  const portalTarget =
+    typeof document !== 'undefined'
+      ? document.querySelector('.optics-surface') ?? document.body
+      : null;
+
+  return portalTarget ? createPortal(dialogContent, portalTarget) : dialogContent;
 };

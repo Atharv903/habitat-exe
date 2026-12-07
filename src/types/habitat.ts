@@ -88,8 +88,10 @@ export interface Habit {
   graceDaysPerWeek: number;
   sortOrder: number;
   archived: boolean;
+  deletedAt?: number; // soft-delete tombstone ms epoch
   createdAt: number; // ms epoch
   updatedAt: number; // ms epoch
+  clientUpdatedAt?: number;
 }
 
 export type CompletionStatus = 'completed' | 'partial' | 'skipped' | 'missed';
@@ -106,7 +108,9 @@ export interface Completion {
   checkedItemIds?: string[];
   note?: string;
   mood?: MoodTag;
+  deletedAt?: number; // soft-delete tombstone ms epoch
   updatedAt: number; // ms epoch
+  clientUpdatedAt?: number;
 }
 
 export interface UserSettings {
@@ -143,10 +147,50 @@ export interface UserSettings {
   timeFormat: '12h' | '24h';
   onboardingCompleted: boolean;
   fcmTokens?: string[];
+  dedupeMigrationVersion?: number;
   updatedAt: number;
+  clientUpdatedAt?: number;
 }
 
 export type SyncState = 'synced' | 'syncing' | 'offline' | 'error';
+
+export type SyncCollectionName = 'habits' | 'completions' | 'settings' | 'achievements';
+
+export interface SyncCollectionDiag {
+  status: 'idle' | 'attached' | 'error' | 'detached';
+  fromCache: boolean;
+  hasPendingWrites: boolean;
+  lastSnapshotAt: number | null;
+  lastServerSnapshotAt: number | null;
+  localCount: number;
+  serverCount: number | null;
+  errorMessage: string | null;
+}
+
+export interface SyncEventEntry {
+  id: string;
+  ts: number;
+  level: 'info' | 'warn' | 'error';
+  message: string;
+}
+
+export interface SyncReportState {
+  projectId: string;
+  authProvider: string;
+  authState: 'initializing' | 'authenticated' | 'preview' | 'signed-out';
+  uid: string | null;
+  email: string | null;
+  appBuildVersion: string;
+  swVersion: string;
+  swUpdateAvailable: boolean;
+  emulatorActive: boolean;
+  firstServerHandshakeDone: boolean;
+  serverHandshakeStatus: 'pending' | 'synced' | 'offline' | 'timeout' | 'error';
+  pendingQueueSize: number;
+  inFlightWrites: number;
+  collections: Record<SyncCollectionName, SyncCollectionDiag>;
+  events: SyncEventEntry[];
+}
 
 export interface BalloonToastItem {
   id: string;
