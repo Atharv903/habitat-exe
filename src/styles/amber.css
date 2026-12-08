@@ -238,6 +238,10 @@
   background: #1a0f00;
 }
 
+[data-theme='amber'] .retro-progress__block--empty {
+  background: transparent;
+}
+
 [data-theme='amber'] .retro-modal-dialog .retro-window {
   background: var(--amber-base, #ffa81a);
   box-shadow: 4px 4px 0 #1a0f00;
