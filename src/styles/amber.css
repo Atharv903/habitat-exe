@@ -59,14 +59,14 @@
 
 /* Monochrome 1-bit pixel icon treatment on Amber backlight */
 [data-theme='amber'] .pixelated {
-  filter: grayscale(100%) contrast(2.4);
+  filter: grayscale(100%) brightness(0.45) contrast(2.4);
   mix-blend-mode: multiply;
 }
 
 [data-theme='amber'] .amber-inverted .pixelated,
 [data-theme='amber'] .retro-titlebar .pixelated,
 [data-theme='amber'] .retro-btn--primary .pixelated {
-  filter: grayscale(100%) contrast(2.4) invert(1);
+  filter: grayscale(100%) brightness(0.45) contrast(2.4) invert(1);
   mix-blend-mode: screen;
 }
 
