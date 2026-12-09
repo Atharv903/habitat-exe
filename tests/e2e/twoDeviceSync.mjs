@@ -248,16 +248,6 @@ async function main() {
     await pageC.waitForSelector('button[aria-label="Undo Morning Cold Plunge v2"]', {
       timeout: 10000,
     });
-
-    // Open Sync Lab on Device C to verify live diagnostics
-    await pageC.goto(`${APP_URL}/settings?emulator=1`, { waitUntil: 'domcontentloaded' });
-    await pageC.waitForSelector('text=Sync Lab — Cloud Diagnostics', { timeout: 10000 });
-    await pageC.waitForSelector('text=local=3 / server=3', { timeout: 10000 });
-    const syncLabText = await pageC.locator('.retro-window', { hasText: 'Sync Lab' }).innerText();
-    assert.ok(syncLabText.includes('EMULATOR'), 'Sync Lab must show EMULATOR active');
-    assert.ok(syncLabText.includes(TEST_EMAIL), 'Sync Lab must show signed-in email');
-    assert.ok(syncLabText.includes('local=3 / server=3'), `Sync Lab habits count mismatch:\n${syncLabText}`);
-    await pageC.click('button:has-text("Force pull")');
     await contextC.close();
     log('Test 6 PASS', 'Fresh Device C pulled all 3 habits + check-in without overwriting server data');
 

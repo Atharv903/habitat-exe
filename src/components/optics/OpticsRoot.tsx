@@ -17,7 +17,7 @@ interface OpticsRootProps {
  * all fixed UI (taskbar, softkeys, dialogs, toasts) lives inside OpticsRoot.
  */
 export const OpticsRoot: React.FC<OpticsRootProps> = ({ children }) => {
-  const { settings, opticsTier, setOpticsTier } = useHabitatStore();
+  const { user, settings, opticsTier, setOpticsTier } = useHabitatStore();
   const [lowPower, setLowPower] = useState(false);
   const [viewportW, setViewportW] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 390
@@ -34,6 +34,7 @@ export const OpticsRoot: React.FC<OpticsRootProps> = ({ children }) => {
   }, []);
 
   const lensWanted =
+    Boolean(user) &&
     settings.featureFlags.opticsEngine &&
     !settings.cleanMode &&
     !settings.reduceMotion &&
@@ -89,7 +90,10 @@ export const OpticsRoot: React.FC<OpticsRootProps> = ({ children }) => {
   );
 
   const showGrainOverlay =
-    settings.grainEnabled && !settings.cleanMode && settings.atmosphereIntensity > 0;
+    Boolean(user) &&
+    settings.grainEnabled &&
+    !settings.cleanMode &&
+    settings.atmosphereIntensity > 0;
   const lensStrengthFrac = lensWanted
     ? Number((Math.max(0, Math.min(100, settings.lensStrength)) / 100).toFixed(2))
     : 0;

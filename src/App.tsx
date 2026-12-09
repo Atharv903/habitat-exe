@@ -14,9 +14,6 @@ import {
   subscribeToAuthState,
 } from './lib/firebase';
 import {
-  forcePushDirtyQueue,
-  forceServerSync,
-  resetLocalSyncCache,
   saveUnlockedAchievement,
   startUserSync,
 } from './lib/sync';
@@ -102,7 +99,6 @@ const AppShell: React.FC = () => {
     settings,
     syncState,
     lastSyncError,
-    syncDiagnostics,
     syncReport,
     swUpdateAction,
     toasts,
@@ -312,24 +308,25 @@ const AppShell: React.FC = () => {
 
   useEffect(() => {
     const root = document.documentElement;
+    const fxActive = Boolean(user) && !settings.cleanMode;
     root.setAttribute('data-theme', settings.theme);
     root.setAttribute(
       'data-crt',
-      settings.crtEnabled && !settings.cleanMode ? 'on' : 'off'
+      fxActive && settings.crtEnabled ? 'on' : 'off'
     );
     root.setAttribute(
       'data-grain',
-      settings.grainEnabled && !settings.cleanMode && settings.atmosphereIntensity > 0
+      fxActive && settings.grainEnabled && settings.atmosphereIntensity > 0
         ? 'on'
         : 'off'
     );
     root.setAttribute(
       'data-bloom',
-      settings.bloomEnabled && !settings.cleanMode ? 'on' : 'off'
+      fxActive && settings.bloomEnabled ? 'on' : 'off'
     );
     root.setAttribute(
       'data-hotspot',
-      settings.hotspotEnabled && !settings.cleanMode ? 'on' : 'off'
+      fxActive && settings.hotspotEnabled ? 'on' : 'off'
     );
     root.setAttribute(
       'data-reduce-motion',
@@ -345,6 +342,7 @@ const AppShell: React.FC = () => {
     settings.hotspotEnabled,
     settings.reduceMotion,
     settings.theme,
+    user,
   ]);
 
   useEffect(() => {
@@ -785,59 +783,13 @@ const AppShell: React.FC = () => {
           Status: <strong className="mono-stat">{syncState.toUpperCase()}</strong>
         </p>
         <p style={{ margin: '0 0 6px 0', fontSize: 12 }}>
-          Account: <span className="mono-stat">{user.email ?? 'Unknown'}</span> ({user.uid})
+          Account: <span className="mono-stat">{user.email ?? 'Unknown'}</span>
         </p>
-        {syncDiagnostics && !user.isPreview && (
-          <p style={{ margin: '0 0 6px 0', fontSize: 11, color: 'var(--text-secondary)' }}>
-            <span className="mono-stat">{syncDiagnostics}</span>
-          </p>
-        )}
         <p style={{ margin: 0, fontSize: 13 }}>
           {user.isPreview
             ? 'Running in Local Offline Preview (saved to browser storage).'
-            : 'Firestore multi-tab IndexedDB persistence is enabled. Offline actions synchronize automatically when reconnected.'}
+            : 'Automatic cloud sync is active. Offline edits and server changes reconcile automatically.'}
         </p>
-        {!user.isPreview && (
-          <p style={{ margin: '6px 0 0 0', fontSize: 11, color: 'var(--text-secondary)' }}>
-            Build: <span className="mono-stat">{syncReport.appBuildVersion}</span> | SW:{' '}
-            <span className="mono-stat">{syncReport.swVersion}</span> | Queue:{' '}
-            <span className="mono-stat">{syncReport.pendingQueueSize}</span>
-          </p>
-        )}
-        {!user.isPreview && (
-          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-            <RetroButton
-              compact
-              variant="primary"
-              onClick={() => void forceServerSync()}
-            >
-              Sync Now
-            </RetroButton>
-            {syncReport.pendingQueueSize > 0 && (
-              <RetroButton
-                compact
-                onClick={() => void forcePushDirtyQueue()}
-              >
-                Push Pending ({syncReport.pendingQueueSize})
-              </RetroButton>
-            )}
-            <RetroButton
-              compact
-              onClick={() => {
-                setSyncDialogOpen(false);
-                navigate('/settings');
-              }}
-            >
-              Open Sync Lab
-            </RetroButton>
-            <RetroButton
-              compact
-              onClick={() => void resetLocalSyncCache(user.uid)}
-            >
-              Reset Cache & Resync
-            </RetroButton>
-          </div>
-        )}
         {lastSyncError && (
           <div style={{ marginTop: 6, color: 'var(--danger-red)', fontSize: 12 }}>
             <div>{lastSyncError}</div>

@@ -685,7 +685,10 @@ export function startUserSync(uid: string, isPreview = false): () => void {
     }
     refreshSyncState();
     if (typeof navigator === 'undefined' || navigator.onLine) {
-      void flushOutboxNow();
+      void flushOutboxNow(true);
+      if (activeForcePullFn) {
+        void activeForcePullFn();
+      }
     }
   };
 
@@ -1217,7 +1220,22 @@ export function startUserSync(uid: string, isPreview = false): () => void {
     }
   };
 
+  let lastAutoPullAt = 0;
+  const runAutoReconcile = (forcePull = false) => {
+    if (disposed || !isOnline()) return;
+    if (pendingOutbox.size > 0) {
+      void flushOutboxNow(forcePull);
+    }
+    const now = Date.now();
+    const needsRecovery = !hasServerHandshake || Boolean(lastSyncErrorMessage);
+    if (forcePull || (needsRecovery && now - lastAutoPullAt > 10_000)) {
+      lastAutoPullAt = now;
+      void syncFromServerNow();
+    }
+  };
+
   activeForcePullFn = syncFromServerNow;
+  lastAutoPullAt = Date.now();
   void syncFromServerNow();
   if (pendingOutbox.size > 0 && isOnline()) {
     void flushOutboxNow();
@@ -1287,11 +1305,20 @@ export function startUserSync(uid: string, isPreview = false): () => void {
   });
 
   const onWindowFocus = () => {
-    if (pendingOutbox.size > 0 && isOnline()) {
-      void flushOutboxNow();
+    runAutoReconcile(false);
+  };
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+      runAutoReconcile(false);
     }
   };
+  const autoHealInterval = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      runAutoReconcile(false);
+    }
+  }, 15_000);
   window.addEventListener('focus', onWindowFocus);
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   return () => {
     disposed = true;
@@ -1299,9 +1326,11 @@ export function startUserSync(uid: string, isPreview = false): () => void {
       activeForcePullFn = null;
     }
     window.clearTimeout(syncTimeout);
+    window.clearInterval(autoHealInterval);
     window.removeEventListener('online', updateNetworkState);
     window.removeEventListener('offline', updateNetworkState);
     window.removeEventListener('focus', onWindowFocus);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     unsubHabits();
     unsubCompletions();
     unsubSettings();
