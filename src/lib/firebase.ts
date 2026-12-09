@@ -261,9 +261,20 @@ export async function signInWithGoogle(): Promise<User | null> {
         'Internet connection required for your first Google Sign-In. Once signed in, the app works offline.'
       );
     }
-    const result = await FirebaseAuthentication.signInWithGoogle({
-      skipNativeAuth: true,
-    });
+    let result;
+    try {
+      result = await FirebaseAuthentication.signInWithGoogle({
+        skipNativeAuth: true,
+      });
+    } catch (nativeErr: unknown) {
+      const msg = nativeErr instanceof Error ? nativeErr.message : String(nativeErr);
+      if (/not implemented|not installed/i.test(msg)) {
+        throw new Error(
+          'Native Firebase Auth could not initialize because android/app/google-services.json was missing when this APK was built. Add google-services.json from Firebase Console and rebuild.'
+        );
+      }
+      throw nativeErr;
+    }
     const idToken = result.credential?.idToken;
     if (!idToken) {
       throw new Error(
