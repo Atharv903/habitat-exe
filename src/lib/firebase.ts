@@ -32,6 +32,7 @@ import {
   memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
@@ -136,18 +137,17 @@ export function getFirebaseServices(): {
       initNotes.push(`Auth persistence warning: ${msg}`);
     });
     try {
+      const tabManager = Capacitor.isNativePlatform()
+        ? persistentSingleTabManager({})
+        : persistentMultipleTabManager();
       dbInstance = useEmulator
         ? initializeFirestore(appInstance, {
             experimentalForceLongPolling: true,
-            localCache: persistentLocalCache({
-              tabManager: persistentMultipleTabManager(),
-            }),
+            localCache: persistentLocalCache({ tabManager }),
           })
         : initializeFirestore(appInstance, {
             experimentalAutoDetectLongPolling: true,
-            localCache: persistentLocalCache({
-              tabManager: persistentMultipleTabManager(),
-            }),
+            localCache: persistentLocalCache({ tabManager }),
           });
     } catch (err1: unknown) {
       const msg1 = err1 instanceof Error ? err1.message : 'persistentLocalCache failed';

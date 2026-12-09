@@ -1,6 +1,7 @@
 import {
   clearIndexedDbPersistence,
   collection,
+  deleteField,
   doc,
   getDocFromServer,
   getDocsFromServer,
@@ -383,13 +384,15 @@ async function executeOutboxEntry(
   switch (entry.kind) {
     case 'habit_upsert': {
       const habit = entry.payload as unknown as Habit;
+      const { deletedAt: _dropDeleted, ...cleanHabit } = habit;
       await setDoc(
         doc(db, 'users', uid, 'habits', habit.id),
-        stripUndefined({
-          ...habit,
+        {
+          ...stripUndefined(cleanHabit),
+          deletedAt: deleteField(),
           clientUpdatedAt: entry.clientUpdatedAt,
           updatedAt: serverTimestamp(),
-        }),
+        },
         { merge: true }
       );
       return;
@@ -428,13 +431,15 @@ async function executeOutboxEntry(
     }
     case 'completion_upsert': {
       const comp = entry.payload as unknown as Completion;
+      const { deletedAt: _dropDeleted, ...cleanComp } = comp;
       await setDoc(
         doc(db, 'users', uid, 'completions', comp.id),
-        stripUndefined({
-          ...comp,
+        {
+          ...stripUndefined(cleanComp),
+          deletedAt: deleteField(),
           clientUpdatedAt: entry.clientUpdatedAt,
           updatedAt: serverTimestamp(),
-        }),
+        },
         { merge: true }
       );
       return;

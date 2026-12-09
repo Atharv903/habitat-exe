@@ -27,7 +27,7 @@ async function waitForHttp(url, timeoutMs = 30000) {
 
 async function signInOnDevice(page, label, email, password) {
   log(label, `Opening ${APP_URL}/?emulator=1`);
-  await page.goto(`${APP_URL}/?emulator=1`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${APP_URL}/?emulator=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('input[aria-label="Emulator email"]', { timeout: 20000 });
   await page.fill('input[aria-label="Emulator email"]', email);
   await page.fill('input[aria-label="Emulator password"]', password);
@@ -159,13 +159,27 @@ async function main() {
     await pageB.waitForSelector('text=Morning Cold Plunge', { timeout: 10000 });
     log('Test 1 PASS', '"Morning Cold Plunge" synced to Device B');
 
-    // 2. Complete on B -> appears on A
+    // 2. Complete on B -> appears on A -> Undo on A -> Re-complete on B -> stays Done on both
     log('Test 2', 'Device B completes "Morning Cold Plunge"');
     await pageB.click('button[aria-label="Complete Morning Cold Plunge"]');
     await pageA.waitForSelector('button[aria-label="Undo Morning Cold Plunge"]', {
       timeout: 10000,
     });
-    log('Test 2 PASS', 'Completion on Device B synced to Device A');
+    for (const p of [pageA, pageB]) {
+      const ack = p.locator('button:has-text("Acknowledge")').first();
+      if (await ack.isVisible().catch(() => false)) {
+        await ack.click().catch(() => {});
+      }
+    }
+    await pageA.click('button[aria-label="Undo Morning Cold Plunge"]');
+    await pageB.waitForSelector('button[aria-label="Complete Morning Cold Plunge"]', {
+      timeout: 10000,
+    });
+    await pageB.click('button[aria-label="Complete Morning Cold Plunge"]');
+    await pageA.waitForSelector('button[aria-label="Undo Morning Cold Plunge"]', {
+      timeout: 10000,
+    });
+    log('Test 2 PASS', 'Completion, Undo, and Re-completion synced cleanly across devices');
 
     // 3. Edit on A -> appears on B
     log('Test 3', 'Device A edits "Morning Cold Plunge" -> "Morning Cold Plunge v2"');
