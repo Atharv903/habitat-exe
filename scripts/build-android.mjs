@@ -25,9 +25,6 @@ if (mode === 'release' && !env.HABITAT_KEYSTORE_PATH) {
   const defaultReleaseKs = path.join(os.homedir(), '.android', 'habitat-release.keystore');
   if (fs.existsSync(defaultReleaseKs)) {
     env.HABITAT_KEYSTORE_PATH = defaultReleaseKs;
-    env.HABITAT_KEYSTORE_PASSWORD = env.HABITAT_KEYSTORE_PASSWORD || 'habitatRelease2026!';
-    env.HABITAT_KEY_ALIAS = env.HABITAT_KEY_ALIAS || 'habitat-release';
-    env.HABITAT_KEY_PASSWORD = env.HABITAT_KEY_PASSWORD || 'habitatRelease2026!';
   }
 }
 
