@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type { OpticsTier } from '../../types/habitat';
 
 export interface BenchmarkResult {
@@ -40,7 +41,8 @@ export function runOpticsStartupBenchmark(): Promise<BenchmarkResult> {
       if (deltas.length >= 10) {
         const sorted = [...deltas].sort((a, b) => a - b);
         const median = sorted[Math.floor(sorted.length / 2)];
-        const canTier2 = supportsSvgDisplacement() && median <= 20.5;
+        const budgetMs = Capacitor.isNativePlatform() ? 16.6 : 20.5;
+        const canTier2 = supportsSvgDisplacement() && median <= budgetMs;
         resolve({
           tier: canTier2 ? 'tier2' : 'tier3',
           avgFrameMs: Number(median.toFixed(2)),

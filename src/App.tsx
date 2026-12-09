@@ -21,6 +21,7 @@ import { evaluateNewlyUnlocked } from './lib/achievements';
 import {
   scheduleSnoozeReminder,
   startReminderEngine,
+  syncNativeHabitReminders,
 } from './lib/notifications';
 import { Dialog } from './components/retro/Dialog';
 import { RetroButton } from './components/retro/RetroButton';
@@ -446,6 +447,12 @@ const AppShell: React.FC = () => {
     const stopSync = startUserSync(userUid, userIsPreview);
     return () => stopSync();
   }, [userUid, userIsPreview]);
+
+  // Re-sync native Android offline reminders whenever habits change
+  useEffect(() => {
+    if (!userUid) return;
+    void syncNativeHabitReminders(habits);
+  }, [userUid, habits]);
 
   // Subtle room-tone shift when moving through doorways / routes
   useEffect(() => {

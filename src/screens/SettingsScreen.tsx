@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { deleteAccountAndAllData, signOutFirebase } from '../lib/firebase';
@@ -7,7 +8,10 @@ import {
   saveSettings,
 } from '../lib/sync';
 import {
+  getEffectiveNotificationPermission,
+  getNativeExactAlarmState,
   getNotificationPermission,
+  openNativeExactAlarmSettings,
   requestReminderPermission,
   scheduleSnoozeReminder,
   triggerLocalNotification,
@@ -46,20 +50,27 @@ export const SettingsScreen: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [permStatus, setPermStatus] = useState(getNotificationPermission());
+  const [exactAlarmStatus, setExactAlarmStatus] = useState<'granted' | 'denied' | 'unsupported'>('unsupported');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
 
+  useEffect(() => {
+    void getEffectiveNotificationPermission().then(setPermStatus);
+    void getNativeExactAlarmState().then(setExactAlarmStatus);
+  }, []);
+
   const handleEnableNotifications = async () => {
     const res = await requestReminderPermission();
     setPermStatus(res.permission);
+    setExactAlarmStatus(await getNativeExactAlarmState());
     pushToast({
       title: 'Notifications',
       message:
         res.permission === 'granted'
           ? res.fcmToken
             ? 'Push & local reminders enabled.'
-            : 'Local browser reminders enabled.'
+            : 'Offline habit reminders enabled.'
           : `Permission state: ${res.permission}`,
     });
   };
@@ -554,9 +565,19 @@ export const SettingsScreen: React.FC = () => {
 
       <Window title="Reminders & Notifications" icon="info">
         <p style={{ marginTop: 0, fontSize: 13 }}>
-          Browser notification permission:{' '}
+          {Capacitor.isNativePlatform() ? 'Android notification permission' : 'Browser notification permission'}:{' '}
           <strong className="mono-stat">{permStatus.toUpperCase()}</strong>
         </p>
+        {Capacitor.isNativePlatform() && (
+          <p style={{ marginTop: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
+            HABITAT.EXE uses offline local alarms so reminders chime on time even in Airplane Mode or after a reboot.
+            {exactAlarmStatus === 'denied' && (
+              <>
+                {' '}Exact alarms are currently restricted by Android battery rules.
+              </>
+            )}
+          </p>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <RetroButton
             variant="primary"
@@ -564,6 +585,13 @@ export const SettingsScreen: React.FC = () => {
           >
             Enable Reminders
           </RetroButton>
+          {Capacitor.isNativePlatform() && exactAlarmStatus === 'denied' && (
+            <RetroButton
+              onClick={() => void openNativeExactAlarmSettings()}
+            >
+              Allow Exact Alarms
+            </RetroButton>
+          )}
           <RetroButton
             onClick={() =>
               triggerLocalNotification(

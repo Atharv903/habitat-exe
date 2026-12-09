@@ -13,3 +13,14 @@ dist/
 graphify-out/
 *.log
 .DS_Store
+
+# Keystores, signing secrets & Android generated artifacts
+*.keystore
+*.jks
+android/keystore.properties
+android/local.properties
+android/app/google-services.json
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/

@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+
 /**
  * Haptics bridge: uses @capacitor/haptics when running inside a Capacitor
  * native shell, falling back to navigator.vibrate on mobile web browsers.
@@ -5,42 +8,23 @@
 
 export type HapticPattern = 'press' | 'complete' | 'error' | 'milestone';
 
-interface CapacitorHapticsPlugin {
-  impact?: (opts: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }) => Promise<void>;
-  notification?: (opts: {
-    type: 'SUCCESS' | 'WARNING' | 'ERROR';
-  }) => Promise<void>;
-  vibrate?: (opts: { duration: number }) => Promise<void>;
-}
-
-function getCapacitorHaptics(): CapacitorHapticsPlugin | null {
-  if (typeof window === 'undefined') return null;
-  const cap = (
-    window as unknown as {
-      Capacitor?: { Plugins?: { Haptics?: CapacitorHapticsPlugin } };
-    }
-  ).Capacitor;
-  return cap?.Plugins?.Haptics ?? null;
-}
-
 export function triggerHaptic(pattern: HapticPattern, enabled: boolean): void {
   if (!enabled || typeof navigator === 'undefined') return;
 
-  const nativeHaptics = getCapacitorHaptics();
-  if (nativeHaptics) {
+  if (Capacitor.isNativePlatform()) {
     try {
       switch (pattern) {
         case 'press':
-          void nativeHaptics.impact?.({ style: 'LIGHT' });
+          void Haptics.impact({ style: ImpactStyle.Light });
           return;
         case 'complete':
-          void nativeHaptics.notification?.({ type: 'SUCCESS' });
+          void Haptics.notification({ type: NotificationType.Success });
           return;
         case 'error':
-          void nativeHaptics.notification?.({ type: 'WARNING' });
+          void Haptics.notification({ type: NotificationType.Warning });
           return;
         case 'milestone':
-          void nativeHaptics.impact?.({ style: 'HEAVY' });
+          void Haptics.impact({ style: ImpactStyle.Heavy });
           return;
       }
     } catch {
@@ -50,7 +34,13 @@ export function triggerHaptic(pattern: HapticPattern, enabled: boolean): void {
 
   const hasUserActivation =
     !('userActivation' in navigator) ||
-    Boolean((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive);
+    Boolean(
+      (
+        navigator as Navigator & {
+          userActivation?: { hasBeenActive: boolean };
+        }
+      ).userActivation?.hasBeenActive
+    );
 
   if (typeof navigator.vibrate === 'function' && hasUserActivation) {
     try {
@@ -76,5 +66,7 @@ export function triggerHaptic(pattern: HapticPattern, enabled: boolean): void {
 
 export function isWebHapticsSupported(): boolean {
   if (typeof navigator === 'undefined') return false;
-  return Boolean(getCapacitorHaptics() || typeof navigator.vibrate === 'function');
+  return Boolean(
+    Capacitor.isNativePlatform() || typeof navigator.vibrate === 'function'
+  );
 }

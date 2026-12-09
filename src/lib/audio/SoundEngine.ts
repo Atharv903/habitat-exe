@@ -132,6 +132,18 @@ class SoundEngine {
     return this.prerenderDone;
   }
 
+  public pauseForBackground(): void {
+    if (this.ctx && this.ctx.state === 'running') {
+      void this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  public resumeFromBackground(): void {
+    if (this.ctx && this.unlocked && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+  }
+
   public getTheme(): ThemeVariant {
     return this.settings.theme;
   }

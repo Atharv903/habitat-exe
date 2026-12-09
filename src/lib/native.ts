@@ -1,0 +1,59 @@
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { SplashScreen } from '@capacitor/splash-screen';
+import { Keyboard } from '@capacitor/keyboard';
+import { soundEngine } from './audio/SoundEngine';
+import { useHabitatStore } from '../store/useHabitatStore';
+
+let nativeInitialized = false;
+
+/**
+ * Initializes Android/Capacitor native shell integrations:
+ * edge-to-edge black system bars, keyboard body state, background audio pause,
+ * and hardware back-button routing (close dialog -> history back -> exit on /).
+ */
+export function initNativePlatform(): void {
+  if (nativeInitialized || !Capacitor.isNativePlatform()) return;
+  nativeInitialized = true;
+
+  void StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+  void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+  void StatusBar.setBackgroundColor({ color: '#000000' }).catch(() => {});
+  void SplashScreen.hide({ fadeOutDuration: 220 }).catch(() => {});
+
+  void Keyboard.addListener('keyboardWillShow', () => {
+    document.documentElement.setAttribute('data-keyboard', 'open');
+  }).catch(() => {});
+
+  void Keyboard.addListener('keyboardWillHide', () => {
+    document.documentElement.removeAttribute('data-keyboard');
+  }).catch(() => {});
+
+  void CapApp.addListener('appStateChange', ({ isActive }) => {
+    if (isActive) {
+      soundEngine.resumeFromBackground();
+    } else {
+      soundEngine.pauseForBackground();
+    }
+  }).catch(() => {});
+
+  void CapApp.addListener('backButton', ({ canGoBack }) => {
+    const store = useHabitatStore.getState();
+    if (store.openDialogCount > 0) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      return;
+    }
+    const path = window.location.pathname;
+    if (path !== '/' && path !== '/setup' && canGoBack) {
+      window.history.back();
+      return;
+    }
+    if (path !== '/' && path !== '/setup') {
+      window.history.replaceState(null, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      return;
+    }
+    void CapApp.exitApp();
+  }).catch(() => {});
+}

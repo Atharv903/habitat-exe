@@ -1,4 +1,6 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
   browserLocalPersistence,
   connectAuthEmulator,
@@ -8,9 +10,11 @@ import {
   getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   reauthenticateWithPopup,
   reauthenticateWithRedirect,
   setPersistence,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
@@ -250,6 +254,27 @@ export async function signInWithGoogle(): Promise<User | null> {
   if (!services) {
     throw new Error('Firebase is not configured. Add VITE_FIREBASE_* variables to .env.');
   }
+
+  if (Capacitor.isNativePlatform()) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error(
+        'Internet connection required for your first Google Sign-In. Once signed in, the app works offline.'
+      );
+    }
+    const result = await FirebaseAuthentication.signInWithGoogle({
+      skipNativeAuth: true,
+    });
+    const idToken = result.credential?.idToken;
+    if (!idToken) {
+      throw new Error(
+        'Native Google Sign-In did not return an ID token. Verify google-services.json and SHA-1/SHA-256 setup in Firebase Console.'
+      );
+    }
+    const credential = GoogleAuthProvider.credential(idToken);
+    const cred = await signInWithCredential(services.auth, credential);
+    return cred.user;
+  }
+
   const provider = createGoogleProvider();
 
   if (isEmbeddedInAppBrowser()) {
@@ -274,6 +299,7 @@ export async function signInWithGoogle(): Promise<User | null> {
 }
 
 export async function resolveAuthRedirectResult(): Promise<User | null> {
+  if (Capacitor.isNativePlatform()) return null;
   const services = getFirebaseServices();
   if (!services) return null;
   const result = await getRedirectResult(services.auth);
@@ -294,6 +320,9 @@ export function subscribeToAuthState(
 export async function signOutFirebase(): Promise<void> {
   const services = getFirebaseServices();
   if (!services) return;
+  if (Capacitor.isNativePlatform()) {
+    await FirebaseAuthentication.signOut().catch(() => {});
+  }
   await signOut(services.auth);
 }
 
@@ -331,6 +360,21 @@ export async function deleteAccountAndAllData(uid: string): Promise<void> {
   } catch (err: unknown) {
     const code = (err as { code?: string })?.code ?? '';
     if (code === 'auth/requires-recent-login') {
+      if (Capacitor.isNativePlatform()) {
+        const res = await FirebaseAuthentication.signInWithGoogle({
+          skipNativeAuth: true,
+        });
+        const idToken = res.credential?.idToken;
+        if (!idToken) {
+          throw new Error('Re-authentication failed: missing Google ID token.');
+        }
+        await reauthenticateWithCredential(
+          currentUser,
+          GoogleAuthProvider.credential(idToken)
+        );
+        await deleteUser(currentUser);
+        return;
+      }
       const provider = createGoogleProvider();
       if (isEmbeddedInAppBrowser()) {
         await reauthenticateWithRedirect(currentUser, provider);
