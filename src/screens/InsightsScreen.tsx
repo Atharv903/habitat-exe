@@ -16,6 +16,14 @@ export const InsightsScreen: React.FC = () => {
   const { habits, completions, settings } = useHabitatStore();
   const [range, setRange] = useState<RangeDays>(30);
   const isAmber = settings.theme === 'amber';
+  const isTerminal = settings.theme === 'terminal';
+  const panelBg = isAmber ? 'transparent' : isTerminal ? '#0A0F0A' : 'var(--bg-sunken)';
+  const panelColor = isAmber ? '#1A0F00' : isTerminal ? '#33FF66' : 'var(--text-primary)';
+  const borderColor = isAmber ? '#1A0F00' : isTerminal ? '#1B6E32' : 'var(--border-shadow)';
+  const sublabelColor = isAmber ? '#5A3A00' : isTerminal ? '#8BFFA8' : 'var(--text-muted)';
+  const trackBg = isAmber ? 'transparent' : isTerminal ? '#0F1C10' : 'var(--bg-well)';
+  const fillBg = isTerminal ? '#33FF66' : 'var(--progress-blue)';
+  const cardBg = !isAmber && !isTerminal ? 'var(--bg-well)' : undefined;
   const todayStr = getEffectiveDate(new Date(), settings.rolloverHour);
   const activeHabits = useMemo(
     () => habits.filter((h) => !h.archived),
@@ -59,13 +67,17 @@ export const InsightsScreen: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <Window title="INSIGHTS.SYS — Phosphor Telemetry" icon="chart">
+      <Window
+        title={isTerminal ? 'INSIGHTS.SYS — Phosphor Telemetry' : 'INSIGHTS.SYS — System Diagnostics'}
+        icon="chart"
+      >
         <div
           style={{
-            background: isAmber ? 'transparent' : '#0A0F0A',
-            color: isAmber ? '#1A0F00' : '#33FF66',
+            background: panelBg,
+            color: panelColor,
             padding: 12,
-            border: isAmber ? '2px solid #1A0F00' : '2px solid #1B6E32',
+            border: `2px solid ${borderColor}`,
+            boxShadow: !isAmber && !isTerminal ? 'var(--bevel-inset)' : undefined,
             fontFamily: 'var(--font-mono)',
           }}
         >
@@ -76,7 +88,7 @@ export const InsightsScreen: React.FC = () => {
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: 8,
-              borderBottom: isAmber ? '1px solid #1A0F00' : '1px solid #1B6E32',
+              borderBottom: `1px solid ${borderColor}`,
               paddingBottom: 8,
               marginBottom: 10,
             }}
@@ -106,18 +118,18 @@ export const InsightsScreen: React.FC = () => {
               marginBottom: 12,
             }}
           >
-            <div style={{ border: isAmber ? '1px solid #1A0F00' : '1px solid #1B6E32', padding: 8 }}>
-              <div style={{ fontSize: 11, color: isAmber ? '#5A3A00' : '#8BFFA8' }}>COMPLETION RATE</div>
+            <div style={{ border: `1px solid ${borderColor}`, background: cardBg, padding: 8 }}>
+              <div style={{ fontSize: 11, color: sublabelColor }}>COMPLETION RATE</div>
               <div style={{ fontSize: 22, fontWeight: 700 }}>{summary.rate}%</div>
             </div>
-            <div style={{ border: isAmber ? '1px solid #1A0F00' : '1px solid #1B6E32', padding: 8 }}>
-              <div style={{ fontSize: 11, color: isAmber ? '#5A3A00' : '#8BFFA8' }}>CHECK-INS</div>
+            <div style={{ border: `1px solid ${borderColor}`, background: cardBg, padding: 8 }}>
+              <div style={{ fontSize: 11, color: sublabelColor }}>CHECK-INS</div>
               <div style={{ fontSize: 22, fontWeight: 700 }}>
                 {summary.completed}/{summary.scheduled}
               </div>
             </div>
-            <div style={{ border: isAmber ? '1px solid #1A0F00' : '1px solid #1B6E32', padding: 8 }}>
-              <div style={{ fontSize: 11, color: isAmber ? '#5A3A00' : '#8BFFA8' }}>BEST WEEKDAY</div>
+            <div style={{ border: `1px solid ${borderColor}`, background: cardBg, padding: 8 }}>
+              <div style={{ fontSize: 11, color: sublabelColor }}>BEST WEEKDAY</div>
               <div style={{ fontSize: 22, fontWeight: 700 }}>
                 {summary.bestDay ? `${summary.bestDay.name} (${summary.bestDay.rate}%)` : '--'}
               </div>
@@ -125,7 +137,7 @@ export const InsightsScreen: React.FC = () => {
           </div>
 
           <div style={{ marginBottom: 12 }}>
-            <div style={{ fontSize: 12, color: isAmber ? '#5A3A00' : '#8BFFA8', marginBottom: 6 }}>
+            <div style={{ fontSize: 12, color: sublabelColor, marginBottom: 6 }}>
               WEEKDAY CONSISTENCY
             </div>
             <div style={{ display: 'grid', gap: 4 }}>
@@ -144,8 +156,8 @@ export const InsightsScreen: React.FC = () => {
                   <div
                     style={{
                       height: 12,
-                      background: isAmber ? 'transparent' : '#0F1C10',
-                      border: isAmber ? '1px solid #1A0F00' : '1px solid #1B6E32',
+                      background: trackBg,
+                      border: `1px solid ${borderColor}`,
                     }}
                   >
                     <div
@@ -153,7 +165,7 @@ export const InsightsScreen: React.FC = () => {
                       style={{
                         width: `${w.rate}%`,
                         height: '100%',
-                        background: isAmber ? undefined : '#33FF66',
+                        background: isAmber ? undefined : fillBg,
                       }}
                     />
                   </div>
@@ -164,13 +176,13 @@ export const InsightsScreen: React.FC = () => {
           </div>
 
           <div>
-            <div style={{ fontSize: 12, color: isAmber ? '#5A3A00' : '#8BFFA8', marginBottom: 6 }}>
+            <div style={{ fontSize: 12, color: sublabelColor, marginBottom: 6 }}>
               OVERALL 20-WEEK HEATMAP
             </div>
             <RetroHeatmap
               endDate={todayStr}
               weeks={20}
-              terminalStyle={!isAmber}
+              terminalStyle={isTerminal}
               amberStyle={isAmber}
               onSelectDate={() => navigate('/calendar')}
               getCell={(dateStr) => {
