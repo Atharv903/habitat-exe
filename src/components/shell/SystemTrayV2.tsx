@@ -112,11 +112,7 @@ export const SystemTrayV2: React.FC<SystemTrayV2Props> = ({
                       ? 'Notifications'
                       : now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
             }
-            headerRight={
-              <Button compact aria-label="Close popover" onClick={() => setPanel('none')}>
-                x
-              </Button>
-            }
+            onClose={() => setPanel('none')}
           >
             {panel === 'sync' && (
               <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>

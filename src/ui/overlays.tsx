@@ -4,6 +4,7 @@ import { Button } from './controls';
 export interface WindowProps {
   title: string;
   headerRight?: React.ReactNode;
+  onClose?: () => void;
   children: React.ReactNode;
   className?: string;
 }
@@ -11,6 +12,7 @@ export interface WindowProps {
 export const Window: React.FC<WindowProps> = ({
   title,
   headerRight,
+  onClose,
   children,
   className = '',
 }) => (
@@ -19,13 +21,37 @@ export const Window: React.FC<WindowProps> = ({
       <div className="ui-window__title">{title}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
         {headerRight}
-        <span className="ui-window__controls" aria-hidden="true" style={{ display: 'inline-flex', gap: 2 }}>
-          <Button compact variant="secondary" tabIndex={-1} style={{ minHeight: 22, padding: '0 6px' }}>
+        <span className="ui-window__controls" style={{ display: 'inline-flex', gap: 2 }}>
+          <Button
+            compact
+            variant="secondary"
+            tabIndex={-1}
+            aria-hidden="true"
+            style={{ minHeight: 22, padding: '0 6px' }}
+          >
             _
           </Button>
-          <Button compact variant="secondary" tabIndex={-1} style={{ minHeight: 22, padding: '0 6px' }}>
-            x
-          </Button>
+          {onClose ? (
+            <Button
+              compact
+              variant="secondary"
+              aria-label="Close"
+              onClick={onClose}
+              style={{ minHeight: 22, padding: '0 6px' }}
+            >
+              x
+            </Button>
+          ) : (
+            <Button
+              compact
+              variant="secondary"
+              tabIndex={-1}
+              aria-hidden="true"
+              style={{ minHeight: 22, padding: '0 6px' }}
+            >
+              x
+            </Button>
+          )}
         </span>
       </div>
     </header>
@@ -52,14 +78,7 @@ export const Dialog: React.FC<DialogProps> = ({
   return (
     <div className="ui-backdrop ui-backdrop--center" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div className="ui-sheet" onClick={(e) => e.stopPropagation()}>
-        <Window
-          title={title}
-          headerRight={
-            <Button compact aria-label="Close dialog" onClick={onClose}>
-              x
-            </Button>
-          }
-        >
+        <Window title={title} onClose={onClose}>
           {children}
           {footer && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--sp-2)', marginTop: 'var(--sp-3)' }}>
@@ -89,14 +108,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   return (
     <div className="ui-backdrop" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div className="ui-sheet" onClick={(e) => e.stopPropagation()}>
-        <Window
-          title={title}
-          headerRight={
-            <Button compact aria-label="Close sheet" onClick={onClose}>
-              x
-            </Button>
-          }
-        >
+        <Window title={title} onClose={onClose}>
           {children}
         </Window>
       </div>

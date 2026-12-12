@@ -128,11 +128,7 @@ export const RunPalette: React.FC<RunPaletteProps> = ({
       <div className="shell-palette" onClick={(e) => e.stopPropagation()}>
         <Window
           title="Run... (Commands & Quick Add)"
-          headerRight={
-            <Button compact aria-label="Close Run" onClick={onClose}>
-              x
-            </Button>
-          }
+          onClose={onClose}
         >
           <input
             ref={inputRef}
