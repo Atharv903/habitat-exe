@@ -25,6 +25,8 @@ import { BsodErrorBoundary } from './components/shell/BsodErrorBoundary';
 import { StartMenuV2 } from './components/shell/StartMenuV2';
 import { TaskbarV2 } from './components/shell/TaskbarV2';
 import { RunPalette } from './components/shell/RunPalette';
+import { Screensaver } from './components/shell/Screensaver';
+import { TipOfDayDialog } from './components/shell/TipOfDayDialog';
 import { evaluateNewlyUnlocked } from './lib/achievements';
 import {
   scheduleSnoozeReminder,
@@ -154,6 +156,7 @@ const AppShell: React.FC = () => {
   const [nowClock, setNowClock] = useState<number>(() => Date.now());
   const [startOpen, setStartOpen] = useState(false);
   const [runOpen, setRunOpen] = useState(false);
+  const [tipOpen, setTipOpen] = useState(() => Boolean(settings.showTipOfDay));
   const [aboutOpen, setAboutOpen] = useState(false);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
   const [unlockedDialog, setUnlockedDialog] =
@@ -1006,6 +1009,15 @@ const AppShell: React.FC = () => {
           {unlockedDialog?.description}
         </p>
       </Dialog>
+
+      <Screensaver enabled={Boolean(settings.screensaverEnabled)} />
+
+      <TipOfDayDialog
+        open={tipOpen && isUiV2}
+        showAtStartup={Boolean(settings.showTipOfDay)}
+        onToggleStartup={(v) => void saveSettings({ showTipOfDay: v })}
+        onClose={() => setTipOpen(false)}
+      />
 
       <Dialog
         open={aboutOpen}
