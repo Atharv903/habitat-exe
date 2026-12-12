@@ -82,10 +82,15 @@ export const SettingsScreenV2: React.FC = () => {
               onChange={(density) => void saveSettings({ density })}
             />
             <Toggle
-              checked={Boolean(settings.featureFlags.uiV2)}
-              onChange={(uiV2) =>
-                void saveSettings({ featureFlags: { ...settings.featureFlags, uiV2 } })
-              }
+              checked={settings.featureFlags.uiV2 ?? true}
+              onChange={(uiV2) => {
+                try {
+                  sessionStorage.removeItem('habitat_ui_override_v1');
+                } catch {
+                  // ignore
+                }
+                void saveSettings({ featureFlags: { ...settings.featureFlags, uiV2 } });
+              }}
               label="Enable UI v2 shell & redesigned screens"
             />
             <Toggle

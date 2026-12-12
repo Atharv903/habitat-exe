@@ -182,7 +182,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
     opticsEngine: true,
     glitchEngine: true,
     liminalV2: true,
-    uiV2: false,
+    uiV2: true,
   },
   density: 'comfortable',
   weekStartsOn: 1,

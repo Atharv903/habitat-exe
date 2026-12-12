@@ -126,6 +126,23 @@ const SettingsScreenV2 = lazy(() =>
 
 const PREVIEW_SESSION_KEY = 'habitat_exe_preview_session';
 const BOOT_SHOWN_KEY = 'habitat_boot_shown_v1';
+const UI_OVERRIDE_KEY = 'habitat_ui_override_v1';
+
+function resolveUiV2(flag: boolean | undefined): boolean {
+  try {
+    const param = new URLSearchParams(window.location.search).get('ui');
+    if (param === 'v2' || param === 'v1') {
+      sessionStorage.setItem(UI_OVERRIDE_KEY, param);
+      return param === 'v2';
+    }
+    const stored = sessionStorage.getItem(UI_OVERRIDE_KEY);
+    if (stored === 'v2') return true;
+    if (stored === 'v1') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return flag ?? true;
+}
 
 const AppShell: React.FC = () => {
   const location = useLocation();
@@ -366,13 +383,7 @@ const AppShell: React.FC = () => {
   useEffect(() => {
     const root = document.documentElement;
     const fxActive = Boolean(user) && !settings.cleanMode;
-    const uiOverride = new URLSearchParams(window.location.search).get('ui');
-    const uiV2Active =
-      uiOverride === 'v2'
-        ? true
-        : uiOverride === 'v1'
-          ? false
-          : Boolean(settings.featureFlags.uiV2);
+    const uiV2Active = resolveUiV2(settings.featureFlags.uiV2);
     root.setAttribute('data-ui-v2', uiV2Active ? 'on' : 'off');
     root.setAttribute('data-density', settings.density ?? 'comfortable');
     root.setAttribute('data-handedness', settings.leftHandedMode ? 'left' : 'right');
@@ -694,13 +705,7 @@ const AppShell: React.FC = () => {
 
   const isAmberHandset =
     settings.theme === 'amber' && settings.featureFlags.amberLcd;
-  const uiParam = new URLSearchParams(window.location.search).get('ui');
-  const isUiV2 =
-    uiParam === 'v2'
-      ? true
-      : uiParam === 'v1'
-        ? false
-        : Boolean(settings.featureFlags.uiV2);
+  const isUiV2 = resolveUiV2(settings.featureFlags.uiV2);
 
   const todayDateStr = getEffectiveDate(new Date(nowClock), settings.rolloverHour);
   const activeScheduledToday = habits.filter(
@@ -831,14 +836,7 @@ const AppShell: React.FC = () => {
       <BalloonToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {!isAmberHandset && (() => {
-        const uiOverride = new URLSearchParams(window.location.search).get('ui');
-        const isV2 =
-          uiOverride === 'v2'
-            ? true
-            : uiOverride === 'v1'
-              ? false
-              : Boolean(settings.featureFlags.uiV2);
-        if (!isV2) {
+        if (!isUiV2) {
           return (
             <>
               <StartMenu
