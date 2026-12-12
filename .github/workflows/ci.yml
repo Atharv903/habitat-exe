@@ -1,0 +1,39 @@
+name: CI Quality Gates
+
+on:
+  push:
+    branches: ['main', 'feat/**']
+  pull_request:
+    branches: ['main']
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Lint (ESLint + tokens + cycles)
+        run: |
+          npm run lint
+          npm run lint:tokens
+          npm run check:cycles
+
+      - name: Typecheck & Unit tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build & Bundle-size gate
+        run: |
+          npm run build
+          npm run check:bundle

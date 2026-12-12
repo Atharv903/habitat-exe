@@ -1,4 +1,5 @@
 import { saveCompletion, saveHabit, saveSettings } from './sync';
+import { parseBackupPayload } from '../shared/validation/schemas';
 import type {
   Completion,
   CompletionStatus,
@@ -105,32 +106,29 @@ export function exportAsCSV(
 export async function importFromJSON(
   text: string
 ): Promise<{ habitsCount: number; completionsCount: number }> {
-  const parsed = JSON.parse(text) as Partial<HabitatExportBundle>;
-  if (!parsed || !Array.isArray(parsed.habits)) {
-    throw new Error('Invalid HABITAT.EXE JSON backup format.');
+  const validated = parseBackupPayload(text);
+  if (!validated.ok) {
+    throw new Error(`Invalid HABITAT.EXE JSON backup: ${validated.error}`);
   }
+  const { habits, completions, settings } = validated.data;
 
   let habitsCount = 0;
-  for (const h of parsed.habits) {
-    if (!h?.id || !h?.name) continue;
+  for (const h of habits) {
     await saveHabit(h);
     habitsCount += 1;
   }
 
   let completionsCount = 0;
-  if (Array.isArray(parsed.completions)) {
-    for (const c of parsed.completions) {
-      if (!c?.habitId || !c?.date) continue;
-      await saveCompletion({
-        ...c,
-        id: `${c.habitId}_${c.date}`,
-      });
-      completionsCount += 1;
-    }
+  for (const c of Object.values(completions)) {
+    await saveCompletion({
+      ...c,
+      id: `${c.habitId}_${c.date}`,
+    });
+    completionsCount += 1;
   }
 
-  if (parsed.settings && typeof parsed.settings === 'object') {
-    await saveSettings(parsed.settings);
+  if (settings) {
+    await saveSettings(settings);
   }
 
   return { habitsCount, completionsCount };

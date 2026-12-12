@@ -1,0 +1,6 @@
+dist
+android
+release
+graphify-out
+tests/e2e/node_modules
+node_modules
