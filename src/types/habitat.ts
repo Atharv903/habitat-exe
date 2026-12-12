@@ -141,7 +141,9 @@ export interface UserSettings {
     opticsEngine: boolean;
     glitchEngine: boolean;
     liminalV2: boolean;
+    uiV2?: boolean;
   };
+  density?: 'comfortable' | 'compact';
   weekStartsOn: 0 | 1; // 0 = Sun, 1 = Mon
   rolloverHour: number; // 0..12, default 4 (4:00 AM)
   timeFormat: '12h' | '24h';

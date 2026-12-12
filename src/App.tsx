@@ -80,6 +80,9 @@ const SettingsScreen = lazy(() =>
 const SoundLabScreen = lazy(() =>
   import('./screens/SoundLabScreen').then((m) => ({ default: m.SoundLabScreen }))
 );
+const UiKitScreen = lazy(() =>
+  import('./screens/UiKitScreen').then((m) => ({ default: m.UiKitScreen }))
+);
 
 const PREVIEW_SESSION_KEY = 'habitat_exe_preview_session';
 const BOOT_SHOWN_KEY = 'habitat_boot_shown_v1';
@@ -310,6 +313,15 @@ const AppShell: React.FC = () => {
   useEffect(() => {
     const root = document.documentElement;
     const fxActive = Boolean(user) && !settings.cleanMode;
+    const uiOverride = new URLSearchParams(window.location.search).get('ui');
+    const uiV2Active =
+      uiOverride === 'v2'
+        ? true
+        : uiOverride === 'v1'
+          ? false
+          : Boolean(settings.featureFlags.uiV2);
+    root.setAttribute('data-ui-v2', uiV2Active ? 'on' : 'off');
+    root.setAttribute('data-density', settings.density ?? 'comfortable');
     root.setAttribute('data-theme', settings.theme);
     root.setAttribute(
       'data-crt',
@@ -339,6 +351,8 @@ const AppShell: React.FC = () => {
     settings.bloomEnabled,
     settings.cleanMode,
     settings.crtEnabled,
+    settings.density,
+    settings.featureFlags.uiV2,
     settings.grainEnabled,
     settings.hotspotEnabled,
     settings.reduceMotion,
@@ -729,6 +743,7 @@ const AppShell: React.FC = () => {
                 <Route path="/weekly-review" element={<WeeklyReviewScreen />} />
                 <Route path="/settings" element={<SettingsScreen />} />
                 <Route path="/sound-lab" element={<SoundLabScreen />} />
+                <Route path="/ui-kit" element={<UiKitScreen />} />
                 <Route path="*" element={<TodayScreen />} />
               </Routes>
             </div>

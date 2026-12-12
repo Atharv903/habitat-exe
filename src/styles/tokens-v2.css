@@ -1,0 +1,153 @@
+/* HABITAT.EXE — Design System v2 Tokens */
+
+:root {
+  /* 4px Spacing Scale */
+  --sp-0: 0px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+
+  /* Unified 3-Role Typography Scale */
+  --font-display: 'Pixelify Sans', 'Tiny5', 'VT323', monospace;
+  --font-ui: 'Tahoma', 'Verdana', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 14px;
+  --fs-input: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 28px;
+
+  --lh-tight: 1.15;
+  --lh-ui: 1.35;
+  --lh-body: 1.5;
+  --lh-mono: 1.4;
+
+  /* Radii (strictly square by default, theme-overridable) */
+  --radius-none: 0px;
+  --radius-theme: 0px;
+
+  /* Bevel / Elevation Levels */
+  --elev-flat: none;
+  --elev-raised: var(--bevel-outset);
+  --elev-sunken: var(--bevel-inset);
+  --elev-window:
+    var(--bevel-outset),
+    2px 2px 0 rgba(0, 0, 0, 0.28);
+  --elev-modal:
+    var(--bevel-outset),
+    6px 6px 0 rgba(0, 0, 0, 0.38);
+
+  /* Motion Tokens (stepped, fast, purposeful <= 250ms) */
+  --dur-fast: 80ms;
+  --dur-mid: 150ms;
+  --dur-slow: 250ms;
+  --ease-step: steps(3, end);
+  --ease-snap: steps(2, end);
+
+  /* Extended Z-Index Map */
+  --z-backdrop: 1;
+  --z-app: 10;
+  --z-taskbar: 40;
+  --z-menu: 60;
+  --z-popover: 70;
+  --z-modal: 80;
+  --z-palette: 90;
+  --z-toast: 100;
+  --z-tooltip: 110;
+  --z-crt: 120;
+  --z-screensaver: 180;
+  --z-boot: 200;
+
+  /* Density Tokens (Comfortable default) */
+  --ui-pad-x: var(--sp-3);
+  --ui-pad-y: var(--sp-2);
+  --ui-gap: var(--sp-2);
+  --ui-control-h: var(--touch-min);
+  --ui-row-py: var(--sp-2);
+
+  /* Heatmap semantic levels (default teal / fluorescent) */
+  --hm-untracked: transparent;
+  --hm-0: var(--bg-sunken);
+  --hm-1: #9ecae1;
+  --hm-2: #4292c6;
+  --hm-3: #1084d0;
+  --hm-4: #000080;
+
+  /* Semantic UI v2 status aliases */
+  --ui-accent: var(--progress-blue);
+  --ui-accent-fg: var(--title-text);
+  --ui-danger: var(--danger-red);
+  --ui-warn: var(--warn-amber);
+  --ui-success: var(--success-green);
+}
+
+[data-density='compact'] {
+  --ui-pad-x: var(--sp-2);
+  --ui-pad-y: var(--sp-1);
+  --ui-gap: var(--sp-1);
+  --ui-control-h: 36px;
+  --ui-row-py: var(--sp-1);
+}
+
+/* Theme-specific semantic heatmap ramps */
+[data-theme='terminal'] {
+  --hm-untracked: transparent;
+  --hm-0: #0d190d;
+  --hm-1: #15421d;
+  --hm-2: #1e732f;
+  --hm-3: #28b348;
+  --hm-4: #33ff66;
+}
+
+[data-theme='fluorescent'] {
+  --hm-untracked: transparent;
+  --hm-0: var(--bg-sunken);
+  --hm-1: #c7d1d6;
+  --hm-2: #8fa3b0;
+  --hm-3: #5b7282;
+  --hm-4: #3c4b57;
+}
+
+[data-theme='amber'] {
+  --hm-untracked: transparent;
+  --hm-0: rgba(26, 15, 0, 0.04);
+  --hm-1: rgba(26, 15, 0, 0.22);
+  --hm-2: rgba(26, 15, 0, 0.45);
+  --hm-3: rgba(26, 15, 0, 0.72);
+  --hm-4: #1a0f00;
+
+  --elev-window: inset 0 0 0 2px #1a0f00;
+  --elev-modal: inset 0 0 0 2px #1a0f00;
+  --ui-accent: #1a0f00;
+  --ui-accent-fg: #ffa81a;
+}
+
+/* Expanded responsive desktop frame under UI v2 */
+html[data-ui-v2='on'] .monitor-frame {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  html[data-ui-v2='on'] .monitor-frame {
+    width: min(1360px, calc(100vw - 32px));
+  }
+}
+
+html[data-theme='amber'][data-ui-v2='on'] .monitor-frame {
+  width: 100%;
+}
+
+[data-reduce-motion='on'] {
+  --dur-fast: 0ms;
+  --dur-mid: 0ms;
+  --dur-slow: 0ms;
+}
