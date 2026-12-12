@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" shape-rendering="crispEdges">
+  <rect width="1024" height="500" fill="#008080"/>
+  <rect x="32" y="32" width="960" height="436" fill="none" stroke="#c0c0c0" stroke-width="6"/>
+  <rect x="72" y="88" width="280" height="256" fill="#c0c0c0"/>
+  <rect x="88" y="104" width="248" height="36" fill="#000080"/>
+  <rect x="96" y="156" width="232" height="168" fill="#0d190d"/>
+  <rect x="156" y="236" width="20" height="20" fill="#33ff66"/>
+  <rect x="176" y="256" width="20" height="20" fill="#33ff66"/>
+  <rect x="196" y="276" width="20" height="20" fill="#33ff66"/>
+  <rect x="216" y="256" width="20" height="20" fill="#33ff66"/>
+  <rect x="236" y="236" width="20" height="20" fill="#33ff66"/>
+  <rect x="256" y="216" width="20" height="20" fill="#33ff66"/>
+  <text x="404" y="196" font-family="monospace" font-size="68" font-weight="bold" fill="#ffffff">HABITAT.EXE</text>
+  <text x="404" y="262" font-family="monospace" font-size="28" fill="#e8ffe8">Quiet routines. Instant check-ins. Local-first sync.</text>
+  <rect x="404" y="306" width="220" height="48" fill="#c0c0c0"/>
+  <text x="424" y="338" font-family="monospace" font-size="22" font-weight="bold" fill="#000000">[4 THEMES · OFFLINE]</text>
+</svg>
