@@ -2,12 +2,16 @@ import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { getFirebaseServices } from './firebase';
-import { saveSettings } from './sync';
+import { getEffectiveDate } from './dates';
+import { saveCompletion, saveSettings } from './sync';
 import { useHabitatStore } from '../store/useHabitatStore';
 import type { Habit } from '../types/habitat';
 
 const HABITAT_CHANNEL_ID = 'habitat_reminders';
+export const HABITAT_MILESTONE_CHANNEL_ID = 'habitat_milestones';
+export const HABITAT_REMINDER_ACTION_TYPE = 'HABITAT_REMINDER_ACTIONS';
 let channelCreated = false;
+let actionHandlersRegistered = false;
 
 function hashReminderId(input: string): number {
   let hash = 2166136261;
@@ -29,10 +33,69 @@ async function ensureNativeChannel(): Promise<void> {
       visibility: 1,
       vibration: true,
     });
+    await LocalNotifications.createChannel({
+      id: HABITAT_MILESTONE_CHANNEL_ID,
+      name: 'Streaks & Milestones',
+      description: 'Quiet streak milestone alerts from HABITAT.EXE',
+      importance: 3,
+      visibility: 1,
+      vibration: true,
+    });
+    await LocalNotifications.registerActionTypes({
+      types: [
+        {
+          id: HABITAT_REMINDER_ACTION_TYPE,
+          actions: [
+            { id: 'done', title: 'Done' },
+            { id: 'snooze_15', title: 'Snooze 15m' },
+          ],
+        },
+      ],
+    });
     channelCreated = true;
   } catch {
     // Ignore on unsupported platforms
   }
+}
+
+export function registerNativeNotificationActionHandlers(): void {
+  if (!Capacitor.isNativePlatform() || actionHandlersRegistered) return;
+  actionHandlersRegistered = true;
+
+  void LocalNotifications.addListener(
+    'localNotificationActionPerformed',
+    (event) => {
+      const actionId = event.actionId;
+      const extra = (event.notification?.extra ?? {}) as {
+        habitId?: string;
+        habitName?: string;
+      };
+      const store = useHabitatStore.getState();
+
+      if (actionId === 'snooze_15') {
+        scheduleSnoozeReminder(extra.habitName ?? 'Habit', 15);
+        return;
+      }
+
+      if (actionId === 'done' && extra.habitId) {
+        const habit = store.habits.find((h) => h.id === extra.habitId);
+        const today = getEffectiveDate(new Date(), store.settings.rolloverHour);
+        const target = habit ? (habit.type === 'boolean' ? 1 : habit.target) : 1;
+        void saveCompletion({
+          id: `${extra.habitId}_${today}`,
+          habitId: extra.habitId,
+          date: today,
+          status: 'completed',
+          value: target,
+          updatedAt: Date.now(),
+        });
+        store.pushToast({
+          title: 'Checked in from reminder',
+          message: `${habit?.name ?? extra.habitName ?? 'Habit'} marked done for today.`,
+        });
+      }
+    }
+  ).catch(() => {});
 }
 
 export async function getNativeExactAlarmState(): Promise<
@@ -263,6 +326,8 @@ export async function syncNativeHabitReminders(habits: Habit[]): Promise<void> {
           title: 'HABITAT.EXE Reminder',
           body: `Scheduled: ${habit.name}`,
           channelId: HABITAT_CHANNEL_ID,
+          actionTypeId: HABITAT_REMINDER_ACTION_TYPE,
+          extra: { habitId: habit.id, habitName: habit.name },
           schedule: {
             on: { hour, minute },
             repeats: true,

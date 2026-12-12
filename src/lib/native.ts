@@ -4,6 +4,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Keyboard } from '@capacitor/keyboard';
 import { soundEngine } from './audio/SoundEngine';
+import { registerNativeNotificationActionHandlers } from './notifications';
 import { useHabitatStore } from '../store/useHabitatStore';
 
 let nativeInitialized = false;
@@ -21,6 +22,20 @@ export function initNativePlatform(): void {
   void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
   void StatusBar.setBackgroundColor({ color: '#000000' }).catch(() => {});
   void SplashScreen.hide({ fadeOutDuration: 220 }).catch(() => {});
+  registerNativeNotificationActionHandlers();
+
+  void CapApp.addListener('appUrlOpen', ({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'habitat:') return;
+      const route = `/${parsed.host}${parsed.pathname}`.replace(/\/+$/, '') || '/';
+      const mapped = route === '/today' ? '/' : route;
+      window.history.pushState(null, '', mapped);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    } catch {
+      // Ignore malformed deep links
+    }
+  }).catch(() => {});
 
   void Keyboard.addListener('keyboardWillShow', () => {
     document.documentElement.setAttribute('data-keyboard', 'open');

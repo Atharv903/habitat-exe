@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_today"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_today_short"
+        android:shortcutLongLabel="@string/shortcut_today_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="habitat://today"
+            android:targetPackage="com.atharv.habitat"
+            android:targetClass="com.atharv.habitat.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_new_habit"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_new_short"
+        android:shortcutLongLabel="@string/shortcut_new_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="habitat://habits/new"
+            android:targetPackage="com.atharv.habitat"
+            android:targetClass="com.atharv.habitat.MainActivity" />
+    </shortcut>
+</shortcuts>

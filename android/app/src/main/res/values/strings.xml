@@ -4,4 +4,8 @@
     <string name="title_activity_main">HABITAT.EXE</string>
     <string name="package_name">com.atharv.habitat</string>
     <string name="custom_url_scheme">com.atharv.habitat</string>
+    <string name="shortcut_today_short">Today</string>
+    <string name="shortcut_today_long">Open Today View</string>
+    <string name="shortcut_new_short">Add Habit</string>
+    <string name="shortcut_new_long">Create a New Habit</string>
 </resources>
