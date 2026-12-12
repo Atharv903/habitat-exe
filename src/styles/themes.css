@@ -28,15 +28,19 @@
   --progress-blue: #000080;
 }
 
-html[data-theme='teal'] body {
+html[data-theme='teal'] body,
+html[data-theme='teal'] .optics-viewport {
   background-color: var(--bg-desktop);
   background-image: url('../assets/bliss-pixel.png');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  background-attachment: fixed;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+html[data-theme='teal'] body {
+  background-attachment: fixed;
 }
 
 [data-theme='terminal'] {
