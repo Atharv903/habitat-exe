@@ -66,6 +66,7 @@ export const RunPalette: React.FC<RunPaletteProps> = ({
       { id: 'go-notepad', label: 'Open Notepad (Daily Notes)', meta: 'Screen', run: () => onNavigate('/notepad') },
       { id: 'go-bin', label: 'Open Recycle Bin', meta: 'Screen', run: () => onNavigate('/recycle-bin') },
       { id: 'go-settings', label: 'Open Control Panel', meta: 'Settings', run: () => onNavigate('/settings') },
+      { id: 'go-motion-lab', label: 'Open /motion-lab', meta: 'Diag', run: () => onNavigate('/motion-lab') },
       { id: 'theme-teal', label: 'Theme: Teal Desktop', meta: 'Theme', run: () => onSetTheme('teal') },
       { id: 'theme-term', label: 'Theme: Phosphor Terminal', meta: 'Theme', run: () => onSetTheme('terminal') },
       { id: 'theme-fluor', label: 'Theme: Office Fluorescent', meta: 'Theme', run: () => onSetTheme('fluorescent') },

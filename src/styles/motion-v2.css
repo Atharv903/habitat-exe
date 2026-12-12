@@ -1,0 +1,183 @@
+/* HABITAT.EXE — Motion System v2 Styles (token-only, GPU transform/opacity) */
+
+.ui-rolling-num {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.ui-confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: var(--z-popover);
+}
+
+.ui-confetti-particle {
+  position: absolute;
+  right: 36px;
+  top: 50%;
+  font-family: var(--font-pixel);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ui-accent);
+  line-height: 1;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+.ui-confetti-particle--rare {
+  color: var(--text-primary);
+}
+
+.ui-pearls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ui-pearl {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--ui-accent);
+  box-shadow: 0 0 0 1px var(--border-dark);
+}
+
+.ui-pearl--muted {
+  background: var(--bg-sunken);
+  opacity: 0.65;
+}
+
+.ui-swipe-wrap {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.ui-swipe-rails {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--sp-3);
+  background: var(--bg-well);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.ui-swipe-rail--done {
+  color: var(--ui-accent);
+}
+
+.ui-swipe-rail--skip {
+  color: var(--ui-danger);
+}
+
+.ui-swipe-fg {
+  position: relative;
+  will-change: transform;
+}
+
+.ui-pull-wrap {
+  position: relative;
+}
+
+.ui-pull-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.ui-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.ui-sheet-panel {
+  width: 100%;
+  max-width: 520px;
+  background: var(--bg-window);
+  color: var(--text-primary);
+  box-shadow: var(--elev-modal);
+  padding: var(--sp-3);
+  border-top: 2px solid var(--border-light);
+  will-change: transform;
+}
+
+.ui-sheet-handle {
+  width: 44px;
+  height: 4px;
+  margin: 0 auto var(--sp-2);
+  background: var(--border-dark);
+}
+
+.ui-milestone-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+  background: radial-gradient(circle at 50% 45%, var(--bg-window) 0%, var(--bg-sunken) 75%);
+}
+
+.ui-milestone-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-window);
+  color: var(--text-primary);
+  box-shadow: var(--elev-modal);
+  padding: var(--sp-4);
+  display: grid;
+  gap: var(--sp-3);
+  text-align: center;
+}
+
+.ui-allclear-banner {
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-well);
+  box-shadow: var(--elev-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+/* Frame-budget governor downgrades under sustained <44fps / <28fps */
+html[data-motion-tier='reduced'] .crt-grain,
+html[data-motion-tier='reduced'] .liminal-dust {
+  animation: none;
+  opacity: 0.25;
+}
+
+html[data-motion-tier='minimal'] .crt-grain,
+html[data-motion-tier='minimal'] .liminal-dust,
+html[data-motion-tier='minimal'] .crt-scanlines {
+  display: none;
+}
+
+html[data-motion-tier='minimal'] * {
+  backdrop-filter: none !important;
+}

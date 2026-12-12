@@ -11,13 +11,17 @@ if (!fs.existsSync(ASSETS_DIR)) {
 const BUDGETS = {
   indexJsMaxKb: 75,
   indexCssMaxKb: 40,
-  totalAppJsMaxKb: 140,
+  totalAppJsMaxKb: 165,
+  motionVendorMaxKb: 45,
+  gestureVendorMaxKb: 16,
 };
 
 const entries = fs.readdirSync(ASSETS_DIR).filter((f) => /\.(js|css)$/.test(f));
 let indexJsGz = 0;
 let indexCssGz = 0;
 let nonVendorAppJsGz = 0;
+let motionVendorGz = 0;
+let gestureVendorGz = 0;
 let vendorJsGz = 0;
 
 const rows = [];
@@ -31,6 +35,8 @@ for (const file of entries) {
   if (/^index-.*\.css$/.test(file)) indexCssGz += gzKb;
   if (file.endsWith('.js')) {
     if (/^(firebase|react-vendor)-/.test(file)) vendorJsGz += gzKb;
+    else if (/^motion-vendor-/.test(file)) motionVendorGz += gzKb;
+    else if (/^gesture-vendor-/.test(file)) gestureVendorGz += gzKb;
     else nonVendorAppJsGz += gzKb;
   }
 }
@@ -46,8 +52,10 @@ console.log('');
 console.log(
   `Summary -> index.js: ${indexJsGz.toFixed(2)} KB (cap ${BUDGETS.indexJsMaxKb} KB), ` +
     `index.css: ${indexCssGz.toFixed(2)} KB (cap ${BUDGETS.indexCssMaxKb} KB), ` +
-    `app JS total (excl. react/firebase vendors): ${nonVendorAppJsGz.toFixed(2)} KB (cap ${BUDGETS.totalAppJsMaxKb} KB), ` +
-    `vendor JS: ${vendorJsGz.toFixed(2)} KB`
+    `app JS total (excl. vendors): ${nonVendorAppJsGz.toFixed(2)} KB (cap ${BUDGETS.totalAppJsMaxKb} KB), ` +
+    `motion vendor: ${motionVendorGz.toFixed(2)} KB (cap ${BUDGETS.motionVendorMaxKb} KB), ` +
+    `gesture vendor: ${gestureVendorGz.toFixed(2)} KB (cap ${BUDGETS.gestureVendorMaxKb} KB), ` +
+    `core vendor JS: ${vendorJsGz.toFixed(2)} KB`
 );
 
 const failures = [];
@@ -60,6 +68,16 @@ if (indexCssGz > BUDGETS.indexCssMaxKb) {
 if (nonVendorAppJsGz > BUDGETS.totalAppJsMaxKb) {
   failures.push(
     `non-vendor app JS (${nonVendorAppJsGz.toFixed(2)} KB) exceeds ${BUDGETS.totalAppJsMaxKb} KB`
+  );
+}
+if (motionVendorGz > BUDGETS.motionVendorMaxKb) {
+  failures.push(
+    `motion-vendor JS (${motionVendorGz.toFixed(2)} KB) exceeds ${BUDGETS.motionVendorMaxKb} KB`
+  );
+}
+if (gestureVendorGz > BUDGETS.gestureVendorMaxKb) {
+  failures.push(
+    `gesture-vendor JS (${gestureVendorGz.toFixed(2)} KB) exceeds ${BUDGETS.gestureVendorMaxKb} KB`
   );
 }
 

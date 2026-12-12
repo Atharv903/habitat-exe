@@ -8,11 +8,11 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@app': path.resolve(__dirname, 'src/app'),
-      '@features': path.resolve(__dirname, 'src/features'),
-      '@entities': path.resolve(__dirname, 'src/entities'),
-      '@shared': path.resolve(__dirname, 'src/shared'),
-      '@ui': path.resolve(__dirname, 'src/ui'),
+      '@app': path.resolve(import.meta.dirname, 'src/app'),
+      '@features': path.resolve(import.meta.dirname, 'src/features'),
+      '@entities': path.resolve(import.meta.dirname, 'src/entities'),
+      '@shared': path.resolve(import.meta.dirname, 'src/shared'),
+      '@ui': path.resolve(import.meta.dirname, 'src/ui'),
     },
   },
   define: {
@@ -24,6 +24,15 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/firebase')) {
             return 'firebase';
+          }
+          if (
+            id.includes('node_modules/motion') ||
+            id.includes('node_modules/framer-motion')
+          ) {
+            return 'motion-vendor';
+          }
+          if (id.includes('node_modules/@use-gesture')) {
+            return 'gesture-vendor';
           }
           if (
             id.includes('node_modules/react') ||

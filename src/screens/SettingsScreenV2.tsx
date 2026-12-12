@@ -305,6 +305,7 @@ export const SettingsScreenV2: React.FC = () => {
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)' }}>
               <Button compact onClick={() => navigate('/ui-kit')}>Open /ui-kit</Button>
+              <Button compact onClick={() => navigate('/motion-lab')}>Open /motion-lab</Button>
               <Button compact onClick={() => navigate('/recycle-bin')}>Open Recycle Bin</Button>
               <Button compact onClick={() => navigate('/notepad')}>Open Notepad</Button>
             </div>

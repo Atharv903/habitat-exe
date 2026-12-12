@@ -22,6 +22,7 @@ import {
 } from './lib/sync';
 import { filterBinHabits } from './lib/recycleBin';
 import { BsodErrorBoundary } from './components/shell/BsodErrorBoundary';
+import { MotionProvider } from './shared/motion/MotionProvider';
 import { StartMenuV2 } from './components/shell/StartMenuV2';
 import { TaskbarV2 } from './components/shell/TaskbarV2';
 import { RunPalette } from './components/shell/RunPalette';
@@ -122,6 +123,9 @@ const WeeklyReviewScreenV2 = lazy(() =>
 );
 const SettingsScreenV2 = lazy(() =>
   import('./screens/SettingsScreenV2').then((m) => ({ default: m.SettingsScreenV2 }))
+);
+const MotionLabScreen = lazy(() =>
+  import('./screens/MotionLabScreen').then((m) => ({ default: m.MotionLabScreen }))
 );
 
 const PREVIEW_SESSION_KEY = 'habitat_exe_preview_session';
@@ -812,6 +816,7 @@ const AppShell: React.FC = () => {
                 <Route path="/settings" element={isUiV2 ? <SettingsScreenV2 /> : <SettingsScreen />} />
                 <Route path="/sound-lab" element={<SoundLabScreen />} />
                 <Route path="/ui-kit" element={<UiKitScreen />} />
+                <Route path="/motion-lab" element={<MotionLabScreen />} />
                 <Route path="/recycle-bin" element={<RecycleBinScreen />} />
                 <Route path="/notepad" element={<NotepadScreen />} />
                 <Route path="*" element={isUiV2 ? <TodayScreenV2 /> : <TodayScreen />} />
@@ -1041,9 +1046,11 @@ const AppShell: React.FC = () => {
 export const App: React.FC = () => (
   <BsodErrorBoundary>
     <BrowserRouter>
-      <OpticsRoot>
-        <AppShell />
-      </OpticsRoot>
+      <MotionProvider>
+        <OpticsRoot>
+          <AppShell />
+        </OpticsRoot>
+      </MotionProvider>
     </BrowserRouter>
   </BsodErrorBoundary>
 );

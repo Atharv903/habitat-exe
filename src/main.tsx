@@ -19,10 +19,29 @@ import './styles/amber.css';
 import './styles/tokens-v2.css';
 import './styles/ui-v2.css';
 import './styles/shell-v2.css';
+import './styles/motion-v2.css';
 import './styles/optics-glitch.css';
 import './styles/responsive.css';
 
 import { useHabitatStore } from './store/useHabitatStore';
+
+// Pre-apply persisted theme before first render to minimize CLS/flash (notably Amber LCD)
+try {
+  const raw = localStorage.getItem('habitat_optics_v1');
+  if (raw) {
+    const parsed = JSON.parse(raw) as { theme?: string };
+    if (
+      parsed.theme === 'teal' ||
+      parsed.theme === 'terminal' ||
+      parsed.theme === 'fluorescent' ||
+      parsed.theme === 'amber'
+    ) {
+      document.documentElement.setAttribute('data-theme', parsed.theme);
+    }
+  }
+} catch {
+  // ignore
+}
 
 initNativePlatform();
 
