@@ -1,0 +1,180 @@
+/* HABITAT.EXE — Shell v2 Styles (Start Hub, Run Palette, Tray Popovers, Taskbar v2, BSOD) */
+
+.shell-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--sp-8) var(--sp-3) var(--sp-3);
+  z-index: var(--z-palette);
+}
+
+.shell-palette {
+  width: 100%;
+  max-width: 600px;
+  max-height: 78dvh;
+  overflow: hidden;
+}
+
+.shell-palette__list {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--sp-2);
+}
+
+.shell-palette__item {
+  width: 100%;
+  min-height: 38px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  cursor: pointer;
+  text-align: left;
+}
+
+.shell-palette__item:hover,
+.shell-palette__item--active {
+  background: var(--bg-selection);
+  color: var(--text-selection);
+}
+
+.shell-start-v2 {
+  position: fixed;
+  bottom: calc(var(--taskbar-h) + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  width: min(360px, 100vw);
+  max-height: 76dvh;
+  background: var(--bg-menu);
+  box-shadow: var(--elev-modal);
+  z-index: var(--z-menu);
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-2);
+  gap: var(--sp-2);
+  overflow-y: auto;
+}
+
+[data-handedness='left'] .shell-start-v2 {
+  left: auto;
+  right: 0;
+}
+
+.shell-start-v2__section {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  padding: var(--sp-1) var(--sp-1) 0;
+}
+
+.shell-tray-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg-well);
+  box-shadow: var(--elev-sunken);
+  padding: 2px var(--sp-1);
+  position: relative;
+}
+
+.shell-tray-btn {
+  min-height: 32px;
+  min-width: 30px;
+  padding: 0 var(--sp-1);
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.shell-tray-btn:hover,
+.shell-tray-btn--active {
+  background: var(--bg-selection);
+  color: var(--text-selection);
+}
+
+@media (max-width: 640px) {
+  .shell-tray-btn--desktop-only {
+    display: none;
+  }
+  .shell-quickadd-btn {
+    min-width: 36px;
+    padding: 0 var(--sp-2);
+  }
+}
+
+.shell-tray-popover {
+  position: fixed;
+  bottom: calc(var(--taskbar-h) + var(--sp-1) + env(safe-area-inset-bottom, 0px));
+  right: var(--sp-2);
+  width: min(300px, calc(100vw - 16px));
+  z-index: var(--z-popover);
+}
+
+.shell-quickadd-btn {
+  min-width: var(--touch-min);
+  min-height: 38px;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+}
+
+[data-handedness='left'] .taskbar {
+  flex-direction: row-reverse;
+}
+
+.bsod-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-boot);
+  background: var(--title-start);
+  color: var(--title-text);
+  font-family: var(--font-mono);
+  padding: var(--sp-8) var(--sp-6);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-4);
+  overflow-y: auto;
+}
+
+.bsod-screen__badge {
+  display: inline-block;
+  align-self: flex-start;
+  background: var(--title-text);
+  color: var(--title-start);
+  padding: var(--sp-1) var(--sp-3);
+  font-weight: 700;
+}
+
+.ui-toast-stack-v2 {
+  position: fixed;
+  right: var(--sp-3);
+  bottom: calc(var(--taskbar-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(340px, calc(100vw - 24px));
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+
+.ui-toast-stack-v2 > * {
+  pointer-events: auto;
+}

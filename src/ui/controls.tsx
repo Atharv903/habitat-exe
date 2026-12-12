@@ -1,0 +1,317 @@
+import React from 'react';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'icon';
+
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  compact?: boolean;
+  loading?: boolean;
+  pressed?: boolean;
+  visualState?: 'default' | 'hover' | 'pressed' | 'disabled';
+}
+
+export const Button: React.FC<ButtonProps> = ({
+  variant = 'secondary',
+  compact = false,
+  loading = false,
+  pressed = false,
+  visualState,
+  className = '',
+  disabled,
+  children,
+  type = 'button',
+  ...rest
+}) => {
+  const isDisabled = Boolean(disabled || loading || visualState === 'disabled');
+  const cls = [
+    'ui-btn',
+    variant === 'primary' ? 'ui-btn--primary' : '',
+    variant === 'danger' ? 'ui-btn--danger' : '',
+    variant === 'ghost' ? 'ui-btn--ghost' : '',
+    variant === 'icon' ? 'ui-btn--icon' : '',
+    compact ? 'ui-btn--compact' : '',
+    loading ? 'ui-btn--loading' : '',
+    pressed ? 'ui-btn--active' : '',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <button
+      type={type}
+      className={cls}
+      disabled={isDisabled}
+      aria-busy={loading || undefined}
+      aria-pressed={pressed || undefined}
+      data-state={visualState}
+      {...rest}
+    >
+      {loading && <span className="ui-spinner" aria-hidden="true" />}
+      {children}
+    </button>
+  );
+};
+
+export interface SegmentedOption<T extends string> {
+  value: T;
+  label: string;
+  disabled?: boolean;
+}
+
+export interface SegmentedControlProps<T extends string> {
+  options: SegmentedOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  ariaLabel: string;
+}
+
+export function SegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+}: SegmentedControlProps<T>) {
+  return (
+    <div className="ui-seg" role="radiogroup" aria-label={ariaLabel}>
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            disabled={opt.disabled}
+            className={`ui-seg__btn ${active ? 'ui-seg__btn--active' : ''}`}
+            onClick={() => onChange(opt.value)}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface TabItem<T extends string> {
+  id: T;
+  label: string;
+  disabled?: boolean;
+}
+
+export interface TabsProps<T extends string> {
+  items: TabItem<T>[];
+  activeId: T;
+  onChange: (id: T) => void;
+  ariaLabel: string;
+}
+
+export function Tabs<T extends string>({
+  items,
+  activeId,
+  onChange,
+  ariaLabel,
+}: TabsProps<T>) {
+  return (
+    <div className="ui-tabs" role="tablist" aria-label={ariaLabel}>
+      {items.map((item) => {
+        const active = item.id === activeId;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            disabled={item.disabled}
+            className={`ui-tab ${active ? 'ui-tab--active' : ''}`}
+            onClick={() => onChange(item.id)}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface ToggleProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}
+
+export const Toggle: React.FC<ToggleProps> = ({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}) => (
+  <label className={`ui-choice ${disabled ? 'ui-choice--disabled' : ''}`}>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      className={`ui-toggle__track ${checked ? 'ui-toggle__track--on' : ''}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="ui-toggle__thumb" aria-hidden="true" />
+    </button>
+    <span>{label}</span>
+  </label>
+);
+
+export interface CheckboxProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}
+
+export const Checkbox: React.FC<CheckboxProps> = ({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}) => (
+  <label className={`ui-choice ${disabled ? 'ui-choice--disabled' : ''}`}>
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      disabled={disabled}
+      className={`ui-check__box ${checked ? 'ui-check__box--checked' : ''}`}
+      onClick={() => onChange(!checked)}
+    >
+      {checked ? 'x' : ''}
+    </button>
+    <span>{label}</span>
+  </label>
+);
+
+export interface RadioProps {
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+  disabled?: boolean;
+}
+
+export const Radio: React.FC<RadioProps> = ({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}) => (
+  <label className={`ui-choice ${disabled ? 'ui-choice--disabled' : ''}`}>
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      disabled={disabled}
+      className="ui-radio__dot"
+      onClick={onChange}
+    >
+      {checked && <span className="ui-radio__inner" aria-hidden="true" />}
+    </button>
+    <span>{label}</span>
+  </label>
+);
+
+export interface StepperProps {
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  label?: string;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}
+
+export const Stepper: React.FC<StepperProps> = ({
+  value,
+  min = 0,
+  max = 999,
+  step = 1,
+  label,
+  disabled = false,
+  onChange,
+}) => {
+  const clamp = (n: number) => Math.max(min, Math.min(max, n));
+  return (
+    <div className="ui-stepper" role="group" aria-label={label ?? 'Numeric stepper'}>
+      <Button
+        compact
+        disabled={disabled || value <= min}
+        aria-label={`Decrease ${label ?? 'value'}`}
+        onClick={() => onChange(clamp(value - step))}
+      >
+        -
+      </Button>
+      <button
+        type="button"
+        className="ui-stepper__val"
+        disabled={disabled}
+        aria-label={`Current value ${value}`}
+        onClick={() => onChange(clamp(value + step))}
+      >
+        {value}
+      </button>
+      <Button
+        compact
+        disabled={disabled || value >= max}
+        aria-label={`Increase ${label ?? 'value'}`}
+        onClick={() => onChange(clamp(value + step))}
+      >
+        +
+      </Button>
+    </div>
+  );
+};
+
+export interface SliderProps {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}
+
+export const Slider: React.FC<SliderProps> = ({
+  label,
+  value,
+  min = 0,
+  max = 100,
+  step = 1,
+  unit = '',
+  disabled = false,
+  onChange,
+}) => {
+  const id = `sl-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  return (
+    <div className="ui-slider">
+      <div className="ui-slider__header">
+        <label htmlFor={id}>{label}</label>
+        <span className="mono-stat">
+          {value}
+          {unit}
+        </span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        className="ui-slider__input"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+    </div>
+  );
+};

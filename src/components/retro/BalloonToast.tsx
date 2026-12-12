@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '../../ui';
 import type { BalloonToastItem } from '../../types/habitat';
 
 interface BalloonToastStackProps {
@@ -12,9 +13,12 @@ export const BalloonToastStack: React.FC<BalloonToastStackProps> = ({
 }) => {
   if (toasts.length === 0) return null;
 
+  // Stack limit of 3 most recent notifications
+  const visible = toasts.slice(-3);
+
   return (
     <div className="balloon-stack" aria-live="polite" aria-atomic="false">
-      {toasts.map((toast) => (
+      {visible.map((toast) => (
         <div key={toast.id} className="balloon-toast" role="status">
           <div className="balloon-toast__header">
             <span>{toast.title}</span>
@@ -27,7 +31,21 @@ export const BalloonToastStack: React.FC<BalloonToastStackProps> = ({
               ×
             </button>
           </div>
-          <div style={{ fontSize: '13px' }}>{toast.message}</div>
+          <div style={{ fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span>{toast.message}</span>
+            {toast.actionLabel && toast.onAction && (
+              <Button
+                compact
+                variant="primary"
+                onClick={() => {
+                  toast.onAction?.();
+                  onDismiss(toast.id);
+                }}
+              >
+                {toast.actionLabel}
+              </Button>
+            )}
+          </div>
         </div>
       ))}
     </div>

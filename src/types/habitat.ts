@@ -88,6 +88,11 @@ export interface Habit {
   graceDaysPerWeek: number;
   sortOrder: number;
   archived: boolean;
+  pinned?: boolean;
+  timeBlock?: 'morning' | 'afternoon' | 'evening' | 'anytime';
+  trashedAt?: number; // Recycle Bin soft-delete timestamp (30-day retention)
+  pausedUntil?: string; // YYYY-MM-DD vacation/pause mode resume date
+  pauseReason?: string;
   deletedAt?: number; // soft-delete tombstone ms epoch
   createdAt: number; // ms epoch
   updatedAt: number; // ms epoch
@@ -141,7 +146,13 @@ export interface UserSettings {
     opticsEngine: boolean;
     glitchEngine: boolean;
     liminalV2: boolean;
+    uiV2?: boolean;
   };
+  density?: 'comfortable' | 'compact';
+  leftHandedMode?: boolean;
+  screensaverEnabled?: boolean;
+  showTipOfDay?: boolean;
+  defragHeatmap?: boolean;
   weekStartsOn: 0 | 1; // 0 = Sun, 1 = Mon
   rolloverHour: number; // 0..12, default 4 (4:00 AM)
   timeFormat: '12h' | '24h';
@@ -197,6 +208,8 @@ export interface BalloonToastItem {
   title: string;
   message: string;
   kind?: 'info' | 'success' | 'warning' | 'error';
+  actionLabel?: string;
+  onAction?: () => void;
   createdAt: number;
 }
 

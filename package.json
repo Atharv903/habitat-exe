@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "lint:tokens": "node scripts/lint-tokens.mjs",
     "test:e2e:sync": "tests\\e2e\\node_modules\\.bin\\firebase.cmd emulators:exec --project habitat-fe6e7 --only auth,firestore \"node tests/e2e/twoDeviceSync.mjs\"",
     "typecheck": "tsc --noEmit",
     "android:sync": "npm run build && npx cap sync android",
