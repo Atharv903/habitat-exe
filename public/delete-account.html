@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HABITAT.EXE — Account &amp; Data Deletion</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #1a202c; }
+    h1, h2 { color: #0b3b3b; }
+    ol li { margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Delete Your HABITAT.EXE Account &amp; Data</h1>
+  <p>You can permanently delete your HABITAT.EXE account and all synced Cloud Firestore records directly inside the app on web or Android:</p>
+
+  <h2>In-App Deletion (Immediate &amp; Complete)</h2>
+  <ol>
+    <li>Open <strong>HABITAT.EXE</strong> and sign in with your Google account.</li>
+    <li>Open <strong>Settings (Control Panel)</strong> &rarr; <strong>Data &amp; Privacy</strong>.</li>
+    <li>Tap <strong>Delete Account &amp; All Data</strong>.</li>
+    <li>Type <code>DELETE</code> and confirm. You may be prompted to re-authenticate with Google if your session is older.</li>
+  </ol>
+
+  <h2>What Gets Deleted</h2>
+  <ul>
+    <li>All documents under <code>users/{uid}/habits</code>, <code>completions</code>, <code>settings</code>, and <code>achievements</code> in Cloud Firestore.</li>
+    <li>All locally cached habit data on the current device.</li>
+    <li>Your Firebase Authentication user record for HABITAT.EXE.</li>
+  </ul>
+
+  <h2>Local Preview Users</h2>
+  <p>If you used Local Preview without signing in, clearing your browser storage or uninstalling the Android app deletes all local data immediately.</p>
+</body>
+</html>

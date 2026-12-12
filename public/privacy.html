@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HABITAT.EXE — Privacy Policy</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #1a202c; }
+    h1, h2 { color: #0b3b3b; }
+    code { background: #edf2f7; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>HABITAT.EXE — Privacy Policy</h1>
+  <p><strong>Effective date:</strong> December 12, 2026</p>
+
+  <h2>1. Information We Store</h2>
+  <ul>
+    <li><strong>Account identity (optional):</strong> When you sign in with Google via Firebase Authentication, we process your Firebase UID and email address solely to scope and synchronize your habit records across your signed-in devices.</li>
+    <li><strong>Habit &amp; reflection records:</strong> Habits, completion logs, achievements, and preferences are stored locally on your device first and, when signed in, synced to Cloud Firestore under <code>users/{uid}/**</code>.</li>
+    <li><strong>Local offline preview:</strong> If you use Local Preview without signing in, your data stays strictly on your device in browser/WebView storage.</li>
+    <li><strong>Opt-in local diagnostics:</strong> Diagnostic events are disabled by default and never sent to advertising networks or third-party data brokers.</li>
+  </ul>
+
+  <h2>2. Third-Party Services &amp; Permissions</h2>
+  <ul>
+    <li><strong>Firebase Authentication &amp; Cloud Firestore (Google LLC):</strong> Used strictly for user sign-in and multi-device synchronization.</li>
+    <li><strong>No Ads / No Data Selling:</strong> HABITAT.EXE contains zero advertising SDKs and does not sell or rent personal data.</li>
+    <li><strong>Device Permissions (Android):</strong> Notifications and exact alarms are requested only if you configure habit reminders, and vibration is used for optional tactile check-in feedback.</li>
+  </ul>
+
+  <h2>3. Exporting &amp; Deleting Your Data</h2>
+  <p>You can export all habits and check-ins as JSON or CSV at any time from <strong>Control Panel &rarr; Data &amp; Privacy</strong>. To permanently erase your cloud account and all records, see <a href="/delete-account.html">Account &amp; Data Deletion</a> or use <strong>Delete Account &amp; All Data</strong> inside Control Panel.</p>
+</body>
+</html>
