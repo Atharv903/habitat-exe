@@ -1,35 +1,115 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHabitatStore } from '../store/useHabitatStore';
-import { saveSettings } from '../lib/sync';
+import { deleteAccountAndAllData } from '../lib/firebase';
+import { exportAsCSV, exportAsJSON, importFromJSON } from '../lib/exportImport';
+import { clearPreviewStoreFromLocal, resetLocalSyncCache, saveSettings } from '../lib/sync';
+import { getFeatureFlag, setFeatureFlag } from '../shared/config/featureFlags';
 import type { GlitchIntensity, LensPreset, ThemeVariant } from '../types/habitat';
 import {
   Badge,
   Button,
+  Dialog,
   SearchField,
   SegmentedControl,
   Select,
   Slider,
+  TextField,
   Toggle,
   Window,
 } from '../ui';
 
-type PanelId = 'appearance' | 'optics' | 'sound' | 'schedule' | 'accessibility' | 'about';
+type PanelId = 'appearance' | 'optics' | 'sound' | 'schedule' | 'data' | 'accessibility' | 'about';
 
 const PANELS: { id: PanelId; title: string; desc: string }[] = [
   { id: 'appearance', title: 'Appearance', desc: 'Theme, density, scanlines, defrag heatmap' },
   { id: 'optics', title: 'Optics & CRT', desc: 'Scanlines, lens, glitch, grain, bloom, clean mode' },
   { id: 'sound', title: 'Sound & Haptics', desc: 'Volume mixer, ambience, vibration' },
   { id: 'schedule', title: 'Schedule', desc: 'Rollover hour, week start, time format' },
+  { id: 'data', title: 'Data & Privacy', desc: 'Export, JSON restore, telemetry, account deletion' },
   { id: 'accessibility', title: 'Accessibility', desc: 'Reduce motion, left-handed taskbar, tips' },
-  { id: 'about', title: 'About', desc: 'Version, UI Kit, Recycle Bin' },
+  { id: 'about', title: 'About', desc: 'Version, UI Kit, Motion Lab, Recycle Bin' },
 ];
 
 export const SettingsScreenV2: React.FC = () => {
   const navigate = useNavigate();
-  const { settings, opticsTier, opticsNotice } = useHabitatStore();
+  const {
+    user,
+    habits,
+    completions,
+    settings,
+    unlockedAchievements,
+    opticsTier,
+    opticsNotice,
+    pushToast,
+    resetData,
+  } = useHabitatStore();
   const [search, setSearch] = useState('');
   const [active, setActive] = useState<PanelId>('appearance');
+  const [analyticsOn, setAnalyticsOn] = useState(() => getFeatureFlag('optInAnalytics'));
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = await importFromJSON(text);
+      pushToast({
+        title: 'Backup restored',
+        message: `Imported ${res.habitsCount} habits and ${res.completionsCount} check-ins.`,
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Invalid backup file',
+        message: err instanceof Error ? err.message : 'Unable to parse JSON backup.',
+        kind: 'error',
+      });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleClearLocalCache = async () => {
+    if (user?.isPreview) {
+      clearPreviewStoreFromLocal();
+      pushToast({ title: 'Preview cache cleared', message: 'Local preview storage reset.' });
+      return;
+    }
+    if (user?.uid) {
+      await resetLocalSyncCache(user.uid);
+      pushToast({ title: 'Cache cleared', message: 'Re-pulling latest records from Firestore.' });
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
+    setDeleteBusy(true);
+    try {
+      if (user?.isPreview) {
+        clearPreviewStoreFromLocal();
+        localStorage.removeItem('habitat_exe_preview_session');
+        resetData();
+      } else if (user?.uid) {
+        await deleteAccountAndAllData(user.uid);
+        await resetLocalSyncCache(user.uid);
+        resetData();
+      }
+      setDeleteDialogOpen(false);
+      pushToast({ title: 'Account deleted', message: 'All habits, completions, and account data removed.' });
+    } catch (err) {
+      pushToast({
+        title: 'Deletion blocked',
+        message: err instanceof Error ? err.message : 'Could not delete account right now.',
+        kind: 'error',
+      });
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const visiblePanels = PANELS.filter(
     (p) =>
@@ -277,6 +357,56 @@ export const SettingsScreenV2: React.FC = () => {
           </div>
         )}
 
+        {active === 'data' && (
+          <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)' }}>
+              <Button
+                compact
+                variant="primary"
+                onClick={() => exportAsJSON(habits, completions, settings, unlockedAchievements)}
+              >
+                Export JSON Backup
+              </Button>
+              <Button compact onClick={() => exportAsCSV(habits, completions)}>
+                Export CSV
+              </Button>
+              <Button compact onClick={() => importInputRef.current?.click()}>
+                Restore JSON Backup
+              </Button>
+              <Button compact onClick={() => void handleClearLocalCache()}>
+                Clear Local Cache
+              </Button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={(e) => void handleImportJson(e)}
+                style={{ display: 'none' }}
+              />
+            </div>
+
+            <Toggle
+              checked={analyticsOn}
+              onChange={(v) => {
+                setAnalyticsOn(v);
+                setFeatureFlag('optInAnalytics', v);
+              }}
+              label="Opt-in local diagnostic telemetry (no ad tracking)"
+            />
+
+            <div style={{ borderTop: '1px solid var(--border-shadow)', paddingTop: 'var(--sp-2)', display: 'grid', gap: 'var(--sp-2)' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
+                Permanently erase your cloud Firestore records and sign-in account, or clear local preview data.
+              </span>
+              <div>
+                <Button compact variant="danger" onClick={() => { setDeleteConfirmText(''); setDeleteDialogOpen(true); }}>
+                  Delete Account & All Data
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {active === 'accessibility' && (
           <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
             <Toggle
@@ -312,6 +442,36 @@ export const SettingsScreenV2: React.FC = () => {
           </div>
         )}
       </Window>
+
+      <Dialog
+        open={deleteDialogOpen}
+        title="Delete Account & All Data"
+        onClose={() => !deleteBusy && setDeleteDialogOpen(false)}
+        footer={
+          <div style={{ display: 'flex', gap: 'var(--sp-2)' }}>
+            <Button disabled={deleteBusy} onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+            <Button
+              variant="danger"
+              disabled={deleteBusy || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+              onClick={() => void handleDeleteAccount()}
+            >
+              {deleteBusy ? 'Deleting...' : 'Delete Forever'}
+            </Button>
+          </div>
+        }
+      >
+        <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+          <p style={{ margin: 0, fontSize: 'var(--fs-sm)' }}>
+            This permanently deletes your habits, completion history, settings, achievements, and Firebase account. This cannot be undone.
+          </p>
+          <TextField
+            label="Type DELETE to confirm"
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="DELETE"
+          />
+        </div>
+      </Dialog>
     </div>
   );
 };

@@ -42,7 +42,6 @@ import { Taskbar } from './components/retro/Taskbar';
 import { StartMenu } from './components/retro/StartMenu';
 import { LoginDialog } from './screens/LoginDialog';
 import { OnboardingWizard } from './screens/OnboardingWizard';
-import { TodayScreen } from './screens/TodayScreen';
 import { TodayScreenV2 } from './screens/TodayScreenV2';
 import { BootScreen } from './screens/BootScreen';
 import { LiminalBackdrop } from './components/liminal/LiminalBackdrop';
@@ -65,29 +64,11 @@ import { soundEngine } from './lib/audio/SoundEngine';
 import { installGlobalSoundDelegation } from './lib/audio/useSound';
 import type { AchievementDefinition, Habit } from './types/habitat';
 
-const AllHabitsScreen = lazy(() =>
-  import('./screens/AllHabitsScreen').then((m) => ({ default: m.AllHabitsScreen }))
-);
 const HabitFormScreen = lazy(() =>
   import('./screens/HabitFormScreen').then((m) => ({ default: m.HabitFormScreen }))
 );
 const HabitDetailScreen = lazy(() =>
   import('./screens/HabitDetailScreen').then((m) => ({ default: m.HabitDetailScreen }))
-);
-const CalendarScreen = lazy(() =>
-  import('./screens/CalendarScreen').then((m) => ({ default: m.CalendarScreen }))
-);
-const InsightsScreen = lazy(() =>
-  import('./screens/InsightsScreen').then((m) => ({ default: m.InsightsScreen }))
-);
-const AchievementsScreen = lazy(() =>
-  import('./screens/AchievementsScreen').then((m) => ({ default: m.AchievementsScreen }))
-);
-const WeeklyReviewScreen = lazy(() =>
-  import('./screens/WeeklyReviewScreen').then((m) => ({ default: m.WeeklyReviewScreen }))
-);
-const SettingsScreen = lazy(() =>
-  import('./screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen }))
 );
 const SoundLabScreen = lazy(() =>
   import('./screens/SoundLabScreen').then((m) => ({ default: m.SoundLabScreen }))
@@ -799,25 +780,25 @@ const AppShell: React.FC = () => {
                 </div>
               )}
               <Routes>
-                <Route path="/" element={isUiV2 ? <TodayScreenV2 /> : <TodayScreen />} />
+                <Route path="/" element={<TodayScreenV2 />} />
                 <Route path="/menu" element={<AmberPhoneMenu />} />
                 <Route path="/messages" element={<AmberMessagesScreen />} />
                 <Route path="/setup" element={<OnboardingWizard />} />
-                <Route path="/habits" element={isUiV2 ? <AllHabitsScreenV2 /> : <AllHabitsScreen />} />
-                <Route path="/habits/new" element={isUiV2 ? <HabitWizardScreen /> : <HabitFormScreen />} />
+                <Route path="/habits" element={<AllHabitsScreenV2 />} />
+                <Route path="/habits/new" element={<HabitWizardScreen />} />
                 <Route path="/habits/:id/edit" element={<HabitFormScreen />} />
                 <Route path="/habits/:id" element={<HabitDetailScreen />} />
-                <Route path="/calendar" element={isUiV2 ? <CalendarScreenV2 /> : <CalendarScreen />} />
-                <Route path="/insights" element={isUiV2 ? <InsightsScreenV2 /> : <InsightsScreen />} />
-                <Route path="/achievements" element={isUiV2 ? <AchievementsScreenV2 /> : <AchievementsScreen />} />
-                <Route path="/weekly-review" element={isUiV2 ? <WeeklyReviewScreenV2 /> : <WeeklyReviewScreen />} />
-                <Route path="/settings" element={isUiV2 ? <SettingsScreenV2 /> : <SettingsScreen />} />
+                <Route path="/calendar" element={<CalendarScreenV2 />} />
+                <Route path="/insights" element={<InsightsScreenV2 />} />
+                <Route path="/achievements" element={<AchievementsScreenV2 />} />
+                <Route path="/weekly-review" element={<WeeklyReviewScreenV2 />} />
+                <Route path="/settings" element={<SettingsScreenV2 />} />
                 <Route path="/sound-lab" element={<SoundLabScreen />} />
                 <Route path="/ui-kit" element={<UiKitScreen />} />
                 <Route path="/motion-lab" element={<MotionLabScreen />} />
                 <Route path="/recycle-bin" element={<RecycleBinScreen />} />
                 <Route path="/notepad" element={<NotepadScreen />} />
-                <Route path="*" element={isUiV2 ? <TodayScreenV2 /> : <TodayScreen />} />
+                <Route path="*" element={<TodayScreenV2 />} />
               </Routes>
             </div>
           </Suspense>

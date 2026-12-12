@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
-import { getEffectiveDate } from '../lib/dates';
+import { addDays, getEffectiveDate } from '../lib/dates';
 import { computeHabitStats } from '../lib/streaks';
 import { saveHabit, saveHabitOrders, saveSettings } from '../lib/sync';
 import { moveHabitToBin, restoreHabitFromBin } from '../lib/recycleBin';
+import { feedbackOrchestrator, getThemeTransition } from '../shared/motion';
 import { PixelIcon } from '../components/icons/PixelIcon';
 import type { Habit } from '../types/habitat';
 import {
@@ -62,17 +64,38 @@ export const AllHabitsScreenV2: React.FC = () => {
     const [moved] = copy.splice(fromIdx, 1);
     copy.splice(toIdx, 0, moved);
     setDragId(null);
+    feedbackOrchestrator.triggerDrag('drop');
     await saveHabitOrders(copy);
   };
 
   const handleBin = async (h: Habit) => {
+    feedbackOrchestrator.triggerTrash('delete');
     await saveHabit(moveHabitToBin(h));
     setMenuOpenId(null);
     pushToast({
       title: 'Moved to Recycle Bin',
       message: `${h.name} kept for 30 days.`,
       actionLabel: 'Undo',
-      onAction: () => void saveHabit(restoreHabitFromBin(h)),
+      onAction: () => {
+        feedbackOrchestrator.triggerTrash('restore');
+        void saveHabit(restoreHabitFromBin(h));
+      },
+    });
+  };
+
+  const togglePauseHabit = async (h: Habit) => {
+    const isPaused = Boolean(h.pausedUntil && h.pausedUntil > todayStr);
+    const nextPaused = isPaused ? undefined : addDays(todayStr, 7);
+    await saveHabit({
+      ...h,
+      pausedUntil: nextPaused,
+      pauseReason: isPaused ? undefined : 'Vacation pause',
+      updatedAt: Number(new Date()),
+    });
+    setMenuOpenId(null);
+    pushToast({
+      title: isPaused ? 'Habit resumed' : 'Vacation pause active',
+      message: isPaused ? `${h.name} resumed.` : `${h.name} paused until ${nextPaused}.`,
     });
   };
 
@@ -169,61 +192,72 @@ export const AllHabitsScreenV2: React.FC = () => {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-2)' }}>
-          {visible.map((h) => {
-            const st = computeHabitStats(h, completions, todayStr, settings.weekStartsOn);
-            return (
-              <div
-                key={h.id}
-                draggable
-                onDragStart={() => setDragId(h.id)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => void handleDropOn(h.id)}
-                style={{ position: 'relative' }}
-              >
-                <ListRow
-                  selected={selectedIds.includes(h.id)}
-                  accentColor={h.color}
-                  leading={
-                    <span
-                      style={{ cursor: 'grab', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', padding: '0 4px' }}
-                      title="Drag to reorder"
-                      onClick={() => toggleSel(h.id)}
-                    >
-                      ::
-                    </span>
-                  }
-                  title={h.name}
-                  subtitle={`${h.category} · ${h.type} · ${st.currentStreak}d streak · ${st.completionRate}%`}
-                  trailing={
-                    <div style={{ display: 'flex', gap: 'var(--sp-1)' }}>
-                      <Button compact onClick={() => navigate(`/habits/${h.id}`)}>Stats</Button>
-                      <Button
-                        compact
-                        variant="ghost"
-                        aria-label={`More actions for ${h.name}`}
-                        onClick={() => setMenuOpenId((c) => (c === h.id ? null : h.id))}
+          <AnimatePresence initial={false}>
+            {visible.map((h) => {
+              const st = computeHabitStats(h, completions, todayStr, settings.weekStartsOn);
+              const isPaused = Boolean(h.pausedUntil && h.pausedUntil > todayStr);
+              return (
+                <m.div
+                  key={h.id}
+                  draggable
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: 36 }}
+                  transition={getThemeTransition(settings.theme, 'snappy', settings.reduceMotion, 1)}
+                  onDragStart={() => {
+                    feedbackOrchestrator.triggerDrag('pickup');
+                    setDragId(h.id);
+                  }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => void handleDropOn(h.id)}
+                  style={{ position: 'relative' }}
+                >
+                  <ListRow
+                    selected={selectedIds.includes(h.id)}
+                    accentColor={h.color}
+                    leading={
+                      <span
+                        style={{ cursor: 'grab', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', padding: '0 4px' }}
+                        title="Drag to reorder"
+                        onClick={() => toggleSel(h.id)}
                       >
-                        ...
-                      </Button>
+                        ::
+                      </span>
+                    }
+                    title={h.name}
+                    subtitle={`${h.category} · ${h.type} · ${st.currentStreak}d streak · ${st.completionRate}%${isPaused ? ` · Paused until ${h.pausedUntil}` : ''}`}
+                    trailing={
+                      <div style={{ display: 'flex', gap: 'var(--sp-1)' }}>
+                        <Button compact onClick={() => navigate(`/habits/${h.id}`)}>Stats</Button>
+                        <Button
+                          compact
+                          variant="ghost"
+                          aria-label={`More actions for ${h.name}`}
+                          onClick={() => setMenuOpenId((c) => (c === h.id ? null : h.id))}
+                        >
+                          ...
+                        </Button>
+                      </div>
+                    }
+                  />
+                  {menuOpenId === h.id && (
+                    <div style={{ position: 'absolute', right: 4, top: '100%', zIndex: 'var(--z-popover)' as unknown as number }}>
+                      <Popover open>
+                        <ContextMenu
+                          items={[
+                            { id: 'edit', label: 'Edit', onSelect: () => { setMenuOpenId(null); navigate(`/habits/${h.id}/edit`); } },
+                            { id: 'pin', label: h.pinned ? 'Unpin from Start' : 'Pin to Start', onSelect: () => { setMenuOpenId(null); void saveHabit({ ...h, pinned: !h.pinned }); } },
+                            { id: 'pause', label: isPaused ? 'Resume from pause' : 'Pause 7 days (Vacation)', onSelect: () => void togglePauseHabit(h) },
+                            { id: 'bin', label: 'Move to Recycle Bin', danger: true, dividerBefore: true, onSelect: () => void handleBin(h) },
+                          ]}
+                        />
+                      </Popover>
                     </div>
-                  }
-                />
-                {menuOpenId === h.id && (
-                  <div style={{ position: 'absolute', right: 4, top: '100%', zIndex: 'var(--z-popover)' as unknown as number }}>
-                    <Popover open>
-                      <ContextMenu
-                        items={[
-                          { id: 'edit', label: 'Edit', onSelect: () => { setMenuOpenId(null); navigate(`/habits/${h.id}/edit`); } },
-                          { id: 'pin', label: h.pinned ? 'Unpin from Start' : 'Pin to Start', onSelect: () => { setMenuOpenId(null); void saveHabit({ ...h, pinned: !h.pinned }); } },
-                          { id: 'bin', label: 'Move to Recycle Bin', danger: true, dividerBefore: true, onSelect: () => void handleBin(h) },
-                        ]}
-                      />
-                    </Popover>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                  )}
+                </m.div>
+              );
+            })}
+          </AnimatePresence>
         </div>
       )}
     </div>

@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { addDays, formatHumanDate, getEffectiveDate, getMonthGridDays, getWeekStart, pad2 } from '../lib/dates';
 import { isHabitActiveOnDate, isHabitScheduledOnDate } from '../lib/streaks';
 import { saveCompletion } from '../lib/sync';
+import { feedbackOrchestrator, getThemeTransition } from '../shared/motion';
 import { Badge, Button, CalendarCell, ListRow, SegmentedControl, Window } from '../ui';
 
 const WEEKDAYS_SUN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -92,7 +94,13 @@ export const CalendarScreenV2: React.FC = () => {
             <Button compact onClick={() => shiftMonth(1)}>Next &gt;</Button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 'var(--sp-1)' }}>
+          <m.div
+            key={`${monthPrefix}-${mode}`}
+            initial={{ opacity: 0.45, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={getThemeTransition(settings.theme, 'snappy', settings.reduceMotion, 1)}
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 'var(--sp-1)' }}
+          >
             {headers.map((h) => (
               <div key={h} style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', fontWeight: 700 }}>
                 {h}
@@ -110,11 +118,14 @@ export const CalendarScreenV2: React.FC = () => {
                   outside={mode === 'month' && !dateStr.startsWith(monthPrefix)}
                   hasNote={Boolean(notes[dateStr]?.trim())}
                   ariaLabel={`${dateStr}: ${done} of ${sched.length} completed`}
-                  onClick={() => setSelectedDate(dateStr)}
+                  onClick={() => {
+                    feedbackOrchestrator.triggerStepperTick(0.5);
+                    setSelectedDate(dateStr);
+                  }}
                 />
               );
             })}
-          </div>
+          </m.div>
 
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
             Dot marker = daily note saved. Tap any day to inspect or backfill.
@@ -154,7 +165,8 @@ export const CalendarScreenV2: React.FC = () => {
                       <Button
                         compact
                         variant="primary"
-                        onClick={() =>
+                        onClick={(e) => {
+                          feedbackOrchestrator.triggerCheckIn({ habitId: h.id, streak: 1, clientX: e.clientX });
                           void saveCompletion({
                             id: `${h.id}_${selectedDate}`,
                             habitId: h.id,
@@ -162,8 +174,8 @@ export const CalendarScreenV2: React.FC = () => {
                             status: 'completed',
                             value: h.type === 'boolean' ? 1 : h.target,
                             updatedAt: Date.now(),
-                          })
-                        }
+                          });
+                        }}
                       >
                         Backfill
                       </Button>

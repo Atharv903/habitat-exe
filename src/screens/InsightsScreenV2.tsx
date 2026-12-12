@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { addDays, getEffectiveDate, getWeekday } from '../lib/dates';
 import { computeHabitStats, isHabitScheduledOnDate } from '../lib/streaks';
 import { saveHabit, saveSettings } from '../lib/sync';
+import { RollingNumber, computeStaggerDelayMs, feedbackOrchestrator } from '../shared/motion';
 import {
   Badge,
   Button,
@@ -71,11 +73,19 @@ export const InsightsScreenV2: React.FC = () => {
     return activeHabits.reduce((min, h) => (h.startDate < min ? h.startDate : min), today);
   }, [activeHabits, today]);
 
-  const pauseHabit = async (habitId: string) => {
+  const toggleTaskPause = async (habitId: string) => {
     const h = activeHabits.find((x) => x.id === habitId);
     if (!h) return;
+    const isPaused = Boolean(h.pausedUntil && h.pausedUntil > today);
+    if (isPaused) {
+      feedbackOrchestrator.triggerTrash('restore');
+      await saveHabit({ ...h, pausedUntil: undefined, pauseReason: undefined, updatedAt: Number(new Date()) });
+      pushToast({ title: 'Task resumed', message: `${h.name} resumed.` });
+      return;
+    }
     const resume = addDays(today, 7);
-    await saveHabit({ ...h, pausedUntil: resume, pauseReason: 'Task Manager pause' });
+    feedbackOrchestrator.triggerTrash('delete');
+    await saveHabit({ ...h, pausedUntil: resume, pauseReason: 'Task Manager pause', updatedAt: Number(new Date()) });
     pushToast({ title: 'Task paused', message: `${h.name} paused until ${resume}.` });
   };
 
@@ -118,11 +128,13 @@ export const InsightsScreenV2: React.FC = () => {
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--sp-3)' }}>
             <Window title="Completion Rate">
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-2xl)' }}>{summary.rate}%</div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-2xl)' }}>
+                <RollingNumber value={summary.rate} suffix="%" />
+              </div>
             </Window>
             <Window title="Check-Ins">
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-2xl)' }}>
-                {summary.completed}/{summary.scheduled}
+                <RollingNumber value={summary.completed} />/{summary.scheduled}
               </div>
             </Window>
             <Window title="Best Weekday">
@@ -134,7 +146,7 @@ export const InsightsScreenV2: React.FC = () => {
 
           <Window title="20-Week Responsive Heatmap (dashed = untracked before startDate)">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(20, minmax(0, 1fr))', gap: 3 }}>
-              {heatmapDates.map((d) => {
+              {heatmapDates.map((d, idx) => {
                 let level: HeatmapLevel = 'untracked';
                 let label = `${d}: untracked`;
                 if (d >= earliestStart) {
@@ -149,7 +161,17 @@ export const InsightsScreenV2: React.FC = () => {
                     label = `${d}: ${done}/${sched.length}`;
                   }
                 }
-                return <HeatmapCell key={d} level={level} label={label} defrag={defrag} onClick={() => navigate('/calendar')} />;
+                const delaySec = computeStaggerDelayMs(Math.floor(idx / 7), 20, 240) / 1000;
+                return (
+                  <m.div
+                    key={`${range}-${d}`}
+                    initial={settings.reduceMotion ? { opacity: 0.6 } : { opacity: 0, scale: 0.82 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.14, delay: delaySec }}
+                  >
+                    <HeatmapCell level={level} label={label} defrag={defrag} onClick={() => navigate('/calendar')} />
+                  </m.div>
+                );
               })}
             </div>
           </Window>
@@ -182,8 +204,12 @@ export const InsightsScreenV2: React.FC = () => {
                       <Badge tone={isPaused ? 'default' : 'success'}>
                         {isPaused ? `Paused ${h.pausedUntil}` : 'Running'}
                       </Badge>
-                      <Button compact variant="danger" onClick={() => void pauseHabit(h.id)}>
-                        End task
+                      <Button
+                        compact
+                        variant={isPaused ? 'primary' : 'danger'}
+                        onClick={() => void toggleTaskPause(h.id)}
+                      >
+                        {isPaused ? 'Resume' : 'End task'}
                       </Button>
                     </div>
                   }

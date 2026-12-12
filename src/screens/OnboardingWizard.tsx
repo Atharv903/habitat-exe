@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { getEffectiveDate } from '../lib/dates';
 import { saveHabit, saveSettings } from '../lib/sync';
-import { Window } from '../components/retro/Window';
-import { RetroButton } from '../components/retro/RetroButton';
-import { RetroSelect } from '../components/retro/RetroInput';
-import { SegmentedProgress } from '../components/retro/SegmentedProgress';
 import { PixelIcon } from '../components/icons/PixelIcon';
+import { PixelConfettiBurst, feedbackOrchestrator, getThemeTransition } from '../shared/motion';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  ProgressBar,
+  Select,
+  Window,
+} from '../ui';
 import type { PixelIconName, ThemeVariant } from '../types/habitat';
 
 const STARTER_HABITS: {
@@ -51,8 +57,10 @@ export const OnboardingWizard: React.FC = () => {
   const [selectedStarters, setSelectedStarters] = useState<string[]>([
     STARTER_HABITS[0].name,
   ]);
+  const [celebrateBurst, setCelebrateBurst] = useState(0);
 
   const toggleStarter = (name: string) => {
+    feedbackOrchestrator.triggerStepperTick(0.5);
     setSelectedStarters((prev) =>
       prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
     );
@@ -69,9 +77,9 @@ export const OnboardingWizard: React.FC = () => {
         id: `hab_${now}_${idx}`,
         name: starter.name,
         icon: starter.icon,
-        color: '#008080',
+        color: '#1f6e8c',
         category: starter.category,
-        description: 'Added during HABITAT.EXE Setup Wizard',
+        description: 'Added during HABITAT.EXE Setup',
         type: starter.type,
         isQuit: false,
         target: starter.target,
@@ -79,19 +87,20 @@ export const OnboardingWizard: React.FC = () => {
         frequency: { kind: 'daily' },
         startDate: today,
         reminderTimes: [],
-        graceDaysPerWeek: 0,
+        graceDaysPerWeek: 1,
         sortOrder: idx,
         archived: false,
+        timeBlock: 'morning',
         createdAt: now,
         updatedAt: now,
       });
       idx += 1;
     }
-
+    feedbackOrchestrator.triggerCheckIn({ habitId: 'onboarding-finish', streak: 1 });
     await saveSettings({ onboardingCompleted: true });
     pushToast({
-      title: 'Setup Complete',
-      message: 'HABITAT.EXE is ready. You have been here before.',
+      title: 'Setup complete',
+      message: 'the first room is ready.',
     });
     navigate('/');
   };
@@ -104,147 +113,136 @@ export const OnboardingWizard: React.FC = () => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 12,
+        padding: 'var(--sp-3)',
         position: 'relative',
         zIndex: 2,
       }}
     >
-      <div style={{ width: '100%', maxWidth: 460 }}>
-        <Window title={`HABITAT.EXE Setup Wizard — Step ${step} of 3`} icon="computer">
-          <SegmentedProgress value={(step / 3) * 100} />
+      <div style={{ width: '100%', maxWidth: 460, position: 'relative' }}>
+        <PixelConfettiBurst burstKey={celebrateBurst} variant="rare" theme={settings.theme} count={14} />
+        <Window
+          title={`HABITAT.EXE Setup — Step ${step}/3`}
+          headerRight={<Badge tone="accent">Welcome</Badge>}
+        >
+          <div style={{ display: 'grid', gap: 'var(--sp-3)', overflow: 'hidden' }}>
+            <ProgressBar value={step} max={3} segments={9} label="Setup progress" />
 
-          {step === 1 && (
-            <div style={{ marginTop: 14 }}>
-              <div className="retro-dialog-row" style={{ marginBottom: 12 }}>
-                <PixelIcon name="door" size={32} />
-                <div>
-                  <h1 className="retro-h2" style={{ marginBottom: 6 }}>
-                    Welcome to HABITAT.EXE Setup
-                  </h1>
-                  <p style={{ margin: 0, fontSize: 13 }}>
-                    Configure your theme, rollover hour, and starter habits.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
-              <div className="retro-groupbox">
-                <span className="retro-groupbox__legend">Desktop Theme</span>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-                    gap: 6,
-                    marginTop: 6,
-                  }}
-                >
-                  {(
-                    [
-                      ['teal', 'Teal Desktop'],
-                      ['terminal', 'Phosphor Terminal'],
-                      ['fluorescent', 'Office Fluorescent'],
-                      ['amber', 'Amber LCD'],
-                    ] as [ThemeVariant, string][]
-                  ).map(([key, label]) => (
-                    <RetroButton
-                      key={key}
-                      compact
-                      variant={settings.theme === key ? 'primary' : 'default'}
-                      onClick={() =>
-                        void saveSettings({
-                          theme: key,
-                          ...(key === 'amber' && settings.lensPreset === 'off'
-                            ? { lensPreset: 'pov120' }
-                            : {}),
-                        })
-                      }
-                    >
-                      {label}
-                    </RetroButton>
-                  ))}
-                </div>
-              </div>
-
-              <RetroSelect
-                label="Day rolls over at"
-                value={settings.rolloverHour}
-                onChange={(e) =>
-                  void saveSettings({ rolloverHour: Number(e.target.value) })
-                }
+            <AnimatePresence mode="wait" initial={false}>
+              <m.div
+                key={step}
+                initial={settings.reduceMotion ? { opacity: 0.4 } : { opacity: 0, x: 16 }}
+                animate={settings.reduceMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
+                exit={settings.reduceMotion ? { opacity: 0 } : { opacity: 0, x: -16 }}
+                transition={getThemeTransition(settings.theme, 'snappy', settings.reduceMotion, 1)}
               >
-                {[0, 1, 2, 3, 4, 5, 6].map((h) => (
-                  <option key={h} value={h}>
-                    {h === 0 ? '12:00 AM' : `${h}:00 AM`}
-                  </option>
-                ))}
-              </RetroSelect>
-            </div>
-          )}
+                {step === 1 && (
+                  <div style={{ display: 'flex', gap: 'var(--sp-3)', alignItems: 'center' }}>
+                    <PixelIcon name="door" size={32} />
+                    <div>
+                      <h1 className="retro-h2" style={{ marginBottom: 6 }}>
+                        Quiet daily check-ins.
+                      </h1>
+                      <p style={{ margin: 0, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
+                        One tap logs a routine, builds a chain, and keeps everything synced locally first.
+                      </p>
+                    </div>
+                  </div>
+                )}
 
-          {step === 3 && (
-            <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
-              <p style={{ margin: 0, fontSize: 13 }}>
-                Starter habits (optional):
-              </p>
-              {STARTER_HABITS.map((s) => (
-                <label
-                  key={s.name}
-                  className="retro-sunken"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    minHeight: 44,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedStarters.includes(s.name)}
-                    onChange={() => toggleStarter(s.name)}
-                    style={{ width: 20, height: 20 }}
-                  />
-                  <PixelIcon name={s.icon} size={16} />
-                  <span>{s.name}</span>
-                </label>
-              ))}
-            </div>
-          )}
+                {step === 2 && (
+                  <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 'var(--sp-2)' }}>
+                      {(
+                        [
+                          ['teal', 'Teal Desktop'],
+                          ['terminal', 'Phosphor Terminal'],
+                          ['fluorescent', 'Office Fluorescent'],
+                          ['amber', 'Amber LCD'],
+                        ] as [ThemeVariant, string][]
+                      ).map(([key, label]) => (
+                        <Button
+                          key={key}
+                          compact
+                          variant={settings.theme === key ? 'primary' : 'secondary'}
+                          onClick={() =>
+                            void saveSettings({
+                              theme: key,
+                              ...(key === 'amber' && settings.lensPreset === 'off'
+                                ? { lensPreset: 'pov120' }
+                                : {}),
+                            })
+                          }
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
 
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              gap: 8,
-              marginTop: 16,
-            }}
-          >
-            <RetroButton
-              onClick={() => {
-                void saveSettings({ onboardingCompleted: true });
-                navigate('/');
-              }}
-            >
-              Skip Wizard
-            </RetroButton>
-            <div style={{ display: 'flex', gap: 8 }}>
-              {step > 1 && (
-                <RetroButton onClick={() => setStep((s) => s - 1)}>
-                  &lt; Back
-                </RetroButton>
-              )}
-              {step < 3 ? (
-                <RetroButton variant="primary" onClick={() => setStep((s) => s + 1)}>
-                  Next &gt;
-                </RetroButton>
-              ) : (
-                <RetroButton variant="primary" onClick={() => void handleFinish()}>
-                  Finish
-                </RetroButton>
-              )}
+                    <Select
+                      label="Day rolls over at"
+                      value={String(settings.rolloverHour)}
+                      onChange={(v) => void saveSettings({ rolloverHour: Number(v) })}
+                      options={[0, 1, 2, 3, 4, 5, 6].map((h) => ({
+                        value: String(h),
+                        label: h === 0 ? '12:00 AM' : `${h}:00 AM`,
+                      }))}
+                    />
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+                    <div style={{ fontSize: 'var(--fs-sm)' }}>
+                      Pick starter routines (or test a check-in reaction now):
+                    </div>
+                    {STARTER_HABITS.map((s) => (
+                      <div key={s.name} style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', padding: '4px 0' }}>
+                        <Checkbox
+                          checked={selectedStarters.includes(s.name)}
+                          onChange={() => toggleStarter(s.name)}
+                          label={s.name}
+                        />
+                      </div>
+                    ))}
+                    <div style={{ paddingTop: 'var(--sp-1)' }}>
+                      <Button
+                        compact
+                        onClick={() => {
+                          setCelebrateBurst((b) => b + 1);
+                          feedbackOrchestrator.triggerCheckIn({ habitId: 'preview-demo', streak: 1 });
+                        }}
+                      >
+                        Try 1-Tap Check-In Feedback
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </m.div>
+            </AnimatePresence>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--sp-2)' }}>
+              <Button
+                onClick={() => {
+                  void saveSettings({ onboardingCompleted: true });
+                  navigate('/');
+                }}
+              >
+                Skip
+              </Button>
+              <div style={{ display: 'flex', gap: 'var(--sp-2)' }}>
+                {step > 1 && (
+                  <Button onClick={() => setStep((s) => s - 1)}>Back</Button>
+                )}
+                {step < 3 ? (
+                  <Button variant="primary" onClick={() => setStep((s) => s + 1)}>
+                    Next
+                  </Button>
+                ) : (
+                  <Button variant="primary" onClick={() => void handleFinish()}>
+                    Enter HABITAT
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </Window>

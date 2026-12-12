@@ -11,7 +11,7 @@ if (!fs.existsSync(ASSETS_DIR)) {
 const BUDGETS = {
   indexJsMaxKb: 75,
   indexCssMaxKb: 40,
-  totalAppJsMaxKb: 165,
+  totalAppJsMaxKb: 140,
   motionVendorMaxKb: 45,
   gestureVendorMaxKb: 16,
 };
