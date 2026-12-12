@@ -14,9 +14,17 @@ import {
   subscribeToAuthState,
 } from './lib/firebase';
 import {
+  saveCompletion,
+  saveHabit,
+  saveSettings,
   saveUnlockedAchievement,
   startUserSync,
 } from './lib/sync';
+import { filterBinHabits } from './lib/recycleBin';
+import { BsodErrorBoundary } from './components/shell/BsodErrorBoundary';
+import { StartMenuV2 } from './components/shell/StartMenuV2';
+import { TaskbarV2 } from './components/shell/TaskbarV2';
+import { RunPalette } from './components/shell/RunPalette';
 import { evaluateNewlyUnlocked } from './lib/achievements';
 import {
   scheduleSnoozeReminder,
@@ -83,6 +91,9 @@ const SoundLabScreen = lazy(() =>
 const UiKitScreen = lazy(() =>
   import('./screens/UiKitScreen').then((m) => ({ default: m.UiKitScreen }))
 );
+const RecycleBinScreen = lazy(() =>
+  import('./screens/RecycleBinScreen').then((m) => ({ default: m.RecycleBinScreen }))
+);
 
 const PREVIEW_SESSION_KEY = 'habitat_exe_preview_session';
 const BOOT_SHOWN_KEY = 'habitat_boot_shown_v1';
@@ -115,6 +126,7 @@ const AppShell: React.FC = () => {
   } = useHabitatStore();
   const [nowClock, setNowClock] = useState<number>(() => Date.now());
   const [startOpen, setStartOpen] = useState(false);
+  const [runOpen, setRunOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
   const [unlockedDialog, setUnlockedDialog] =
@@ -311,6 +323,17 @@ const AppShell: React.FC = () => {
   }, [settings.atmosphereIntensity, settings.cleanMode]);
 
   useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setRunOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
     const root = document.documentElement;
     const fxActive = Boolean(user) && !settings.cleanMode;
     const uiOverride = new URLSearchParams(window.location.search).get('ui');
@@ -322,6 +345,7 @@ const AppShell: React.FC = () => {
           : Boolean(settings.featureFlags.uiV2);
     root.setAttribute('data-ui-v2', uiV2Active ? 'on' : 'off');
     root.setAttribute('data-density', settings.density ?? 'comfortable');
+    root.setAttribute('data-handedness', settings.leftHandedMode ? 'left' : 'right');
     root.setAttribute('data-theme', settings.theme);
     root.setAttribute(
       'data-crt',
@@ -355,6 +379,7 @@ const AppShell: React.FC = () => {
     settings.featureFlags.uiV2,
     settings.grainEnabled,
     settings.hotspotEnabled,
+    settings.leftHandedMode,
     settings.reduceMotion,
     settings.theme,
     user,
@@ -744,6 +769,7 @@ const AppShell: React.FC = () => {
                 <Route path="/settings" element={<SettingsScreen />} />
                 <Route path="/sound-lab" element={<SoundLabScreen />} />
                 <Route path="/ui-kit" element={<UiKitScreen />} />
+                <Route path="/recycle-bin" element={<RecycleBinScreen />} />
                 <Route path="*" element={<TodayScreen />} />
               </Routes>
             </div>
@@ -766,31 +792,113 @@ const AppShell: React.FC = () => {
 
       <BalloonToastStack toasts={toasts} onDismiss={dismissToast} />
 
-      {!isAmberHandset && (
-        <>
-          <StartMenu
-            open={startOpen}
-            onClose={() => setStartOpen(false)}
-            onNavigate={(path) => navigate(path)}
-            onOpenAbout={() => setAboutOpen(true)}
-            onSignOut={() => void handleSignOut()}
-            userEmail={user.email}
-          />
+      {!isAmberHandset && (() => {
+        const uiOverride = new URLSearchParams(window.location.search).get('ui');
+        const isV2 =
+          uiOverride === 'v2'
+            ? true
+            : uiOverride === 'v1'
+              ? false
+              : Boolean(settings.featureFlags.uiV2);
+        if (!isV2) {
+          return (
+            <>
+              <StartMenu
+                open={startOpen}
+                onClose={() => setStartOpen(false)}
+                onNavigate={(path) => navigate(path)}
+                onOpenAbout={() => setAboutOpen(true)}
+                onSignOut={() => void handleSignOut()}
+                userEmail={user.email}
+              />
 
-          <Taskbar
-            currentPath={location.pathname}
-            onNavigate={(path) => {
-              setStartOpen(false);
-              navigate(path);
-            }}
-            startOpen={startOpen}
-            onToggleStart={() => setStartOpen((v) => !v)}
-            syncState={syncState}
-            timeFormat={settings.timeFormat}
-            onShowSyncStatus={() => setSyncDialogOpen(true)}
-          />
-        </>
-      )}
+              <Taskbar
+                currentPath={location.pathname}
+                onNavigate={(path) => {
+                  setStartOpen(false);
+                  navigate(path);
+                }}
+                startOpen={startOpen}
+                onToggleStart={() => setStartOpen((v) => !v)}
+                syncState={syncState}
+                timeFormat={settings.timeFormat}
+                onShowSyncStatus={() => setSyncDialogOpen(true)}
+              />
+            </>
+          );
+        }
+        const pinnedHabits = habits.filter((h) => h.pinned && !h.archived && !h.trashedAt);
+        const binCount = filterBinHabits(habits).length;
+        return (
+          <>
+            <StartMenuV2
+              open={startOpen}
+              onClose={() => setStartOpen(false)}
+              onNavigate={(path) => navigate(path)}
+              onOpenRun={() => setRunOpen(true)}
+              onQuickComplete={(h) => {
+                void saveCompletion({
+                  id: `${h.id}_${todayDateStr}`,
+                  habitId: h.id,
+                  date: todayDateStr,
+                  status: 'completed',
+                  value: h.type === 'boolean' ? 1 : h.target,
+                  updatedAt: Date.now(),
+                });
+              }}
+              onSignOut={() => void handleSignOut()}
+              pinnedHabits={pinnedHabits}
+              binCount={binCount}
+              userEmail={user.email}
+            />
+            <TaskbarV2
+              currentPath={location.pathname}
+              onNavigate={(path) => {
+                setStartOpen(false);
+                navigate(path);
+              }}
+              startOpen={startOpen}
+              onToggleStart={() => setStartOpen((v) => !v)}
+              onOpenRun={() => setRunOpen(true)}
+              syncState={syncState}
+              doneCount={completedToday}
+              totalCount={activeScheduledToday.length}
+              settings={settings}
+              messages={inboxMessages}
+              onUpdateSettings={(patch) => void saveSettings(patch)}
+              onForceSync={() => setSyncDialogOpen(true)}
+              onMarkAllRead={() => {
+                useHabitatStore.getState().markAllInboxRead();
+              }}
+            />
+          </>
+        );
+      })()}
+
+      <RunPalette
+        open={runOpen}
+        onClose={() => setRunOpen(false)}
+        onNavigate={(path) => navigate(path)}
+        onCreateHabit={async (h) => {
+          await saveHabit(h);
+          pushToast({ title: 'Habit created', message: `${h.name} added.` });
+        }}
+        onCompleteHabit={(h) => {
+          void saveCompletion({
+            id: `${h.id}_${todayDateStr}`,
+            habitId: h.id,
+            date: todayDateStr,
+            status: 'completed',
+            value: h.type === 'boolean' ? 1 : h.target,
+            updatedAt: Date.now(),
+          });
+          pushToast({ title: 'Completed', message: `${h.name} marked done.` });
+        }}
+        onSetTheme={(theme) => void saveSettings({ theme })}
+        onToggleSound={() => void saveSettings({ soundEnabled: !settings.soundEnabled })}
+        habits={habits}
+        rolloverHour={settings.rolloverHour}
+      />
 
       <Dialog
         open={syncDialogOpen}
@@ -885,11 +993,13 @@ const AppShell: React.FC = () => {
 };
 
 export const App: React.FC = () => (
-  <BrowserRouter>
-    <OpticsRoot>
-      <AppShell />
-    </OpticsRoot>
-  </BrowserRouter>
+  <BsodErrorBoundary>
+    <BrowserRouter>
+      <OpticsRoot>
+        <AppShell />
+      </OpticsRoot>
+    </BrowserRouter>
+  </BsodErrorBoundary>
 );
 
 export default App;

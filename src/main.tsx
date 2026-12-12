@@ -18,6 +18,7 @@ import './styles/liminal.css';
 import './styles/amber.css';
 import './styles/tokens-v2.css';
 import './styles/ui-v2.css';
+import './styles/shell-v2.css';
 import './styles/optics-glitch.css';
 import './styles/responsive.css';
 
