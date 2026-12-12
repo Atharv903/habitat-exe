@@ -28,6 +28,17 @@
   --progress-blue: #000080;
 }
 
+html[data-theme='teal'] body {
+  background-color: var(--bg-desktop);
+  background-image: url('../assets/bliss-pixel.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 [data-theme='terminal'] {
   --bg-desktop: #050805;
   --bg-window: #0d160d;
