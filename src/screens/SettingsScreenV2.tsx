@@ -2,21 +2,23 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { saveSettings } from '../lib/sync';
-import type { ThemeVariant } from '../types/habitat';
+import type { GlitchIntensity, LensPreset, ThemeVariant } from '../types/habitat';
 import {
   Badge,
   Button,
   SearchField,
   SegmentedControl,
+  Select,
   Slider,
   Toggle,
   Window,
 } from '../ui';
 
-type PanelId = 'appearance' | 'sound' | 'schedule' | 'accessibility' | 'about';
+type PanelId = 'appearance' | 'optics' | 'sound' | 'schedule' | 'accessibility' | 'about';
 
 const PANELS: { id: PanelId; title: string; desc: string }[] = [
-  { id: 'appearance', title: 'Appearance', desc: 'Theme, density, UI v2, defrag heatmap' },
+  { id: 'appearance', title: 'Appearance', desc: 'Theme, density, scanlines, defrag heatmap' },
+  { id: 'optics', title: 'Optics & CRT', desc: 'Scanlines, lens, glitch, grain, bloom, clean mode' },
   { id: 'sound', title: 'Sound & Haptics', desc: 'Volume mixer, ambience, vibration' },
   { id: 'schedule', title: 'Schedule', desc: 'Rollover hour, week start, time format' },
   { id: 'accessibility', title: 'Accessibility', desc: 'Reduce motion, left-handed taskbar, tips' },
@@ -25,7 +27,7 @@ const PANELS: { id: PanelId; title: string; desc: string }[] = [
 
 export const SettingsScreenV2: React.FC = () => {
   const navigate = useNavigate();
-  const { settings } = useHabitatStore();
+  const { settings, opticsTier, opticsNotice } = useHabitatStore();
   const [search, setSearch] = useState('');
   const [active, setActive] = useState<PanelId>('appearance');
 
@@ -103,6 +105,11 @@ export const SettingsScreenV2: React.FC = () => {
               label="Enable UI v2 shell & redesigned screens"
             />
             <Toggle
+              checked={settings.crtEnabled}
+              onChange={(crtEnabled) => void saveSettings({ crtEnabled })}
+              label="CRT scanlines & atmosphere"
+            />
+            <Toggle
               checked={Boolean(settings.defragHeatmap)}
               onChange={(defragHeatmap) => void saveSettings({ defragHeatmap })}
               label="Defrag block heatmap style"
@@ -112,6 +119,117 @@ export const SettingsScreenV2: React.FC = () => {
               onChange={(screensaverEnabled) => void saveSettings({ screensaverEnabled })}
               label="Idle hallway screensaver (desktop)"
             />
+          </div>
+        )}
+
+        {active === 'optics' && (
+          <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)', alignItems: 'center' }}>
+              <Badge tone="accent">
+                TIER:{' '}
+                {settings.cleanMode
+                  ? 'CLEAN'
+                  : settings.lensPreset === 'off'
+                    ? 'LENS OFF'
+                    : settings.reduceMotion
+                      ? 'REDUCE MOTION'
+                      : opticsTier.toUpperCase()}
+              </Badge>
+              {opticsNotice && <Badge>{opticsNotice}</Badge>}
+              <Button
+                compact
+                variant={settings.cleanMode ? 'primary' : 'secondary'}
+                onClick={() => void saveSettings({ cleanMode: !settings.cleanMode })}
+              >
+                {settings.cleanMode ? 'Clean Mode: ON (Restore)' : 'Clean Mode (1-Tap Off)'}
+              </Button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--sp-2)' }}>
+              <Select
+                label="Lens"
+                value={settings.lensPreset}
+                onChange={(lensPreset) =>
+                  void saveSettings({
+                    lensPreset: lensPreset as LensPreset,
+                    cleanMode: false,
+                  })
+                }
+                options={[
+                  { value: 'off', label: 'Off' },
+                  { value: 'subtle', label: 'Subtle' },
+                  { value: 'pov120', label: 'POV-120' },
+                  { value: 'extreme', label: 'Extreme' },
+                ]}
+              />
+              <Select
+                label="Glitch"
+                value={settings.glitchIntensity}
+                onChange={(glitchIntensity) =>
+                  void saveSettings({
+                    glitchIntensity: glitchIntensity as GlitchIntensity,
+                    cleanMode: false,
+                  })
+                }
+                options={[
+                  { value: 'off', label: 'Off' },
+                  { value: 'whisper', label: 'Whisper' },
+                  { value: 'light', label: 'Light' },
+                ]}
+              />
+            </div>
+
+            <Slider
+              label="Lens strength"
+              value={settings.lensStrength}
+              step={5}
+              unit="%"
+              onChange={(lensStrength) =>
+                void saveSettings({ lensStrength, cleanMode: false })
+              }
+            />
+            <Slider
+              label="Atmosphere"
+              value={settings.atmosphereIntensity}
+              step={5}
+              unit="%"
+              onChange={(atmosphereIntensity) =>
+                void saveSettings({ atmosphereIntensity, cleanMode: false })
+              }
+            />
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--sp-1)' }}>
+              <Toggle
+                checked={settings.crtEnabled}
+                onChange={(crtEnabled) => void saveSettings({ crtEnabled })}
+                label="CRT scanlines"
+              />
+              <Toggle
+                checked={settings.grainEnabled}
+                onChange={(grainEnabled) => void saveSettings({ grainEnabled, cleanMode: false })}
+                label="Grain"
+              />
+              <Toggle
+                checked={settings.bloomEnabled}
+                onChange={(bloomEnabled) => void saveSettings({ bloomEnabled, cleanMode: false })}
+                label="Bloom / halation"
+              />
+              <Toggle
+                checked={settings.hotspotEnabled}
+                onChange={(hotspotEnabled) => void saveSettings({ hotspotEnabled, cleanMode: false })}
+                label="Backlight hot spot"
+              />
+              <Toggle
+                checked={settings.idleDimmingEnabled}
+                onChange={(idleDimmingEnabled) => void saveSettings({ idleDimmingEnabled, cleanMode: false })}
+                label="Idle dimming"
+              />
+              <Toggle
+                checked={settings.performanceModeAuto}
+                onChange={(performanceModeAuto) => void saveSettings({ performanceModeAuto })}
+                label="Auto perf downgrade"
+              />
+            </div>
           </div>
         )}
 
