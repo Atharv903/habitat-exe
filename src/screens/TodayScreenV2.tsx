@@ -146,7 +146,7 @@ export const TodayScreenV2: React.FC = () => {
       onAction: () => {
         void saveHabit(restoreHabitFromBin(h));
       },
-    } as never);
+    });
   };
 
   const toggleMulti = (id: string) =>

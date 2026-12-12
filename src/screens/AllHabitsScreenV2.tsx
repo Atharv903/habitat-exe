@@ -73,7 +73,7 @@ export const AllHabitsScreenV2: React.FC = () => {
       message: `${h.name} kept for 30 days.`,
       actionLabel: 'Undo',
       onAction: () => void saveHabit(restoreHabitFromBin(h)),
-    } as never);
+    });
   };
 
   const toggleSel = (id: string) =>

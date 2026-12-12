@@ -208,6 +208,8 @@ export interface BalloonToastItem {
   title: string;
   message: string;
   kind?: 'info' | 'success' | 'warning' | 'error';
+  actionLabel?: string;
+  onAction?: () => void;
   createdAt: number;
 }
 
