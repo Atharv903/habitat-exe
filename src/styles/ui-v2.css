@@ -862,6 +862,16 @@
   padding: 0;
 }
 
+[data-theme='amber'] .ui-sheet .ui-window,
+[data-theme='amber'] .shell-palette .ui-window,
+[data-theme='amber'] .shell-tray-popover .ui-window,
+[data-theme='amber'] .ui-popover,
+[data-theme='amber'] .ui-ctx,
+[data-theme='amber'] .ui-select__menu {
+  background: var(--bg-menu);
+  box-shadow: var(--elev-window);
+}
+
 [data-theme='amber'] .ui-window__titlebar {
   background: var(--bg-selection);
   color: var(--text-selection);
