@@ -82,10 +82,19 @@ export const SettingsScreenV2: React.FC = () => {
               onChange={(density) => void saveSettings({ density })}
             />
             <Toggle
-              checked={settings.featureFlags.uiV2 ?? true}
+              checked={
+                (() => {
+                  try {
+                    return localStorage.getItem('habitat_ui_v2_pref_v1') !== '0';
+                  } catch {
+                    return true;
+                  }
+                })()
+              }
               onChange={(uiV2) => {
                 try {
                   sessionStorage.removeItem('habitat_ui_override_v1');
+                  localStorage.setItem('habitat_ui_v2_pref_v1', uiV2 ? '1' : '0');
                 } catch {
                   // ignore
                 }

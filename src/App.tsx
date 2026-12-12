@@ -127,8 +127,9 @@ const SettingsScreenV2 = lazy(() =>
 const PREVIEW_SESSION_KEY = 'habitat_exe_preview_session';
 const BOOT_SHOWN_KEY = 'habitat_boot_shown_v1';
 const UI_OVERRIDE_KEY = 'habitat_ui_override_v1';
+const UI_LOCAL_PREF_KEY = 'habitat_ui_v2_pref_v1';
 
-function resolveUiV2(flag: boolean | undefined): boolean {
+function resolveUiV2(_flag?: boolean): boolean {
   try {
     const param = new URLSearchParams(window.location.search).get('ui');
     if (param === 'v2' || param === 'v1') {
@@ -138,10 +139,13 @@ function resolveUiV2(flag: boolean | undefined): boolean {
     const stored = sessionStorage.getItem(UI_OVERRIDE_KEY);
     if (stored === 'v2') return true;
     if (stored === 'v1') return false;
+    const localPref = localStorage.getItem(UI_LOCAL_PREF_KEY);
+    if (localPref === '0') return false;
+    if (localPref === '1') return true;
   } catch {
     // ignore storage errors
   }
-  return flag ?? true;
+  return true;
 }
 
 const AppShell: React.FC = () => {
