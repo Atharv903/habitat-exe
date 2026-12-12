@@ -110,6 +110,16 @@
   color: var(--text-selection);
 }
 
+@media (max-width: 640px) {
+  .shell-tray-btn--desktop-only {
+    display: none;
+  }
+  .shell-quickadd-btn {
+    min-width: 36px;
+    padding: 0 var(--sp-2);
+  }
+}
+
 .shell-tray-popover {
   position: fixed;
   bottom: calc(var(--taskbar-h) + var(--sp-1) + env(safe-area-inset-bottom, 0px));

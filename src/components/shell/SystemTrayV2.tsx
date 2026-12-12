@@ -58,7 +58,7 @@ export const SystemTrayV2: React.FC<SystemTrayV2Props> = ({
       <div className="shell-tray-bar" aria-label="System tray">
         <button
           type="button"
-          className={`shell-tray-btn ${panel === 'sync' ? 'shell-tray-btn--active' : ''}`}
+          className={`shell-tray-btn shell-tray-btn--desktop-only ${panel === 'sync' ? 'shell-tray-btn--active' : ''}`}
           aria-label={`Sync: ${syncState}`}
           onClick={() => togglePanel('sync')}
         >
@@ -66,7 +66,7 @@ export const SystemTrayV2: React.FC<SystemTrayV2Props> = ({
         </button>
         <button
           type="button"
-          className={`shell-tray-btn ${panel === 'progress' ? 'shell-tray-btn--active' : ''}`}
+          className={`shell-tray-btn shell-tray-btn--desktop-only ${panel === 'progress' ? 'shell-tray-btn--active' : ''}`}
           aria-label={`Today progress ${pct}%`}
           onClick={() => togglePanel('progress')}
         >
@@ -74,7 +74,7 @@ export const SystemTrayV2: React.FC<SystemTrayV2Props> = ({
         </button>
         <button
           type="button"
-          className={`shell-tray-btn ${panel === 'volume' ? 'shell-tray-btn--active' : ''}`}
+          className={`shell-tray-btn shell-tray-btn--desktop-only ${panel === 'volume' ? 'shell-tray-btn--active' : ''}`}
           aria-label="Volume mixer"
           onClick={() => togglePanel('volume')}
         >
@@ -82,7 +82,7 @@ export const SystemTrayV2: React.FC<SystemTrayV2Props> = ({
         </button>
         <button
           type="button"
-          className={`shell-tray-btn ${panel === 'inbox' ? 'shell-tray-btn--active' : ''}`}
+          className={`shell-tray-btn shell-tray-btn--desktop-only ${panel === 'inbox' ? 'shell-tray-btn--active' : ''}`}
           aria-label={`Notifications: ${unread} unread`}
           onClick={() => togglePanel('inbox')}
         >
