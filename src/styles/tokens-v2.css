@@ -106,6 +106,9 @@
   --hm-2: #1e732f;
   --hm-3: #28b348;
   --hm-4: #33ff66;
+
+  --ui-accent: #33ff66;
+  --ui-accent-fg: #031507;
 }
 
 [data-theme='fluorescent'] {

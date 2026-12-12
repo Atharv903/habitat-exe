@@ -1,11 +1,19 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { HABIT_TEMPLATES } from '../lib/habitTemplates';
 import { getEffectiveDate } from '../lib/dates';
 import { saveHabit } from '../lib/sync';
+import { trackEvent } from '../shared/observability/telemetry';
+import { feedbackOrchestrator, getThemeTransition } from '../shared/motion';
 import { PIXEL_ICON_OPTIONS, PixelIcon } from '../components/icons/PixelIcon';
-import type { Habit, HabitFrequency, HabitType, PixelIconName } from '../types/habitat';
+import type {
+  Habit,
+  HabitFrequency,
+  HabitType,
+  PixelIconName,
+} from '../types/habitat';
 import {
   Badge,
   Button,
@@ -21,26 +29,50 @@ import {
 
 const STEPS = ['Template', 'Details', 'Schedule', 'Reminders', 'Review'] as const;
 const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const SWATCHES = [
+  '#1f6e8c',
+  '#3b6e3c',
+  '#6b4e8c',
+  '#8c6520',
+  '#9e3a3a',
+  '#2f6f68',
+] as const;
 
 export const HabitWizardScreen: React.FC = () => {
   const navigate = useNavigate();
   const { habits, settings, pushToast } = useHabitatStore();
 
   const [step, setStep] = useState(0);
+  const [dir, setDir] = useState<1 | -1>(1);
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Health');
   const [icon, setIcon] = useState<PixelIconName>('star');
+  const [color, setColor] = useState<string>(SWATCHES[0]);
   const [iconSearch, setIconSearch] = useState('');
   const [type, setType] = useState<HabitType>('boolean');
   const [target, setTarget] = useState(1);
   const [unit, setUnit] = useState('session');
-  const [timeBlock, setTimeBlock] = useState<'morning' | 'afternoon' | 'evening' | 'anytime'>('morning');
+  const [timeBlock, setTimeBlock] = useState<
+    'morning' | 'afternoon' | 'evening' | 'anytime'
+  >('morning');
   const [freqKind, setFreqKind] = useState<HabitFrequency['kind']>('daily');
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [xPerWeek, setXPerWeek] = useState(3);
   const [intervalDays, setIntervalDays] = useState(2);
   const [reminder, setReminder] = useState('08:00');
   const [error, setError] = useState('');
+
+  const transition = useMemo(
+    () => getThemeTransition(settings.theme, 'snappy', settings.reduceMotion, 1),
+    [settings.reduceMotion, settings.theme]
+  );
+
+  const goToStep = (next: number) => {
+    setDir(next >= step ? 1 : -1);
+    feedbackOrchestrator.triggerStepperTick(next / (STEPS.length - 1));
+    setStep(next);
+  };
 
   const applyTemplate = (tplId: string) => {
     const t = HABIT_TEMPLATES.find((x) => x.id === tplId);
@@ -56,13 +88,13 @@ export const HabitWizardScreen: React.FC = () => {
     if (t.frequency.weekdays) setWeekdays(t.frequency.weekdays);
     if (t.frequency.targetPerWeek) setXPerWeek(t.frequency.targetPerWeek);
     setReminder(t.reminderTimes[0] ?? '');
-    setStep(1);
+    goToStep(1);
   };
 
   const handleSave = async () => {
     if (!name.trim()) {
       setError('Enter a habit name.');
-      setStep(1);
+      goToStep(1);
       return;
     }
     const now = Date.now();
@@ -79,9 +111,9 @@ export const HabitWizardScreen: React.FC = () => {
       id: `hab_${now}_${Math.random().toString(36).slice(2, 6)}`,
       name: name.trim(),
       icon,
-      color: 'var(--ui-accent)',
+      color,
       category: category.trim() || 'General',
-      description: '',
+      description: description.trim(),
       type,
       isQuit: false,
       target: type === 'boolean' ? 1 : target,
@@ -97,6 +129,8 @@ export const HabitWizardScreen: React.FC = () => {
       updatedAt: now,
     };
     await saveHabit(h);
+    feedbackOrchestrator.triggerCheckIn({ habitId: h.id, streak: 1 });
+    trackEvent('habit_created', { type: h.type });
     pushToast({ title: 'Habit created', message: `${h.name} is ready.` });
     navigate('/');
   };
@@ -111,159 +145,278 @@ export const HabitWizardScreen: React.FC = () => {
         title={`Setup Wizard — Step ${step + 1}/5: ${STEPS[step]}`}
         headerRight={<Badge tone="accent">{STEPS[step]}</Badge>}
       >
-        <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
-          {step === 0 && (
-            <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--fs-sm)' }}>
-                  Start from a template or build custom.
-                </span>
-                <Button compact variant="primary" onClick={() => setStep(1)}>Custom</Button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 'var(--sp-2)' }}>
-                {HABIT_TEMPLATES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className="ui-btn"
-                    style={{ justifyContent: 'flex-start', textAlign: 'left' }}
-                    onClick={() => applyTemplate(t.id)}
+        <div style={{ display: 'grid', gap: 'var(--sp-3)', overflow: 'hidden' }}>
+          <AnimatePresence mode="wait" initial={false}>
+            <m.div
+              key={step}
+              initial={
+                settings.reduceMotion
+                  ? { opacity: 0.4 }
+                  : { opacity: 0, x: dir * 18 }
+              }
+              animate={settings.reduceMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
+              exit={
+                settings.reduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, x: dir * -18 }
+              }
+              transition={transition}
+            >
+              {step === 0 && (
+                <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
                   >
-                    <PixelIcon name={t.icon} size={16} />
-                    <span>{t.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {step === 1 && (
-            <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
-              <TextField
-                label="Habit name"
-                value={name}
-                error={error}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setError('');
-                }}
-                placeholder="e.g. Read 20 pages"
-              />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--sp-2)' }}>
-                <TextField label="Category" value={category} onChange={(e) => setCategory(e.target.value)} />
-                <Select
-                  label="Type"
-                  value={type}
-                  onChange={(v) => setType(v)}
-                  options={[
-                    { value: 'boolean', label: 'Yes / No' },
-                    { value: 'count', label: 'Numeric Count' },
-                    { value: 'timer', label: 'Timer' },
-                    { value: 'checklist', label: 'Checklist' },
-                  ]}
-                />
-                <Select
-                  label="Time block"
-                  value={timeBlock}
-                  onChange={(v) => setTimeBlock(v)}
-                  options={[
-                    { value: 'morning', label: 'Morning' },
-                    { value: 'afternoon', label: 'Afternoon' },
-                    { value: 'evening', label: 'Evening' },
-                    { value: 'anytime', label: 'Anytime' },
-                  ]}
-                />
-              </div>
-              {type !== 'boolean' && (
-                <div style={{ display: 'flex', gap: 'var(--sp-2)', alignItems: 'flex-end' }}>
-                  <Stepper value={target} min={1} max={10000} label="Target" onChange={setTarget} />
-                  <TextField label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} />
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-ui)',
+                        fontSize: 'var(--fs-sm)',
+                      }}
+                    >
+                      Start from a template or build custom.
+                    </span>
+                    <Button compact variant="primary" onClick={() => goToStep(1)}>
+                      Custom
+                    </Button>
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
+                      gap: 'var(--sp-2)',
+                    }}
+                  >
+                    {HABIT_TEMPLATES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className="ui-btn"
+                        style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                        onClick={() => applyTemplate(t.id)}
+                      >
+                        <PixelIcon name={t.icon} size={16} />
+                        <span>{t.name}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
-              <SearchField value={iconSearch} onChange={setIconSearch} placeholder="Search icons..." />
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
-                {filteredIcons.map((opt) => (
-                  <Button
-                    key={opt.name}
-                    compact
-                    pressed={icon === opt.name}
-                    variant={icon === opt.name ? 'primary' : 'secondary'}
-                    aria-label={opt.label}
-                    onClick={() => setIcon(opt.name)}
-                  >
-                    <PixelIcon name={opt.name} size={16} />
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
 
-          {step === 2 && (
-            <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
-              <SegmentedControl
-                ariaLabel="Frequency kind"
-                options={[
-                  { value: 'daily', label: 'Daily' },
-                  { value: 'weekdays', label: 'Days' },
-                  { value: 'x_per_week', label: 'X/Week' },
-                  { value: 'every_n_days', label: 'Every N' },
-                ]}
-                value={freqKind}
-                onChange={setFreqKind}
-              />
-              {freqKind === 'weekdays' && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
-                  {DAYS.map((d, idx) => (
-                    <TagChip
-                      key={d}
-                      label={d}
-                      selected={weekdays.includes(idx)}
-                      onClick={() =>
-                        setWeekdays((cur) =>
-                          cur.includes(idx) ? cur.filter((x) => x !== idx) : [...cur, idx]
-                        )
-                      }
+              {step === 1 && (
+                <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+                  <TextField
+                    label="Habit name"
+                    value={name}
+                    error={error}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setError('');
+                    }}
+                    placeholder="e.g. Read 20 pages"
+                  />
+                  <TextField
+                    label="Why this habit (optional)"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="keeps the evening calm."
+                  />
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                      gap: 'var(--sp-2)',
+                    }}
+                  >
+                    <TextField
+                      label="Category"
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
                     />
-                  ))}
+                    <Select
+                      label="Type"
+                      value={type}
+                      onChange={(v) => setType(v)}
+                      options={[
+                        { value: 'boolean', label: 'Yes / No' },
+                        { value: 'count', label: 'Numeric Count' },
+                        { value: 'timer', label: 'Timer' },
+                        { value: 'checklist', label: 'Checklist' },
+                      ]}
+                    />
+                    <Select
+                      label="Time block"
+                      value={timeBlock}
+                      onChange={(v) => setTimeBlock(v)}
+                      options={[
+                        { value: 'morning', label: 'Morning' },
+                        { value: 'afternoon', label: 'Afternoon' },
+                        { value: 'evening', label: 'Evening' },
+                        { value: 'anytime', label: 'Anytime' },
+                      ]}
+                    />
+                  </div>
+                  {type !== 'boolean' && (
+                    <div style={{ display: 'flex', gap: 'var(--sp-2)', alignItems: 'flex-end' }}>
+                      <Stepper
+                        value={target}
+                        min={1}
+                        max={10000}
+                        label="Target"
+                        onChange={setTarget}
+                      />
+                      <TextField
+                        label="Unit"
+                        value={unit}
+                        onChange={(e) => setUnit(e.target.value)}
+                      />
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: 'var(--sp-1)', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>
+                      Accent swatch:
+                    </span>
+                    {SWATCHES.map((sw) => (
+                      <button
+                        key={sw}
+                        type="button"
+                        aria-label={`Color ${sw}`}
+                        aria-pressed={color === sw}
+                        onClick={() => setColor(sw)}
+                        className="ui-btn ui-btn--compact"
+                        style={{
+                          minWidth: 28,
+                          padding: 2,
+                          outline: color === sw ? '2px solid var(--focus-ring)' : undefined,
+                        }}
+                      >
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            width: 14,
+                            height: 14,
+                            background: sw,
+                          }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                  <SearchField
+                    value={iconSearch}
+                    onChange={setIconSearch}
+                    placeholder="Search icons..."
+                  />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+                    {filteredIcons.map((opt) => (
+                      <Button
+                        key={opt.name}
+                        compact
+                        pressed={icon === opt.name}
+                        variant={icon === opt.name ? 'primary' : 'secondary'}
+                        aria-label={opt.label}
+                        onClick={() => setIcon(opt.name)}
+                      >
+                        <PixelIcon name={opt.name} size={16} />
+                      </Button>
+                    ))}
+                  </div>
                 </div>
               )}
-              {freqKind === 'x_per_week' && (
-                <Stepper value={xPerWeek} min={1} max={7} label="Times per week" onChange={setXPerWeek} />
+
+              {step === 2 && (
+                <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
+                  <SegmentedControl
+                    ariaLabel="Frequency kind"
+                    options={[
+                      { value: 'daily', label: 'Daily' },
+                      { value: 'weekdays', label: 'Days' },
+                      { value: 'x_per_week', label: 'X/Week' },
+                      { value: 'every_n_days', label: 'Every N' },
+                    ]}
+                    value={freqKind}
+                    onChange={setFreqKind}
+                  />
+                  {freqKind === 'weekdays' && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+                      {DAYS.map((d, idx) => (
+                        <TagChip
+                          key={d}
+                          label={d}
+                          selected={weekdays.includes(idx)}
+                          onClick={() =>
+                            setWeekdays((cur) =>
+                              cur.includes(idx)
+                                ? cur.filter((x) => x !== idx)
+                                : [...cur, idx]
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {freqKind === 'x_per_week' && (
+                    <Stepper
+                      value={xPerWeek}
+                      min={1}
+                      max={7}
+                      label="Times per week"
+                      onChange={setXPerWeek}
+                    />
+                  )}
+                  {freqKind === 'every_n_days' && (
+                    <Stepper
+                      value={intervalDays}
+                      min={2}
+                      max={30}
+                      label="Interval days"
+                      onChange={setIntervalDays}
+                    />
+                  )}
+                </div>
               )}
-              {freqKind === 'every_n_days' && (
-                <Stepper value={intervalDays} min={2} max={30} label="Interval days" onChange={setIntervalDays} />
+
+              {step === 3 && (
+                <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+                  <TextField
+                    label="Reminder time (optional)"
+                    type="time"
+                    value={reminder}
+                    onChange={(e) => setReminder(e.target.value)}
+                  />
+                </div>
               )}
-            </div>
-          )}
 
-          {step === 3 && (
-            <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
-              <TextField
-                label="Reminder time (optional)"
-                type="time"
-                value={reminder}
-                onChange={(e) => setReminder(e.target.value)}
-              />
-            </div>
-          )}
+              {step === 4 && (
+                <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+                  <ListRow
+                    accentColor={color}
+                    leading={<PixelIcon name={icon} size={24} />}
+                    title={name || 'Untitled habit'}
+                    subtitle={`${category} · ${type} · ${freqKind} · ${timeBlock}${reminder ? ` · ${reminder}` : ''}`}
+                    trailing={<Badge tone="accent">Preview</Badge>}
+                  />
+                </div>
+              )}
+            </m.div>
+          </AnimatePresence>
 
-          {step === 4 && (
-            <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
-              <ListRow
-                leading={<PixelIcon name={icon} size={24} />}
-                title={name || 'Untitled habit'}
-                subtitle={`${category} · ${type} · ${freqKind} · ${timeBlock}${reminder ? ` · ${reminder}` : ''}`}
-                trailing={<Badge tone="accent">Preview</Badge>}
-              />
-            </div>
-          )}
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--sp-2)', borderTop: '1px solid var(--border-shadow)', paddingTop: 'var(--sp-2)' }}>
-            <Button onClick={() => (step === 0 ? navigate(-1) : setStep(step - 1))}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 'var(--sp-2)',
+              borderTop: '1px solid var(--border-shadow)',
+              paddingTop: 'var(--sp-2)',
+            }}
+          >
+            <Button onClick={() => (step === 0 ? navigate(-1) : goToStep(step - 1))}>
               {step === 0 ? 'Cancel' : 'Back'}
             </Button>
             {step < 4 ? (
-              <Button variant="primary" onClick={() => setStep(step + 1)}>
+              <Button variant="primary" onClick={() => goToStep(step + 1)}>
                 Next
               </Button>
             ) : (
@@ -278,6 +431,7 @@ export const HabitWizardScreen: React.FC = () => {
       {/* Live Preview */}
       <Window title="Live Preview">
         <ListRow
+          accentColor={color}
           leading={<PixelIcon name={icon} size={24} />}
           title={name || 'Your habit name'}
           subtitle={`${category} · ${timeBlock} · ${freqKind}`}

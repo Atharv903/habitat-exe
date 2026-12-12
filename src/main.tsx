@@ -25,9 +25,16 @@ import './styles/responsive.css';
 
 import { useHabitatStore } from './store/useHabitatStore';
 
-// Pre-apply persisted theme before first render to minimize CLS/flash (notably Amber LCD)
+// Pre-apply persisted theme & UI v2 attribute before first render to minimize CLS/flash
 try {
-  const raw = localStorage.getItem('habitat_optics_v1');
+  const uiPref = localStorage.getItem('habitat_ui_v2_pref_v1');
+  const urlUi = new URLSearchParams(window.location.search).get('ui');
+  const uiOn = urlUi === 'v1' ? false : urlUi === 'v2' ? true : uiPref !== '0';
+  document.documentElement.setAttribute('data-ui-v2', uiOn ? 'on' : 'off');
+
+  const raw =
+    localStorage.getItem('habitat_optics_v1') ||
+    localStorage.getItem('habitat_device_theme_v1:local-preview');
   if (raw) {
     const parsed = JSON.parse(raw) as { theme?: string };
     if (

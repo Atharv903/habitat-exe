@@ -43,6 +43,7 @@ import { StartMenu } from './components/retro/StartMenu';
 import { LoginDialog } from './screens/LoginDialog';
 import { OnboardingWizard } from './screens/OnboardingWizard';
 import { TodayScreen } from './screens/TodayScreen';
+import { TodayScreenV2 } from './screens/TodayScreenV2';
 import { BootScreen } from './screens/BootScreen';
 import { LiminalBackdrop } from './components/liminal/LiminalBackdrop';
 import { OpticsRoot } from './components/optics/OpticsRoot';
@@ -99,9 +100,6 @@ const RecycleBinScreen = lazy(() =>
 );
 const NotepadScreen = lazy(() =>
   import('./screens/NotepadScreen').then((m) => ({ default: m.NotepadScreen }))
-);
-const TodayScreenV2 = lazy(() =>
-  import('./screens/TodayScreenV2').then((m) => ({ default: m.TodayScreenV2 }))
 );
 const AllHabitsScreenV2 = lazy(() =>
   import('./screens/AllHabitsScreenV2').then((m) => ({ default: m.AllHabitsScreenV2 }))

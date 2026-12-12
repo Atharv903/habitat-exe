@@ -100,7 +100,7 @@ export const MotionLabScreen: React.FC = () => {
         >
           {/* Telemetry & Controls */}
           <Window
-            title="/motion-lab — Choreography & Frame Budget"
+            title="/motion-lab"
             headerRight={
               <Badge
                 tone={
@@ -111,7 +111,7 @@ export const MotionLabScreen: React.FC = () => {
                       : 'danger'
                 }
               >
-                {metrics.fps} FPS · {metrics.avgFrameMs}ms · {metrics.tier}
+                {metrics.fps}fps · {metrics.tier}
               </Badge>
             }
           >

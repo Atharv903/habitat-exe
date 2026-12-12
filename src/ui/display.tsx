@@ -92,6 +92,7 @@ export const PixelRing: React.FC<PixelRingProps> = ({
     <div className="ui-ring" style={{ width: size, height: size }} aria-label={`${clamped}%`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle
+          className="ui-ring__arc"
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -100,6 +101,7 @@ export const PixelRing: React.FC<PixelRingProps> = ({
           strokeWidth={stroke}
         />
         <circle
+          className="ui-ring__arc"
           cx={size / 2}
           cy={size / 2}
           r={r}

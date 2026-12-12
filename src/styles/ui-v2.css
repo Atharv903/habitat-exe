@@ -515,6 +515,7 @@
   font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .ui-badge--accent {
@@ -545,10 +546,15 @@
   flex: 1;
   background: var(--ui-accent);
   min-width: 4px;
+  transition: background-color var(--dur-mid) var(--ease-step);
 }
 
 .ui-progress__seg--empty {
   background: transparent;
+}
+
+.ui-ring__arc {
+  transition: stroke-dashoffset var(--dur-slow) ease-out;
 }
 
 .ui-ring {
