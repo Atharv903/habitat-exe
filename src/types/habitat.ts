@@ -317,3 +317,71 @@ export interface UnlockedAchievement {
   unlockedAt: number;
   habitId?: string;
 }
+
+export interface SocialProfileNode {
+  uid: string;
+  verified: boolean;
+  displayName: string;
+  handle: string;
+  handleLower: string;
+  displayNameLower: string;
+  avatarIcon: AvatarGlyph;
+  avatarPhotoDataUrl?: string;
+  inviteCode: string;
+  weeklyXp: number;
+  weeklyCheckIns: number;
+  currentStreak: number;
+  lastCheckInDate?: string;
+  leagueTier: LeagueTier;
+  weekKey: string;
+  updatedAt: number;
+}
+
+export interface SocialInviteDoc {
+  code: string;
+  uid: string;
+  displayName: string;
+  handle: string;
+  avatarIcon: AvatarGlyph;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type FriendEdgeStatus = 'pending' | 'accepted';
+
+export interface FriendEdgeDoc {
+  id: string;
+  participants: [string, string];
+  requesterUid: string;
+  recipientUid: string;
+  status: FriendEdgeStatus;
+  viaInvite?: boolean;
+  inviteCode?: string;
+  friendStreakDays: number;
+  lastBothCheckedInDate?: string;
+  lastActivityByUid?: Record<string, string>;
+  createdAt: number;
+  acceptedAt?: number;
+  updatedAt: number;
+}
+
+export type SocialPingKind = 'nudge' | 'high_five';
+
+export interface SocialPingDoc {
+  id: string;
+  fromUid: string;
+  fromDisplayName: string;
+  fromHandle: string;
+  toUid: string;
+  kind: SocialPingKind;
+  date: string;
+  read: boolean;
+  createdAt: number;
+}
+
+export interface TwoHopSuggestion {
+  profile: SocialProfileNode;
+  mutualFriendUids: string[];
+  mutualFriendNames: string[];
+  mutualCount: number;
+}

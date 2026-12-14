@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Window } from '../components/retro/Window';
 import { RetroButton } from '../components/retro/RetroButton';
 import { RetroInput } from '../components/retro/RetroInput';
@@ -9,6 +9,7 @@ import {
   signInEmulatorAccount,
   signInWithGoogle,
 } from '../lib/firebase';
+import { readPendingInviteCode } from '../lib/socialInvite';
 import { useHabitatStore } from '../store/useHabitatStore';
 
 /**
@@ -23,8 +24,32 @@ export const LoginDialog: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [emuEmail, setEmuEmail] = useState('test@habitat.local');
   const [emuPassword, setEmuPassword] = useState('habitat-test-123');
+  const [inviteBanner, setInviteBanner] = useState<{
+    displayName: string;
+    handle: string;
+  } | null>(null);
   const configured = isFirebaseConfigured();
   const emulator = isEmulatorActive();
+
+  useEffect(() => {
+    const code = readPendingInviteCode();
+    if (!code || !configured) return;
+    let active = true;
+    void import('../lib/socialGraph')
+      .then(({ lookupInviteLink }) => lookupInviteLink(code))
+      .then((res) => {
+        if (active && res) {
+          setInviteBanner({
+            displayName: res.invite.displayName,
+            handle: res.invite.handle,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [configured]);
 
   const handleGoogleSignIn = async () => {
     setBusy(true);
@@ -86,6 +111,16 @@ export const LoginDialog: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {inviteBanner && (
+            <div
+              className="retro-well"
+              style={{ marginBottom: 12, fontSize: 12, lineHeight: 1.45 }}
+            >
+              <strong>{inviteBanner.displayName}</strong> ({inviteBanner.handle}) invited you
+              to HABITAT.EXE — sign in with Google to connect as verified friends.
+            </div>
+          )}
 
           {!configured && (
             <div
@@ -176,7 +211,17 @@ export const LoginDialog: React.FC = () => {
               </div>
             )}
 
-            {!configured && (
+            {inviteBanner && (
+            <div
+              className="retro-well"
+              style={{ marginBottom: 12, fontSize: 12, lineHeight: 1.45 }}
+            >
+              <strong>{inviteBanner.displayName}</strong> ({inviteBanner.handle}) invited you
+              to HABITAT.EXE — sign in with Google to connect as verified friends.
+            </div>
+          )}
+
+          {!configured && (
               <RetroButton onClick={handlePreviewSignIn}>
                 <PixelIcon name="floppy" size={16} />
                 <span>Enter Local Offline Preview</span>

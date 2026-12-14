@@ -1,11 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { addDays, getEffectiveDate } from '../lib/dates';
 import { ACHIEVEMENTS } from '../lib/achievements';
 import { isHabitScheduledOnDate } from '../lib/streaks';
 import { validateAvatarFile } from '../lib/avatarEditor';
+import {
+  clearPendingInviteCode,
+  extractInviteCode,
+  readPendingInviteCode,
+} from '../lib/socialInvite';
 import {
   computeProfileSummary,
   exportProfileCardPNG,
@@ -52,6 +57,7 @@ const AVATAR_CHOICES: { glyph: AvatarGlyph; label: string }[] = [
 
 export const ProfileScreen: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     user,
     habits,
@@ -62,7 +68,23 @@ export const ProfileScreen: React.FC = () => {
     pushToast,
   } = useHabitatStore();
 
-  const [tab, setTab] = useState<'overview' | 'social' | 'pillars' | 'trophies'>('overview');
+  const urlInvite = extractInviteCode(searchParams.get('invite') ?? '');
+  const initialInvite = urlInvite || readPendingInviteCode();
+  const [activeInviteCode, setActiveInviteCode] = useState<string | null>(initialInvite);
+  const [tab, setTab] = useState<'overview' | 'social' | 'pillars' | 'trophies'>(() =>
+    searchParams.get('tab') === 'social' || Boolean(initialInvite) ? 'social' : 'overview'
+  );
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    const code = extractInviteCode(searchParams.get('invite') ?? '');
+    if (paramTab === 'social' || code) {
+      setTab('social');
+    }
+    if (code) {
+      setActiveInviteCode(code);
+    }
+  }, [searchParams]);
   const [editOpen, setEditOpen] = useState(false);
   const [draftPhotoBase, setDraftPhotoBase] = useState<string | undefined>(undefined);
   const [pendingCropUrl, setPendingCropUrl] = useState<string | null>(null);
@@ -441,6 +463,16 @@ export const ProfileScreen: React.FC = () => {
           userCheckedInToday={activeHabits.some(
             (h) => completions[`${h.id}_${todayStr}`]?.status === 'completed'
           )}
+          initialInviteCode={activeInviteCode}
+          onConsumeInvite={() => {
+            clearPendingInviteCode();
+            setActiveInviteCode(null);
+            if (searchParams.has('invite')) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('invite');
+              setSearchParams(next, { replace: true });
+            }
+          }}
         />
       )}
 

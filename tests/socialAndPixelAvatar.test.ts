@@ -4,14 +4,63 @@ import {
   quantizePixelsToTheme,
 } from '../src/lib/pixelAvatar';
 import {
+  computeNextFriendStreak,
+  extractInviteCode,
+  makeInviteCodeForUid,
+  pairEdgeId,
+} from '../src/lib/socialInvite';
+import {
+  computeTwoHopSuggestions,
   computeWeeklyLeagueBoard,
   createDefaultSocialState,
-  decodeFriendCode,
-  encodeFriendCode,
   evaluateLeagueTransition,
 } from '../src/lib/socialLeagues';
 import { UserSocialStateSchema } from '../src/shared/validation/schemas';
-import type { ThemeVariant } from '../src/types/habitat';
+import type {
+  FriendEdgeDoc,
+  SocialProfileNode,
+  ThemeVariant,
+} from '../src/types/habitat';
+
+function makeNode(overrides: Partial<SocialProfileNode> & { uid: string }): SocialProfileNode {
+  const displayName = overrides.displayName ?? `User ${overrides.uid}`;
+  const handle = overrides.handle ?? `@${overrides.uid}`;
+  return {
+    uid: overrides.uid,
+    verified: true,
+    displayName,
+    handle,
+    handleLower: handle.replace(/^@/, '').toLowerCase(),
+    displayNameLower: displayName.toLowerCase(),
+    avatarIcon: overrides.avatarIcon ?? 'terminal',
+    inviteCode: overrides.inviteCode ?? makeInviteCodeForUid(overrides.uid),
+    weeklyXp: overrides.weeklyXp ?? 100,
+    weeklyCheckIns: overrides.weeklyCheckIns ?? 5,
+    currentStreak: overrides.currentStreak ?? 4,
+    lastCheckInDate: overrides.lastCheckInDate,
+    leagueTier: overrides.leagueTier ?? 'bronze',
+    weekKey: overrides.weekKey ?? '2026-12-14',
+    updatedAt: overrides.updatedAt ?? 1000,
+  };
+}
+
+function makeEdge(
+  a: string,
+  b: string,
+  status: 'accepted' | 'pending' = 'accepted'
+): FriendEdgeDoc {
+  const [p1, p2] = a < b ? [a, b] : [b, a];
+  return {
+    id: pairEdgeId(p1, p2),
+    participants: [p1, p2],
+    requesterUid: a,
+    recipientUid: b,
+    status,
+    friendStreakDays: 0,
+    createdAt: 1000,
+    updatedAt: 1000,
+  };
+}
 
 describe('Theme pixel avatar quantization', () => {
   it('maps arbitrary RGBA pixels strictly onto each active theme palette', () => {
@@ -38,91 +87,134 @@ describe('Theme pixel avatar quantization', () => {
   });
 });
 
-describe('Duolingo-style Friend Codes, Shared Streaks & 10-Tier Leagues', () => {
-  it('round-trips compact HAB- friend codes and rejects invalid inputs', () => {
-    const code = encodeFriendCode({
-      displayName: 'Nova CRTs',
-      handle: '@nova_crt',
-      avatarIcon: 'terminal',
-      weeklyXp: 245,
-      currentStreak: 19,
-      checkedInToday: true,
-    });
-    expect(code.startsWith('HAB-')).toBe(true);
+describe('Verified Social Graph, Invite Links, Shared Streaks & Zero-Bot Leagues', () => {
+  it('generates deterministic HAB-XXXXX-XXXXX invite codes and extracts them from URLs/messages', () => {
+    const code = makeInviteCodeForUid('uid_alice_123');
+    expect(code).toMatch(/^HAB-[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+    expect(makeInviteCodeForUid('uid_alice_123')).toBe(code);
 
-    const decoded = decodeFriendCode(code);
-    expect(decoded).toEqual({
-      displayName: 'Nova CRTs',
-      handle: '@nova_crt',
-      avatarIcon: 'terminal',
-      weeklyXp: 245,
-      currentStreak: 19,
-      checkedInToday: true,
-    });
-
-    expect(decodeFriendCode('bad-code')).toBeNull();
-    expect(decodeFriendCode('HAB-%%%invalid%%%')).toBeNull();
+    expect(extractInviteCode(code)).toBe(code);
+    expect(extractInviteCode(`https://habitat-exe.vercel.app/invite/${code.toLowerCase()}`)).toBe(code);
+    expect(extractInviteCode(`https://habitat-exe.vercel.app/profile?tab=social&invite=${code}`)).toBe(code);
+    expect(extractInviteCode(`Join me! Use code ${code} in HABITAT`)).toBe(code);
+    expect(extractInviteCode('not-a-code')).toBeNull();
   });
 
-  it('builds a 12-person Weekly League board with promotion & demotion zones', () => {
-    const social = createDefaultSocialState('2026-12-14', 1, 10000);
+  it('produces order-independent canonical pairEdgeId and advances shared friend streaks accurately', () => {
+    expect(pairEdgeId('u_b', 'u_a')).toBe('u_a__u_b');
+    expect(pairEdgeId('u_a', 'u_b')).toBe('u_a__u_b');
 
-    // Bronze: no demotion zone, Top 3 promote
-    const bronze = computeWeeklyLeagueBoard({
-      leagueTier: 'bronze',
-      weekStart: '2026-12-14',
-      todayStr: '2026-12-18',
-      userDisplayName: 'Tester',
-      userHandle: '@tester',
-      userAvatarIcon: 'computer',
-      userWeeklyXp: 999,
-      userBestStreak: 12,
-      friends: social.friends,
+    expect(computeNextFriendStreak(0, undefined, '2026-12-14', true)).toEqual({
+      friendStreakDays: 1,
+      lastBothCheckedInDate: '2026-12-14',
     });
-    expect(bronze.participants).toHaveLength(12);
-    expect(bronze.userRank).toBe(1);
-    expect(bronze.userZone).toBe('promote');
-    expect(bronze.participants.some((p) => p.zone === 'demote')).toBe(false);
+    expect(computeNextFriendStreak(3, '2026-12-13', '2026-12-14', true)).toEqual({
+      friendStreakDays: 4,
+      lastBothCheckedInDate: '2026-12-14',
+    });
+    expect(computeNextFriendStreak(4, '2026-12-14', '2026-12-14', true)).toEqual({
+      friendStreakDays: 4,
+      lastBothCheckedInDate: '2026-12-14',
+    });
+    expect(computeNextFriendStreak(5, '2026-12-11', '2026-12-14', true)).toEqual({
+      friendStreakDays: 1,
+      lastBothCheckedInDate: '2026-12-14',
+    });
+    expect(computeNextFriendStreak(5, '2026-12-13', '2026-12-14', false)).toEqual({
+      friendStreakDays: 5,
+      lastBothCheckedInDate: '2026-12-13',
+    });
+  });
 
-    // Gold: Top 3 promote, Bottom 3 demote
-    const gold = computeWeeklyLeagueBoard({
+  it('computes 2-hop mutual-friend recommendations sorted by mutual count while excluding self/pending/friends', () => {
+    const profiles: Record<string, SocialProfileNode> = {
+      me: makeNode({ uid: 'me', displayName: 'Me' }),
+      f1: makeNode({ uid: 'f1', displayName: 'Alice' }),
+      f2: makeNode({ uid: 'f2', displayName: 'Bob' }),
+      pendingUser: makeNode({ uid: 'pendingUser', displayName: 'Pending Pete' }),
+      sugOne: makeNode({ uid: 'sugOne', displayName: 'Dana', weeklyXp: 300 }),
+      sugTwo: makeNode({ uid: 'sugTwo', displayName: 'Charlie', weeklyXp: 150 }),
+    };
+
+    const myEdges: FriendEdgeDoc[] = [
+      makeEdge('me', 'f1', 'accepted'),
+      makeEdge('me', 'f2', 'accepted'),
+      makeEdge('me', 'pendingUser', 'pending'),
+    ];
+
+    const secondHopEdges: FriendEdgeDoc[] = [
+      makeEdge('f1', 'sugTwo', 'accepted'),
+      makeEdge('f2', 'sugTwo', 'accepted'), // 2 mutuals
+      makeEdge('f1', 'sugOne', 'accepted'), // 1 mutual
+      makeEdge('f1', 'pendingUser', 'accepted'), // already pending with me -> excluded
+    ];
+
+    const suggestions = computeTwoHopSuggestions('me', myEdges, secondHopEdges, profiles);
+    expect(suggestions.map((s) => s.profile.uid)).toEqual(['sugTwo', 'sugOne']);
+    expect(suggestions[0].mutualCount).toBe(2);
+    expect(suggestions[0].mutualFriendNames).toEqual(['Alice', 'Bob']);
+  });
+
+  it('builds verified-only Weekly League boards with zero synthetic bots', () => {
+    const self = makeNode({ uid: 'u1', displayName: 'Me', weeklyXp: 240, leagueTier: 'gold' });
+    const friendGold = makeNode({ uid: 'u2', displayName: 'Friend', weeklyXp: 180, leagueTier: 'gold' });
+    const rivalGold = makeNode({ uid: 'u3', displayName: 'Cohort', weeklyXp: 300, leagueTier: 'gold' });
+    const staleWeekPeer = makeNode({ uid: 'u4', displayName: 'OldWeek', weeklyXp: 999, leagueTier: 'gold', weekKey: '2026-12-07' });
+    const otherTierPeer = makeNode({ uid: 'u5', displayName: 'SilverUser', weeklyXp: 500, leagueTier: 'silver' });
+
+    const leagueBoard = computeWeeklyLeagueBoard({
       leagueTier: 'gold',
       weekStart: '2026-12-14',
-      todayStr: '2026-12-18',
-      userDisplayName: 'Tester',
-      userHandle: '@tester',
-      userAvatarIcon: 'computer',
-      userWeeklyXp: 0,
-      userBestStreak: 0,
-      friends: social.friends,
+      todayStr: '2026-12-16',
+      selfUid: 'u1',
+      selfProfile: self,
+      peerProfiles: [friendGold, rivalGold, staleWeekPeer, otherTierPeer],
+      friendUidSet: new Set(['u2']),
+      scope: 'league',
     });
-    expect(gold.participants.filter((p) => p.zone === 'promote')).toHaveLength(3);
-    expect(gold.participants.filter((p) => p.zone === 'demote')).toHaveLength(3);
-    expect(gold.userZone).toBe('demote');
+
+    // Only real verified peers in gold tier appear (no synthetic bots!)
+    expect(leagueBoard.participants.map((p) => p.uid)).toEqual(['u3', 'u1', 'u2', 'u4']);
+    expect(leagueBoard.participants.every((p) => p.verified)).toBe(true);
+    expect(leagueBoard.participants.find((p) => p.uid === 'u4')?.weeklyXp).toBe(0);
+    expect(leagueBoard.userRank).toBe(2);
+
+    const friendsBoard = computeWeeklyLeagueBoard({
+      leagueTier: 'gold',
+      weekStart: '2026-12-14',
+      todayStr: '2026-12-16',
+      selfUid: 'u1',
+      selfProfile: self,
+      peerProfiles: [friendGold, rivalGold, staleWeekPeer, otherTierPeer],
+      friendUidSet: new Set(['u2']),
+      scope: 'friends',
+    });
+    expect(friendsBoard.participants.map((p) => p.uid)).toEqual(['u1', 'u2']);
+  });
+
+  it('starts default social state with zero fake starter friends and validates via Zod', () => {
+    const state = createDefaultSocialState('2026-12-14', 1);
+    expect(state.friends).toEqual([]);
+    const res = UserSocialStateSchema.safeParse(state);
+    expect(res.success).toBe(true);
   });
 
   it('evaluates league promotion, hold, and demotion transitions accurately', () => {
-    expect(evaluateLeagueTransition('bronze', 2)).toEqual({
+    expect(evaluateLeagueTransition('bronze', 2, 12)).toEqual({
       nextTier: 'silver',
       outcome: 'promoted',
     });
-    expect(evaluateLeagueTransition('gold', 6)).toEqual({
+    expect(evaluateLeagueTransition('gold', 6, 12)).toEqual({
       nextTier: 'gold',
       outcome: 'held',
     });
-    expect(evaluateLeagueTransition('gold', 11)).toEqual({
+    expect(evaluateLeagueTransition('gold', 11, 12)).toEqual({
       nextTier: 'silver',
       outcome: 'demoted',
     });
-    expect(evaluateLeagueTransition('diamond', 1)).toEqual({
+    expect(evaluateLeagueTransition('diamond', 1, 12)).toEqual({
       nextTier: 'diamond',
       outcome: 'held',
     });
-  });
-
-  it('validates UserSocialState via Zod schema', () => {
-    const state = createDefaultSocialState('2026-12-14', 1, 10000);
-    const res = UserSocialStateSchema.safeParse(state);
-    expect(res.success).toBe(true);
   });
 });

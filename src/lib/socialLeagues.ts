@@ -2,9 +2,10 @@ import { addDays, diffDays, getWeekStart } from './dates';
 import type {
   AvatarGlyph,
   Completion,
-  FriendQuestState,
-  FriendRecord,
+  FriendEdgeDoc,
   LeagueTier,
+  SocialProfileNode,
+  TwoHopSuggestion,
   UserSocialState,
 } from '../types/habitat';
 
@@ -36,81 +37,6 @@ export function getLeagueMeta(tier: LeagueTier): LeagueTierMeta {
 
 export function higherLeagueTier(a: LeagueTier, b: LeagueTier): LeagueTier {
   return getLeagueMeta(a).index >= getLeagueMeta(b).index ? a : b;
-}
-
-export interface FriendCodePayload {
-  displayName: string;
-  handle: string;
-  avatarIcon: AvatarGlyph;
-  weeklyXp: number;
-  currentStreak: number;
-  checkedInToday: boolean;
-}
-
-function toBase64Url(str: string): string {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-}
-
-function fromBase64Url(b64: string): string {
-  const padded = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
-  const bin = atob(padded);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
-}
-
-export function encodeFriendCode(payload: FriendCodePayload): string {
-  const compact = {
-    n: payload.displayName.trim().slice(0, 32) || 'Resident',
-    h: payload.handle.trim().slice(0, 24) || '@resident',
-    a: payload.avatarIcon,
-    x: Math.max(0, Math.round(payload.weeklyXp)),
-    s: Math.max(0, Math.round(payload.currentStreak)),
-    c: payload.checkedInToday ? 1 : 0,
-  };
-  return `HAB-${toBase64Url(JSON.stringify(compact))}`;
-}
-
-const VALID_GLYPHS = new Set<AvatarGlyph>([
-  'computer',
-  'sun',
-  'moon',
-  'star',
-  'leaf',
-  'trophy',
-  'key',
-  'terminal',
-  'book',
-  'heart',
-]);
-
-export function decodeFriendCode(code: string): FriendCodePayload | null {
-  const trimmed = code.trim();
-  if (!trimmed.startsWith('HAB-') || trimmed.length < 10) return null;
-  try {
-    const raw = fromBase64Url(trimmed.slice(4));
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (typeof parsed.n !== 'string' || typeof parsed.h !== 'string') return null;
-    const glyph = VALID_GLYPHS.has(parsed.a as AvatarGlyph)
-      ? (parsed.a as AvatarGlyph)
-      : 'computer';
-    const handle = parsed.h.trim().startsWith('@')
-      ? parsed.h.trim().slice(0, 32)
-      : `@${parsed.h.trim().slice(0, 31)}`;
-    return {
-      displayName: parsed.n.trim().slice(0, 60) || 'Resident',
-      handle,
-      avatarIcon: glyph,
-      weeklyXp: Math.max(0, Math.min(20000, Math.round(Number(parsed.x) || 0))),
-      currentStreak: Math.max(0, Math.min(3650, Math.round(Number(parsed.s) || 0))),
-      checkedInToday: Boolean(parsed.c),
-    };
-  } catch {
-    return null;
-  }
 }
 
 export function computeUserWeeklyXp(
@@ -146,117 +72,37 @@ export function computeUserWeeklyCheckIns(
   return count;
 }
 
-export function createStarterFriends(nowTs: number): FriendRecord[] {
-  return [
-    {
-      id: 'buddy_kaito',
-      displayName: 'Kaito.sys',
-      handle: '@kaito_node',
-      avatarIcon: 'terminal',
-      weeklyXp: 115,
-      currentStreak: 12,
-      friendStreakDays: 6,
-      checkedInToday: true,
-      addedAt: nowTs - 86400000 * 6,
-    },
-    {
-      id: 'buddy_mira',
-      displayName: 'Mira Liminal',
-      handle: '@mira_crt',
-      avatarIcon: 'moon',
-      weeklyXp: 85,
-      currentStreak: 8,
-      friendStreakDays: 4,
-      checkedInToday: true,
-      addedAt: nowTs - 86400000 * 4,
-    },
-    {
-      id: 'buddy_sol',
-      displayName: 'Sol Amber',
-      handle: '@sol_lcd',
-      avatarIcon: 'sun',
-      weeklyXp: 55,
-      currentStreak: 5,
-      friendStreakDays: 3,
-      checkedInToday: false,
-      addedAt: nowTs - 86400000 * 3,
-    },
-  ];
-}
-
-export function createDefaultFriendQuest(
-  weekKey: string,
-  friends: FriendRecord[]
-): FriendQuestState {
-  const partner = friends[0] ?? {
-    id: 'buddy_kaito',
-    displayName: 'Kaito.sys',
-  };
-  return {
-    weekKey,
-    partnerId: partner.id,
-    partnerName: partner.displayName,
-    title: 'Clear 14 habits together this week',
-    target: 14,
-    partnerProgress: 6,
-    claimed: false,
-  };
-}
-
 export function createDefaultSocialState(
   todayStr: string,
-  weekStartsOn: 0 | 1 = 1,
-  nowTs = 1797240000000
+  weekStartsOn: 0 | 1 = 1
 ): UserSocialState {
   const weekKey = getWeekStart(todayStr, weekStartsOn);
-  const friends = createStarterFriends(nowTs);
   return {
-    friends,
+    friends: [],
     leagueTier: 'bronze',
     highestLeagueTier: 'bronze',
     leagueWeeksCompleted: 0,
     lastEvaluatedWeekKey: weekKey,
-    friendQuest: createDefaultFriendQuest(weekKey, friends),
+    friendQuest: undefined,
     questBonusXp: 0,
     nudgesSentCount: 0,
     highFivesSentCount: 0,
   };
 }
 
-const TERMINAL_RIVAL_NAMES = [
-  { name: 'ZeroBit', handle: '@zerobit', icon: 'computer' as AvatarGlyph },
-  { name: 'Nora V.', handle: '@nora_v', icon: 'book' as AvatarGlyph },
-  { name: 'Flux99', handle: '@flux_99', icon: 'star' as AvatarGlyph },
-  { name: 'Halcyon', handle: '@halcyon', icon: 'leaf' as AvatarGlyph },
-  { name: 'Unit-04', handle: '@unit04', icon: 'key' as AvatarGlyph },
-  { name: 'Kestrel', handle: '@kestrel', icon: 'heart' as AvatarGlyph },
-  { name: 'EchoLine', handle: '@echoline', icon: 'moon' as AvatarGlyph },
-  { name: 'Soren_K', handle: '@soren_k', icon: 'sun' as AvatarGlyph },
-  { name: 'Phosphor', handle: '@phosphor', icon: 'terminal' as AvatarGlyph },
-  { name: 'Cassini', handle: '@cassini', icon: 'trophy' as AvatarGlyph },
-  { name: 'Tessera', handle: '@tessera', icon: 'star' as AvatarGlyph },
-];
-
-function hashString(input: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
 export type LeagueZone = 'promote' | 'safe' | 'demote';
 
 export interface LeagueParticipant {
   id: string;
+  uid: string;
   displayName: string;
   handle: string;
   avatarIcon: AvatarGlyph;
   avatarPhotoUrl?: string;
   weeklyXp: number;
   streak: number;
-  kind: 'self' | 'friend' | 'rival';
+  verified: boolean;
+  kind: 'self' | 'friend' | 'verified';
   rank: number;
   zone: LeagueZone;
 }
@@ -277,13 +123,11 @@ export interface LeagueBoardParams {
   leagueTier: LeagueTier;
   weekStart: string;
   todayStr: string;
-  userDisplayName: string;
-  userHandle: string;
-  userAvatarIcon: AvatarGlyph;
-  userAvatarPhotoUrl?: string;
-  userWeeklyXp: number;
-  userBestStreak: number;
-  friends: FriendRecord[];
+  selfUid: string;
+  selfProfile: SocialProfileNode;
+  peerProfiles: SocialProfileNode[];
+  friendUidSet: Set<string>;
+  scope: 'league' | 'friends';
 }
 
 export function computeWeeklyLeagueBoard(
@@ -296,79 +140,79 @@ export function computeWeeklyLeagueBoard(
     Math.min(7, diffDays(params.weekStart, params.todayStr) + 1)
   );
   const daysLeftInWeek = Math.max(0, 7 - elapsedDays);
-  const paceScale = elapsedDays / 7;
 
-  const entries: Omit<LeagueParticipant, 'rank' | 'zone'>[] = [
-    {
-      id: 'self',
-      displayName: params.userDisplayName,
-      handle: params.userHandle,
-      avatarIcon: params.userAvatarIcon,
-      avatarPhotoUrl: params.userAvatarPhotoUrl,
-      weeklyXp: params.userWeeklyXp,
-      streak: params.userBestStreak,
-      kind: 'self',
-    },
-  ];
+  const deduped = new Map<string, Omit<LeagueParticipant, 'rank' | 'zone'>>();
+  const selfXp =
+    params.selfProfile.weekKey === params.weekStart
+      ? params.selfProfile.weeklyXp
+      : 0;
 
-  const friendCap = params.friends.slice(0, 6);
-  for (const fr of friendCap) {
-    entries.push({
-      id: fr.id,
-      displayName: fr.displayName,
-      handle: fr.handle,
-      avatarIcon: fr.avatarIcon,
-      weeklyXp: Math.round(fr.weeklyXp * Math.max(0.5, paceScale)),
-      streak: fr.currentStreak,
-      kind: 'friend',
+  deduped.set(params.selfUid, {
+    id: params.selfUid,
+    uid: params.selfUid,
+    displayName: params.selfProfile.displayName,
+    handle: params.selfProfile.handle,
+    avatarIcon: params.selfProfile.avatarIcon,
+    avatarPhotoUrl: params.selfProfile.avatarPhotoDataUrl,
+    weeklyXp: selfXp,
+    streak: params.selfProfile.currentStreak,
+    verified: true,
+    kind: 'self',
+  });
+
+  for (const peer of params.peerProfiles) {
+    if (!peer.uid || peer.uid === params.selfUid || !peer.verified) continue;
+    const isFriend = params.friendUidSet.has(peer.uid);
+    if (params.scope === 'friends' && !isFriend) continue;
+    if (params.scope === 'league' && peer.leagueTier !== params.leagueTier) continue;
+    if (deduped.has(peer.uid)) continue;
+
+    deduped.set(peer.uid, {
+      id: peer.uid,
+      uid: peer.uid,
+      displayName: peer.displayName,
+      handle: peer.handle,
+      avatarIcon: peer.avatarIcon,
+      avatarPhotoUrl: peer.avatarPhotoDataUrl,
+      weeklyXp: peer.weekKey === params.weekStart ? peer.weeklyXp : 0,
+      streak: peer.currentStreak,
+      verified: true,
+      kind: isFriend ? 'friend' : 'verified',
     });
   }
 
-  let idx = 0;
-  while (entries.length < 12 && idx < TERMINAL_RIVAL_NAMES.length) {
-    const rival = TERMINAL_RIVAL_NAMES[idx];
-    const seed = hashString(`${params.weekStart}:${params.leagueTier}:${rival.handle}`);
-    const frac = (seed % 1000) / 1000;
-    const rawBand =
-      tierMeta.minBandXp + frac * (tierMeta.maxBandXp - tierMeta.minBandXp);
-    const scaledXp = Math.max(15, Math.round((rawBand * paceScale) / 5) * 5);
-    const streak = 2 + (seed % 21);
-
-    entries.push({
-      id: `rival_${idx}`,
-      displayName: rival.name,
-      handle: rival.handle,
-      avatarIcon: rival.icon,
-      weeklyXp: scaledXp,
-      streak,
-      kind: 'rival',
-    });
-    idx += 1;
-  }
-
+  const entries = Array.from(deduped.values());
   entries.sort(
     (a, b) =>
       b.weeklyXp - a.weeklyXp ||
-      (a.kind === 'self' ? -1 : b.kind === 'self' ? 1 : a.displayName.localeCompare(b.displayName))
+      (a.kind === 'self'
+        ? -1
+        : b.kind === 'self'
+          ? 1
+          : a.displayName.localeCompare(b.displayName))
   );
 
-  const canPromote = tierMeta.index < LEAGUE_TIERS.length - 1;
-  const canDemote = tierMeta.index > 0;
   const total = entries.length;
+  const canPromote =
+    params.scope === 'league' && tierMeta.index < LEAGUE_TIERS.length - 1;
+  const canDemote = params.scope === 'league' && tierMeta.index > 0;
+  const promoteCount =
+    canPromote && total >= 2 ? Math.min(3, Math.max(1, Math.floor(total / 3))) : 0;
+  const demoteCount = canDemote && total >= 6 ? Math.min(3, Math.floor(total / 4)) : 0;
 
   const participants: LeagueParticipant[] = entries.map((entry, i) => {
     const rank = i + 1;
     let zone: LeagueZone = 'safe';
-    if (canPromote && rank <= 3) zone = 'promote';
-    else if (canDemote && rank > total - 3) zone = 'demote';
+    if (promoteCount > 0 && rank <= promoteCount) zone = 'promote';
+    else if (demoteCount > 0 && rank > total - demoteCount) zone = 'demote';
     return { ...entry, rank, zone };
   });
 
   const selfEntry = participants.find((p) => p.kind === 'self') ?? participants[0];
-  const thirdXp = participants[2]?.weeklyXp ?? 0;
-  const demoteCutoffXp = canDemote
-    ? participants[Math.max(0, total - 3)]?.weeklyXp ?? 0
-    : 0;
+  const cutoffIdx = Math.max(0, promoteCount - 1);
+  const promoteCutoffXp = promoteCount > 0 ? participants[cutoffIdx]?.weeklyXp ?? 0 : 0;
+  const demoteCutoffXp =
+    demoteCount > 0 ? participants[Math.max(0, total - demoteCount)]?.weeklyXp ?? 0 : 0;
 
   return {
     tierMeta,
@@ -379,26 +223,108 @@ export function computeWeeklyLeagueBoard(
     userRank: selfEntry.rank,
     userZone: selfEntry.zone,
     xpToPromote:
-      canPromote && selfEntry.rank > 3
-        ? Math.max(1, thirdXp - selfEntry.weeklyXp + 1)
+      promoteCount > 0 && selfEntry.rank > promoteCount
+        ? Math.max(1, promoteCutoffXp - selfEntry.weeklyXp + 1)
         : 0,
-    xpAboveDemote: canDemote
-      ? Math.max(0, selfEntry.weeklyXp - demoteCutoffXp)
-      : selfEntry.weeklyXp,
+    xpAboveDemote:
+      demoteCount > 0
+        ? Math.max(0, selfEntry.weeklyXp - demoteCutoffXp)
+        : selfEntry.weeklyXp,
   };
 }
 
 export function evaluateLeagueTransition(
   currentTier: LeagueTier,
   finalRank: number,
-  cohortSize = 12
+  cohortSize: number
 ): { nextTier: LeagueTier; outcome: 'promoted' | 'held' | 'demoted' } {
   const curIdx = getLeagueMeta(currentTier).index;
-  if (finalRank <= 3 && curIdx < LEAGUE_TIERS.length - 1) {
+  const promoteCount =
+    cohortSize >= 2 ? Math.min(3, Math.max(1, Math.floor(cohortSize / 3))) : 0;
+  const demoteCount =
+    cohortSize >= 6 ? Math.min(3, Math.floor(cohortSize / 4)) : 0;
+
+  if (promoteCount > 0 && finalRank <= promoteCount && curIdx < LEAGUE_TIERS.length - 1) {
     return { nextTier: LEAGUE_TIERS[curIdx + 1].id, outcome: 'promoted' };
   }
-  if (finalRank > Math.max(3, cohortSize - 3) && curIdx > 0) {
+  if (
+    demoteCount > 0 &&
+    finalRank > Math.max(promoteCount, cohortSize - demoteCount) &&
+    curIdx > 0
+  ) {
     return { nextTier: LEAGUE_TIERS[curIdx - 1].id, outcome: 'demoted' };
   }
   return { nextTier: currentTier, outcome: 'held' };
+}
+
+/**
+ * Computes 2-hop graph recommendations ("Friends of Friends") from accepted edges.
+ */
+export function computeTwoHopSuggestions(
+  myUid: string,
+  myEdges: FriendEdgeDoc[],
+  secondHopEdges: FriendEdgeDoc[],
+  profilesByUid: Record<string, SocialProfileNode>
+): TwoHopSuggestion[] {
+  const directFriendUids = new Set<string>();
+  const excludedUids = new Set<string>([myUid]);
+
+  for (const edge of myEdges) {
+    const other = edge.participants.find((u) => u !== myUid);
+    if (!other) continue;
+    excludedUids.add(other);
+    if (edge.status === 'accepted') {
+      directFriendUids.add(other);
+    }
+  }
+
+  if (directFriendUids.size === 0) return [];
+
+  const mutualMap = new Map<string, Set<string>>();
+
+  for (const edge of secondHopEdges) {
+    if (edge.status !== 'accepted') continue;
+    const [a, b] = edge.participants;
+    if (!a || !b) continue;
+
+    if (directFriendUids.has(a) && !excludedUids.has(b)) {
+      let set = mutualMap.get(b);
+      if (!set) {
+        set = new Set<string>();
+        mutualMap.set(b, set);
+      }
+      set.add(a);
+    } else if (directFriendUids.has(b) && !excludedUids.has(a)) {
+      let set = mutualMap.get(a);
+      if (!set) {
+        set = new Set<string>();
+        mutualMap.set(a, set);
+      }
+      set.add(b);
+    }
+  }
+
+  const out: TwoHopSuggestion[] = [];
+  for (const [candidateUid, mutualSet] of mutualMap.entries()) {
+    const profile = profilesByUid[candidateUid];
+    if (!profile || !profile.verified) continue;
+    const mutualFriendUids = Array.from(mutualSet);
+    const mutualFriendNames = mutualFriendUids.map(
+      (fUid) => profilesByUid[fUid]?.displayName || profilesByUid[fUid]?.handle || 'Friend'
+    );
+    out.push({
+      profile,
+      mutualFriendUids,
+      mutualFriendNames,
+      mutualCount: mutualFriendUids.length,
+    });
+  }
+
+  out.sort(
+    (a, b) =>
+      b.mutualCount - a.mutualCount ||
+      b.profile.weeklyXp - a.profile.weeklyXp ||
+      a.profile.displayName.localeCompare(b.profile.displayName)
+  );
+  return out;
 }

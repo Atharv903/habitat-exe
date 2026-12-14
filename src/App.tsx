@@ -1,10 +1,12 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BrowserRouter,
+  Navigate,
   Route,
   Routes,
   useLocation,
   useNavigate,
+  useParams,
 } from 'react-router-dom';
 import { useHabitatStore } from './store/useHabitatStore';
 import {
@@ -52,7 +54,12 @@ import {
   AmberMessagesScreen,
   AmberPhoneMenu,
 } from './components/amber/AmberPhoneMenu';
-import { getEffectiveDate } from './lib/dates';
+import { getEffectiveDate, getWeekStart } from './lib/dates';
+import {
+  extractInviteCode,
+  readPendingInviteCode,
+  savePendingInviteCode,
+} from './lib/socialInvite';
 import { isHabitScheduledOnDate } from './lib/streaks';
 import { getTimeMood } from './lib/ambientCopy';
 import {
@@ -114,6 +121,16 @@ const PREVIEW_SESSION_KEY = 'habitat_exe_preview_session';
 const BOOT_SHOWN_KEY = 'habitat_boot_shown_v1';
 const UI_OVERRIDE_KEY = 'habitat_ui_override_v1';
 const UI_LOCAL_PREF_KEY = 'habitat_ui_v2_pref_v1';
+
+const InviteRouteRedirect: React.FC = () => {
+  const { code } = useParams<{ code: string }>();
+  const normalized = code ? extractInviteCode(code) : null;
+  if (normalized) {
+    savePendingInviteCode(normalized);
+    return <Navigate to={`/profile?tab=social&invite=${normalized}`} replace />;
+  }
+  return <Navigate to="/profile?tab=social" replace />;
+};
 
 function resolveUiV2(_flag?: boolean): boolean {
   try {
@@ -521,6 +538,117 @@ const AppShell: React.FC = () => {
     soundEngine.shiftRoomTone(location.pathname);
   }, [location.pathname]);
 
+  // Capture invite links (/invite/HAB-... or ?invite=...) even before login/onboarding
+  useEffect(() => {
+    const searchCode = new URLSearchParams(location.search).get('invite') ?? '';
+    const pathCode = location.pathname.startsWith('/invite/')
+      ? location.pathname.slice('/invite/'.length)
+      : '';
+    const found = extractInviteCode(searchCode) ?? extractInviteCode(pathCode);
+    if (found) {
+      savePendingInviteCode(found);
+    }
+  }, [location.pathname, location.search]);
+
+  // Redirect once signed-in + synced user lands with a pending invite
+  useEffect(() => {
+    if (
+      !user ||
+      user.isPreview ||
+      !initialSyncReady ||
+      (!settings.onboardingCompleted && habits.length === 0)
+    ) {
+      return;
+    }
+    const pending = readPendingInviteCode();
+    if (pending && location.pathname !== '/profile') {
+      navigate(`/profile?tab=social&invite=${pending}`, { replace: true });
+    }
+  }, [
+    habits.length,
+    initialSyncReady,
+    location.pathname,
+    navigate,
+    settings.onboardingCompleted,
+    user,
+  ]);
+
+  // Background publish of verified social graph node (weekly XP, streak, handle, invite)
+  useEffect(() => {
+    if (!user || user.isPreview || !initialSyncReady) return;
+    const timer = window.setTimeout(() => {
+      void Promise.all([
+        import('./lib/socialGraph'),
+        import('./lib/socialLeagues'),
+        import('./lib/streaks'),
+      ])
+        .then(([graphMod, leaguesMod, streaksMod]) => {
+          const s = useHabitatStore.getState();
+          const curUser = s.user;
+          if (!curUser || curUser.isPreview || !s.initialSyncReady) return;
+          const curSettings = s.settings;
+          const today = getEffectiveDate(new Date(), curSettings.rolloverHour);
+          const weekKey = getWeekStart(today, curSettings.weekStartsOn);
+          const active = s.habits.filter((h) => !h.archived && !h.trashedAt);
+          let bestStreak = 0;
+          let checkedToday = false;
+          for (const h of active) {
+            const st = streaksMod.computeHabitStats(
+              h,
+              s.completions,
+              today,
+              curSettings.weekStartsOn
+            );
+            if (st.currentStreak > bestStreak) bestStreak = st.currentStreak;
+            if (s.completions[`${h.id}_${today}`]?.status === 'completed') {
+              checkedToday = true;
+            }
+          }
+          const prof = curSettings.profile ?? {};
+          const displayName =
+            prof.displayName?.trim() || curUser.displayName?.trim() || 'Resident';
+          const handle =
+            prof.handle?.trim() ||
+            (curUser.email ? curUser.email.split('@')[0] : 'resident');
+          const bonusXp = curSettings.social?.questBonusXp ?? 0;
+          return graphMod.publishMySocialProfile({
+            uid: curUser.uid,
+            displayName,
+            handle,
+            avatarIcon: prof.avatarIcon ?? 'computer',
+            avatarPhotoDataUrl: prof.avatarPhotoDataUrl,
+            weeklyXp: leaguesMod.computeUserWeeklyXp(
+              s.completions,
+              weekKey,
+              today,
+              bonusXp
+            ),
+            weeklyCheckIns: leaguesMod.computeUserWeeklyCheckIns(
+              s.completions,
+              weekKey,
+              today
+            ),
+            currentStreak: bestStreak,
+            lastCheckInDate: checkedToday ? today : undefined,
+            leagueTier: curSettings.social?.leagueTier ?? 'bronze',
+            weekKey,
+          });
+        })
+        .catch(() => {});
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [
+    completions,
+    habits,
+    initialSyncReady,
+    settings.profile,
+    settings.rolloverHour,
+    settings.social?.leagueTier,
+    settings.social?.questBonusXp,
+    settings.weekStartsOn,
+    user,
+  ]);
+
   useEffect(() => {
     if (!user) return;
     const stopReminders = startReminderEngine(
@@ -799,6 +927,7 @@ const AppShell: React.FC = () => {
                 <Route path="/recycle-bin" element={<RecycleBinScreen />} />
                 <Route path="/notepad" element={<NotepadScreen />} />
                 <Route path="/profile" element={<ProfileScreen />} />
+                <Route path="/invite/:code" element={<InviteRouteRedirect />} />
                 <Route path="*" element={<TodayScreenV2 />} />
               </Routes>
             </div>
