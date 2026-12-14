@@ -170,7 +170,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   lensPreset: 'off',
   lensStrength: 70,
   glitchIntensity: 'whisper',
-  grainEnabled: true,
+  grainEnabled: false,
   bloomEnabled: true,
   hotspotEnabled: true,
   idleDimmingEnabled: true,

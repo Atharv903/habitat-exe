@@ -376,12 +376,7 @@ const AppShell: React.FC = () => {
       'data-crt',
       fxActive && settings.crtEnabled ? 'on' : 'off'
     );
-    root.setAttribute(
-      'data-grain',
-      fxActive && settings.grainEnabled && settings.atmosphereIntensity > 0
-        ? 'on'
-        : 'off'
-    );
+    root.setAttribute('data-grain', 'off');
     root.setAttribute(
       'data-bloom',
       fxActive && settings.bloomEnabled ? 'on' : 'off'

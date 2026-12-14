@@ -89,11 +89,6 @@ export const OpticsRoot: React.FC<OpticsRootProps> = ({ children }) => {
     lensWanted && opticsTier === 'tier2' && mapUrl && scalePx > 0
   );
 
-  const showGrainOverlay =
-    Boolean(user) &&
-    settings.grainEnabled &&
-    !settings.cleanMode &&
-    settings.atmosphereIntensity > 0;
   const lensStrengthFrac = lensWanted
     ? Number((Math.max(0, Math.min(100, settings.lensStrength)) / 100).toFixed(2))
     : 0;
@@ -141,10 +136,6 @@ export const OpticsRoot: React.FC<OpticsRootProps> = ({ children }) => {
       >
         {children}
       </div>
-
-      {showGrainOverlay && (
-        <div className="optics-grain-overlay" aria-hidden="true" />
-      )}
 
       {lensWanted && (
         <>
