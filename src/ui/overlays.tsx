@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './controls';
 
 export interface WindowProps {
@@ -75,7 +76,7 @@ export const Dialog: React.FC<DialogProps> = ({
   footer,
 }) => {
   if (!open) return null;
-  return (
+  const content = (
     <div className="ui-backdrop ui-backdrop--center" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div className="ui-sheet" onClick={(e) => e.stopPropagation()}>
         <Window title={title} onClose={onClose}>
@@ -89,6 +90,7 @@ export const Dialog: React.FC<DialogProps> = ({
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 };
 
 export interface BottomSheetProps {
@@ -105,7 +107,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   children,
 }) => {
   if (!open) return null;
-  return (
+  const content = (
     <div className="ui-backdrop" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div className="ui-sheet" onClick={(e) => e.stopPropagation()}>
         <Window title={title} onClose={onClose}>
@@ -114,6 +116,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 };
 
 export interface PopoverProps {

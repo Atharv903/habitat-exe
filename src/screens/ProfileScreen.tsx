@@ -1,17 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { addDays, getEffectiveDate } from '../lib/dates';
 import { ACHIEVEMENTS } from '../lib/achievements';
-import { exportAsJSON } from '../lib/exportImport';
 import { isHabitScheduledOnDate } from '../lib/streaks';
+import {
+  processUploadedAvatar,
+  renderThemedPixelAvatar,
+} from '../lib/pixelAvatar';
 import {
   computeProfileSummary,
   exportProfileCardPNG,
 } from '../lib/profileStats';
 import { saveSettings } from '../lib/sync';
 import { PixelIcon } from '../components/icons/PixelIcon';
+import { FriendsLeaguesTab } from '../components/profile/FriendsLeaguesTab';
 import {
   RollingNumber,
   computeStaggerDelayMs,
@@ -60,8 +64,13 @@ export const ProfileScreen: React.FC = () => {
     pushToast,
   } = useHabitatStore();
 
-  const [tab, setTab] = useState<'overview' | 'pillars' | 'trophies'>('overview');
+  const [tab, setTab] = useState<'overview' | 'social' | 'pillars' | 'trophies'>('overview');
   const [editOpen, setEditOpen] = useState(false);
+  const [themedAvatarUrl, setThemedAvatarUrl] = useState<string | undefined>(undefined);
+  const [draftPhotoBase, setDraftPhotoBase] = useState<string | undefined>(undefined);
+  const [draftPhotoThemed, setDraftPhotoThemed] = useState<string | undefined>(undefined);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const profile = settings.profile ?? {};
   const todayStr = getEffectiveDate(new Date(), settings.rolloverHour);
@@ -101,6 +110,35 @@ export const ProfileScreen: React.FC = () => {
   const [draftGoal, setDraftGoal] = useState(profile.seasonGoal ?? '');
   const [draftAvatar, setDraftAvatar] = useState<AvatarGlyph>(avatarGlyph);
 
+  useEffect(() => {
+    let active = true;
+    const base = profile.avatarPhotoDataUrl;
+    if (!base) {
+      setThemedAvatarUrl(undefined);
+      return;
+    }
+    void renderThemedPixelAvatar(base, settings.theme).then((out) => {
+      if (active) setThemedAvatarUrl(out);
+    });
+    return () => {
+      active = false;
+    };
+  }, [profile.avatarPhotoDataUrl, settings.theme]);
+
+  useEffect(() => {
+    let active = true;
+    if (!editOpen || !draftPhotoBase) {
+      setDraftPhotoThemed(undefined);
+      return;
+    }
+    void renderThemedPixelAvatar(draftPhotoBase, settings.theme).then((out) => {
+      if (active) setDraftPhotoThemed(out);
+    });
+    return () => {
+      active = false;
+    };
+  }, [draftPhotoBase, editOpen, settings.theme]);
+
   const openEdit = () => {
     setDraftName(profile.displayName?.trim() || displayName);
     setDraftHandle(profile.handle?.trim() || handle);
@@ -108,7 +146,27 @@ export const ProfileScreen: React.FC = () => {
     setDraftBio(profile.bio ?? '');
     setDraftGoal(profile.seasonGoal ?? '');
     setDraftAvatar(avatarGlyph);
+    setDraftPhotoBase(profile.avatarPhotoDataUrl);
     setEditOpen(true);
+  };
+
+  const handlePhotoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    try {
+      const compactPng = await processUploadedAvatar(file);
+      setDraftPhotoBase(compactPng);
+      feedbackOrchestrator.triggerStepperTick(1);
+    } catch (err) {
+      pushToast({
+        title: 'Photo failed',
+        message: err instanceof Error ? err.message : 'Could not process image.',
+      });
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   const handleSaveProfile = async () => {
@@ -125,6 +183,7 @@ export const ProfileScreen: React.FC = () => {
       bio: draftBio.trim() || undefined,
       seasonGoal: draftGoal.trim() || undefined,
       avatarIcon: draftAvatar,
+      avatarPhotoDataUrl: draftPhotoBase || undefined,
     };
 
     const parsed = UserProfileSchema.safeParse(candidate);
@@ -219,9 +278,24 @@ export const ProfileScreen: React.FC = () => {
                   flexShrink: 0,
                   cursor: 'pointer',
                   padding: 0,
+                  overflow: 'hidden',
                 }}
               >
-                <PixelIcon name={avatarGlyph} size={32} />
+                {themedAvatarUrl ? (
+                  <img
+                    src={themedAvatarUrl}
+                    alt={displayName}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      imageRendering: 'pixelated',
+                      objectFit: 'cover',
+                      display: 'block',
+                    }}
+                  />
+                ) : (
+                  <PixelIcon name={avatarGlyph} size={32} />
+                )}
               </button>
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
@@ -347,6 +421,7 @@ export const ProfileScreen: React.FC = () => {
                   identityStatement: profile.identityStatement ?? '',
                   todayStr,
                   summary,
+                  avatarImageUrl: themedAvatarUrl,
                 });
                 pushToast({
                   title: 'Card exported',
@@ -355,18 +430,6 @@ export const ProfileScreen: React.FC = () => {
               }}
             >
               Share Card (PNG)
-            </Button>
-            <Button
-              compact
-              onClick={() => {
-                exportAsJSON(habits, completions, settings, unlockedAchievements);
-                pushToast({
-                  title: 'Backup saved',
-                  message: 'exported full JSON archive.',
-                });
-              }}
-            >
-              Backup JSON
             </Button>
             <Button compact onClick={() => navigate('/achievements')}>
               Badges ({unlockedAchievements.length}/{ACHIEVEMENTS.length})
@@ -383,12 +446,27 @@ export const ProfileScreen: React.FC = () => {
         ariaLabel="Profile sections"
         items={[
           { id: 'overview', label: 'Overview' },
+          { id: 'social', label: 'Friends & Leagues' },
           { id: 'pillars', label: 'Pillars & Feed' },
           { id: 'trophies', label: 'Trophy Showcase' },
         ]}
         activeId={tab}
         onChange={setTab}
       />
+
+      {tab === 'social' && (
+        <FriendsLeaguesTab
+          todayStr={todayStr}
+          userDisplayName={displayName}
+          userHandle={handle}
+          userAvatarIcon={avatarGlyph}
+          userAvatarPhotoUrl={themedAvatarUrl}
+          userBestStreak={summary.currentBestStreak}
+          userCheckedInToday={activeHabits.some(
+            (h) => completions[`${h.id}_${todayStr}`]?.status === 'completed'
+          )}
+        />
+      )}
 
       {tab === 'overview' && (
         <>
@@ -711,9 +789,71 @@ export const ProfileScreen: React.FC = () => {
         }
       >
         <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
+          {/* Photo Upload + Theme Pixelator */}
           <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
-              Avatar Glyph
+              Pixelated Photo Avatar (auto-matched to active theme)
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
+              <div
+                className="ui-window"
+                style={{
+                  width: 48,
+                  height: 48,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 0,
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                }}
+              >
+                {draftPhotoThemed ? (
+                  <img
+                    src={draftPhotoThemed}
+                    alt="Pixelated avatar preview"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      imageRendering: 'pixelated',
+                      objectFit: 'cover',
+                      display: 'block',
+                    }}
+                  />
+                ) : (
+                  <PixelIcon name={draftAvatar} size={32} />
+                )}
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                aria-label="Upload profile photo"
+                onChange={(e) => void handlePhotoSelected(e)}
+                style={{ display: 'none' }}
+              />
+              <Button
+                compact
+                loading={photoBusy}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Upload Photo
+              </Button>
+              {draftPhotoBase && (
+                <Button
+                  compact
+                  variant="danger"
+                  onClick={() => setDraftPhotoBase(undefined)}
+                >
+                  Remove Photo
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
+              Fallback Avatar Glyph
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
               {AVATAR_CHOICES.map((ch) => (

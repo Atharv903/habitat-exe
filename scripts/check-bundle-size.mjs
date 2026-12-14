@@ -34,7 +34,7 @@ for (const file of entries) {
   if (/^index-.*\.js$/.test(file)) indexJsGz += gzKb;
   if (/^index-.*\.css$/.test(file)) indexCssGz += gzKb;
   if (file.endsWith('.js')) {
-    if (/^(firebase|react-vendor)-/.test(file)) vendorJsGz += gzKb;
+    if (/^(firebase|react-vendor|zod-vendor)-/.test(file)) vendorJsGz += gzKb;
     else if (/^motion-vendor-/.test(file)) motionVendorGz += gzKb;
     else if (/^gesture-vendor-/.test(file)) gestureVendorGz += gzKb;
     else nonVendorAppJsGz += gzKb;

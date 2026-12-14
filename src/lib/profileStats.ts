@@ -348,13 +348,21 @@ export interface ProfileCardExportParams {
   identityStatement: string;
   todayStr: string;
   summary: ProfileSummary;
+  avatarImageUrl?: string;
 }
 
 /**
  * Renders a theme-faithful 640x360 retro ID card PNG reading active CSS theme tokens.
  */
 export function exportProfileCardPNG(params: ProfileCardExportParams): void {
-  const { displayName, handle, identityStatement, todayStr, summary } = params;
+  const {
+    displayName,
+    handle,
+    identityStatement,
+    todayStr,
+    summary,
+    avatarImageUrl,
+  } = params;
   const styles = getComputedStyle(document.documentElement);
   const bgWindow = styles.getPropertyValue('--bg-window').trim() || '#c0c0c0';
   const bgWell = styles.getPropertyValue('--bg-well').trim() || '#dfdfdf';
@@ -371,32 +379,45 @@ export function exportProfileCardPNG(params: ProfileCardExportParams): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // Outer window frame
-  ctx.fillStyle = bgWindow;
-  ctx.fillRect(0, 0, 640, 360);
-  ctx.strokeStyle = borderDark;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 636, 356);
+  const finalize = (avatarImg?: HTMLImageElement) => {
+    // Outer window frame
+    ctx.fillStyle = bgWindow;
+    ctx.fillRect(0, 0, 640, 360);
+    ctx.strokeStyle = borderDark;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 636, 356);
 
-  // Title bar
-  ctx.fillStyle = titleBg;
-  ctx.fillRect(8, 8, 624, 34);
-  ctx.fillStyle = titleFg;
-  ctx.font = 'bold 16px monospace';
-  ctx.fillText(`USER.PRO — HABITAT.EXE RESIDENT CARD`, 18, 30);
-  ctx.fillText(todayStr, 520, 30);
+    // Title bar
+    ctx.fillStyle = titleBg;
+    ctx.fillRect(8, 8, 624, 34);
+    ctx.fillStyle = titleFg;
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText(`USER.PRO — HABITAT.EXE RESIDENT CARD`, 18, 30);
+    ctx.fillText(todayStr, 520, 30);
 
-  // Identity header
-  ctx.fillStyle = textPrimary;
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText(displayName.slice(0, 26), 24, 82);
-  ctx.fillStyle = textMuted;
-  ctx.font = '14px monospace';
-  ctx.fillText(
-    `${handle}  ·  LV ${summary.level} [${summary.rankCode} · ${summary.rankTitle}]  ·  ${summary.totalXp} XP`,
-    24,
-    106
-  );
+    // Optional pixelated avatar box on the left
+    const textX = avatarImg ? 92 : 24;
+    if (avatarImg) {
+      ctx.fillStyle = bgWell;
+      ctx.fillRect(24, 54, 56, 56);
+      ctx.strokeStyle = borderDark;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 54, 56, 56);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(avatarImg, 26, 56, 52, 52);
+    }
+
+    // Identity header
+    ctx.fillStyle = textPrimary;
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(displayName.slice(0, 24), textX, 82);
+    ctx.fillStyle = textMuted;
+    ctx.font = '14px monospace';
+    ctx.fillText(
+      `${handle}  ·  LV ${summary.level} [${summary.rankCode} · ${summary.rankTitle}]  ·  ${summary.totalXp} XP`,
+      textX,
+      106
+    );
 
   // Identity statement box
   ctx.fillStyle = bgWell;
@@ -448,15 +469,25 @@ export function exportProfileCardPNG(params: ProfileCardExportParams): void {
     334
   );
 
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `habitat-profile-${todayStr}.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  }, 'image/png');
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `habitat-profile-${todayStr}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  };
+
+  if (avatarImageUrl) {
+    const img = new Image();
+    img.onload = () => finalize(img);
+    img.onerror = () => finalize();
+    img.src = avatarImageUrl;
+  } else {
+    finalize();
+  }
 }

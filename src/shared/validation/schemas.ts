@@ -114,12 +114,62 @@ export const AvatarGlyphSchema = z.enum([
   'heart',
 ]);
 
+export const LeagueTierSchema = z.enum([
+  'bronze',
+  'silver',
+  'gold',
+  'sapphire',
+  'ruby',
+  'emerald',
+  'amethyst',
+  'pearl',
+  'obsidian',
+  'diamond',
+]);
+
+export const FriendRecordSchema = z.object({
+  id: z.string().min(1),
+  displayName: z.string().trim().min(1).max(60),
+  handle: z.string().trim().min(1).max(32),
+  avatarIcon: AvatarGlyphSchema,
+  weeklyXp: z.number().int().min(0),
+  currentStreak: z.number().int().min(0),
+  friendStreakDays: z.number().int().min(0),
+  checkedInToday: z.boolean(),
+  lastNudgedDate: z.string().optional(),
+  lastHighFivedDate: z.string().optional(),
+  addedAt: z.number(),
+});
+
+export const FriendQuestStateSchema = z.object({
+  weekKey: z.string().min(1),
+  partnerId: z.string().min(1),
+  partnerName: z.string().trim().min(1).max(60),
+  title: z.string().trim().min(1).max(120),
+  target: z.number().int().min(1),
+  partnerProgress: z.number().int().min(0),
+  claimed: z.boolean(),
+});
+
+export const UserSocialStateSchema = z.object({
+  friends: z.array(FriendRecordSchema).max(50),
+  leagueTier: LeagueTierSchema,
+  highestLeagueTier: LeagueTierSchema,
+  leagueWeeksCompleted: z.number().int().min(0),
+  lastEvaluatedWeekKey: z.string().optional(),
+  friendQuest: FriendQuestStateSchema.optional(),
+  questBonusXp: z.number().int().min(0),
+  nudgesSentCount: z.number().int().min(0),
+  highFivesSentCount: z.number().int().min(0),
+});
+
 export const UserProfileSchema = z.object({
   displayName: z.string().trim().max(60).optional(),
   handle: z.string().trim().max(32).optional(),
   identityStatement: z.string().trim().max(160).optional(),
   bio: z.string().trim().max(240).optional(),
   avatarIcon: AvatarGlyphSchema.optional(),
+  avatarPhotoDataUrl: z.string().max(16000).optional(),
   featuredAchievementIds: z.array(z.string().min(1)).max(3).optional(),
   seasonGoal: z.string().trim().max(140).optional(),
 });
@@ -162,6 +212,7 @@ export const UserSettingsSchema = z
     hideCompletedToday: z.boolean().optional(),
     lowEnergyMode: z.boolean().optional(),
     profile: UserProfileSchema.optional(),
+    social: UserSocialStateSchema.optional(),
     weekStartsOn: z.union([z.literal(0), z.literal(1)]),
     rolloverHour: z.number().int().min(0).max(12),
     timeFormat: z.enum(['12h', '24h']),

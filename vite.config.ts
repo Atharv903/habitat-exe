@@ -34,6 +34,9 @@ export default defineConfig({
           if (id.includes('node_modules/@use-gesture')) {
             return 'gesture-vendor';
           }
+          if (id.includes('node_modules/zod')) {
+            return 'zod-vendor';
+          }
           if (
             id.includes('node_modules/react') ||
             id.includes('node_modules/react-dom') ||

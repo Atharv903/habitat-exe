@@ -30,8 +30,57 @@ export interface UserProfile {
   identityStatement?: string;
   bio?: string;
   avatarIcon?: AvatarGlyph;
+  avatarPhotoDataUrl?: string;
   featuredAchievementIds?: string[];
   seasonGoal?: string;
+}
+
+export type LeagueTier =
+  | 'bronze'
+  | 'silver'
+  | 'gold'
+  | 'sapphire'
+  | 'ruby'
+  | 'emerald'
+  | 'amethyst'
+  | 'pearl'
+  | 'obsidian'
+  | 'diamond';
+
+export interface FriendRecord {
+  id: string;
+  displayName: string;
+  handle: string;
+  avatarIcon: AvatarGlyph;
+  weeklyXp: number;
+  currentStreak: number;
+  friendStreakDays: number;
+  checkedInToday: boolean;
+  lastNudgedDate?: string;
+  lastHighFivedDate?: string;
+  addedAt: number;
+}
+
+export interface FriendQuestState {
+  weekKey: string;
+  partnerId: string;
+  partnerName: string;
+  title: string;
+  target: number;
+  partnerProgress: number;
+  claimed: boolean;
+}
+
+export interface UserSocialState {
+  friends: FriendRecord[];
+  leagueTier: LeagueTier;
+  highestLeagueTier: LeagueTier;
+  leagueWeeksCompleted: number;
+  lastEvaluatedWeekKey?: string;
+  friendQuest?: FriendQuestState;
+  questBonusXp: number;
+  nudgesSentCount: number;
+  highFivesSentCount: number;
 }
 
 export interface InboxMessage {
@@ -194,6 +243,7 @@ export interface UserSettings {
   hideCompletedToday?: boolean;
   lowEnergyMode?: boolean;
   profile?: UserProfile;
+  social?: UserSocialState;
   weekStartsOn: 0 | 1; // 0 = Sun, 1 = Mon
   rolloverHour: number; // 0..12, default 4 (4:00 AM)
   timeFormat: '12h' | '24h';
