@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { getMonthGridDays } from '../../lib/dates';
 import type { InboxMessage, SyncState, UserSettings } from '../../types/habitat';
 import { Badge, Button, PixelRing, Slider, Toggle, Window } from '../../ui';
+import { PixelIcon } from '../icons/PixelIcon';
 
 type TrayPanel = 'none' | 'sync' | 'progress' | 'volume' | 'clock' | 'inbox';
 
@@ -63,12 +64,29 @@ export const SystemTrayV2: React.FC<SystemTrayV2Props> = ({
             type="button"
             className="shell-tray-btn shell-tray-btn--desktop-only"
             aria-label="Open Resident Profile"
+            title="Open Resident Profile"
+            style={{ justifyContent: 'center', padding: '0 4px' }}
             onClick={() => {
               setPanel('none');
               onOpenProfile();
             }}
           >
-            PRO
+            {settings.profile?.avatarPhotoDataUrl ? (
+              <img
+                src={settings.profile.avatarPhotoDataUrl}
+                alt={settings.profile.displayName || 'Profile'}
+                style={{
+                  width: 22,
+                  height: 22,
+                  objectFit: 'cover',
+                  display: 'block',
+                  imageRendering: 'auto',
+                  boxShadow: 'var(--elev-sunken)',
+                }}
+              />
+            ) : (
+              <PixelIcon name={settings.profile?.avatarIcon ?? 'computer'} size={16} />
+            )}
           </button>
         )}
         <button
