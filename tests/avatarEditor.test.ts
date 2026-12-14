@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyAvatarAdjustmentsToPixels,
   buildAvatarFilterString,
   computeCoverDrawRect,
+  validateAvatarFile,
 } from '../src/lib/avatarEditor';
 import { UserProfileSchema } from '../src/shared/validation/schemas';
 
@@ -40,5 +42,43 @@ describe('Avatar crop & edit helpers', () => {
       avatarPhotoDataUrl: sampleJpegUrl,
     });
     expect(res.success).toBe(true);
+  });
+
+  it('applies brightness, contrast, bw, warm, and cool adjustments directly to RGBA pixels', () => {
+    // Brightness 140% lifts mid-gray 100 -> 140
+    const bright = new Uint8ClampedArray([100, 100, 100, 255]);
+    applyAvatarAdjustmentsToPixels(bright, 140, 100, 'normal');
+    expect(bright[0]).toBe(140);
+    expect(bright[3]).toBe(255);
+
+    // Contrast 140% pushes 200 brighter and 50 darker around 128
+    const contrast = new Uint8ClampedArray([200, 50, 128, 255]);
+    applyAvatarAdjustmentsToPixels(contrast, 100, 140, 'normal');
+    expect(contrast[0]).toBeGreaterThan(200);
+    expect(contrast[1]).toBeLessThan(50);
+    expect(contrast[2]).toBe(128);
+
+    // B&W equalizes RGB channels
+    const bw = new Uint8ClampedArray([200, 100, 50, 255]);
+    applyAvatarAdjustmentsToPixels(bw, 100, 100, 'bw');
+    expect(bw[0]).toBe(bw[1]);
+    expect(bw[1]).toBe(bw[2]);
+
+    // Warm raises red relative to blue; Cool raises blue relative to red
+    const warm = new Uint8ClampedArray([120, 120, 120, 255]);
+    applyAvatarAdjustmentsToPixels(warm, 100, 100, 'warm');
+    expect(warm[0]).toBeGreaterThan(warm[2]);
+
+    const cool = new Uint8ClampedArray([120, 120, 120, 255]);
+    applyAvatarAdjustmentsToPixels(cool, 100, 100, 'cool');
+    expect(cool[2]).toBeGreaterThan(cool[0]);
+  });
+
+  it('validates image files by MIME type or extension fallback', () => {
+    const mobileFile = new File([new Uint8Array(128)], 'portrait.JPG', { type: '' });
+    expect(() => validateAvatarFile(mobileFile)).not.toThrow();
+
+    const badFile = new File([new Uint8Array(128)], 'notes.txt', { type: 'text/plain' });
+    expect(() => validateAvatarFile(badFile)).toThrow();
   });
 });

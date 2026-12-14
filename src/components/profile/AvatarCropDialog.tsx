@@ -97,8 +97,14 @@ export const AvatarCropDialog: React.FC<AvatarCropDialogProps> = ({
 
   const handleApply = () => {
     if (!loadedImg) return;
-    const dataUrl = exportCroppedAvatarDataUrl(loadedImg, edits, PREVIEW_SIZE);
-    onApply(dataUrl);
+    try {
+      const dataUrl = exportCroppedAvatarDataUrl(loadedImg, edits, PREVIEW_SIZE);
+      onApply(dataUrl);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Could not apply photo edits.'
+      );
+    }
   };
 
   return (
@@ -142,7 +148,11 @@ export const AvatarCropDialog: React.FC<AvatarCropDialogProps> = ({
             }}
             onPointerDown={(e) => {
               if (!loadedImg) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore if pointer capture is unavailable
+              }
               dragRef.current = {
                 active: true,
                 startX: e.clientX,
