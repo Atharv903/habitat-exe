@@ -19,6 +19,7 @@ const GRID_ITEMS: {
   { label: 'Messages', path: '/messages', icon: 'door' },
   { label: 'Weekly', path: '/weekly-review', icon: 'floppy' },
   { label: 'Badges', path: '/achievements', icon: 'trophy' },
+  { label: 'Profile', path: '/profile', icon: 'key' },
   { label: 'Settings', path: '/settings', icon: 'settings' },
 ];
 

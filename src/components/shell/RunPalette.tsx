@@ -59,6 +59,7 @@ export const RunPalette: React.FC<RunPaletteProps> = ({
   const commands = useMemo<PaletteCommand[]>(() => {
     const list: PaletteCommand[] = [
       { id: 'go-today', label: 'Open Today', meta: 'Screen', run: () => onNavigate('/') },
+      { id: 'go-profile', label: 'Open Profile (USER.PRO)', meta: 'Screen', run: () => onNavigate('/profile') },
       { id: 'go-habits', label: 'Open Habits Library', meta: 'Screen', run: () => onNavigate('/habits') },
       { id: 'go-cal', label: 'Open Calendar', meta: 'Screen', run: () => onNavigate('/calendar') },
       { id: 'go-insights', label: 'Open Insights', meta: 'Screen', run: () => onNavigate('/insights') },

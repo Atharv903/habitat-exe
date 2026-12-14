@@ -72,15 +72,6 @@ export const UiKitScreen: React.FC = () => {
               value={settings.theme}
               onChange={(theme) => void saveSettings({ theme })}
             />
-            <SegmentedControl
-              ariaLabel="Density switcher"
-              options={[
-                { value: 'comfortable', label: 'Comfortable' },
-                { value: 'compact', label: 'Compact' },
-              ]}
-              value={density}
-              onChange={(d) => void saveSettings({ density: d })}
-            />
           </div>
 
           <Tabs

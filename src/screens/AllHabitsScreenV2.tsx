@@ -4,7 +4,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { addDays, getEffectiveDate } from '../lib/dates';
 import { computeHabitStats } from '../lib/streaks';
-import { saveHabit, saveHabitOrders, saveSettings } from '../lib/sync';
+import { saveHabit, saveHabitOrders } from '../lib/sync';
 import { moveHabitToBin, restoreHabitFromBin } from '../lib/recycleBin';
 import { feedbackOrchestrator, getThemeTransition } from '../shared/motion';
 import { PixelIcon } from '../components/icons/PixelIcon';
@@ -134,15 +134,6 @@ export const AllHabitsScreenV2: React.FC = () => {
               ]}
               value={view}
               onChange={setView}
-            />
-            <SegmentedControl
-              ariaLabel="Density"
-              options={[
-                { value: 'comfortable', label: 'Comfy' },
-                { value: 'compact', label: 'Compact' },
-              ]}
-              value={settings.density ?? 'comfortable'}
-              onChange={(d) => void saveSettings({ density: d })}
             />
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>

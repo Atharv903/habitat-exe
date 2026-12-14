@@ -106,6 +106,9 @@ const SettingsScreenV2 = lazy(() =>
 const MotionLabScreen = lazy(() =>
   import('./screens/MotionLabScreen').then((m) => ({ default: m.MotionLabScreen }))
 );
+const ProfileScreen = lazy(() =>
+  import('./screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen }))
+);
 
 const PREVIEW_SESSION_KEY = 'habitat_exe_preview_session';
 const BOOT_SHOWN_KEY = 'habitat_boot_shown_v1';
@@ -718,7 +721,9 @@ const AppShell: React.FC = () => {
                     ? 'Settings'
                     : location.pathname === '/sound-lab'
                       ? 'Sound Lab'
-                      : 'HABITAT';
+                      : location.pathname === '/profile'
+                        ? 'Profile'
+                        : 'HABITAT';
 
   const dimClass =
     idleDimLevel === 45
@@ -793,6 +798,7 @@ const AppShell: React.FC = () => {
                 <Route path="/motion-lab" element={<MotionLabScreen />} />
                 <Route path="/recycle-bin" element={<RecycleBinScreen />} />
                 <Route path="/notepad" element={<NotepadScreen />} />
+                <Route path="/profile" element={<ProfileScreen />} />
                 <Route path="*" element={<TodayScreenV2 />} />
               </Routes>
             </div>
@@ -883,6 +889,10 @@ const AppShell: React.FC = () => {
               messages={inboxMessages}
               onUpdateSettings={(patch) => void saveSettings(patch)}
               onForceSync={() => setSyncDialogOpen(true)}
+              onOpenProfile={() => {
+                setStartOpen(false);
+                navigate('/profile');
+              }}
               onMarkAllRead={() => {
                 useHabitatStore.getState().markAllInboxRead();
               }}

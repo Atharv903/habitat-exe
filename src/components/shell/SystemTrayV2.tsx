@@ -14,6 +14,7 @@ interface SystemTrayV2Props {
   messages: InboxMessage[];
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onForceSync: () => void;
+  onOpenProfile?: () => void;
   onMarkAllRead: () => void;
 }
 
@@ -26,6 +27,7 @@ export const SystemTrayV2: React.FC<SystemTrayV2Props> = ({
   messages,
   onUpdateSettings,
   onForceSync,
+  onOpenProfile,
   onMarkAllRead,
 }) => {
   const [panel, setPanel] = useState<TrayPanel>('none');
@@ -56,6 +58,19 @@ export const SystemTrayV2: React.FC<SystemTrayV2Props> = ({
   return (
     <>
       <div className="shell-tray-bar" aria-label="System tray">
+        {onOpenProfile && (
+          <button
+            type="button"
+            className="shell-tray-btn shell-tray-btn--desktop-only"
+            aria-label="Open Resident Profile"
+            onClick={() => {
+              setPanel('none');
+              onOpenProfile();
+            }}
+          >
+            PRO
+          </button>
+        )}
         <button
           type="button"
           className={`shell-tray-btn shell-tray-btn--desktop-only ${panel === 'sync' ? 'shell-tray-btn--active' : ''}`}

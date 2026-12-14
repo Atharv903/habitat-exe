@@ -16,6 +16,7 @@ interface TaskbarV2Props {
   messages: InboxMessage[];
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onForceSync: () => void;
+  onOpenProfile?: () => void;
   onMarkAllRead: () => void;
 }
 
@@ -42,6 +43,7 @@ export const TaskbarV2: React.FC<TaskbarV2Props> = ({
   messages,
   onUpdateSettings,
   onForceSync,
+  onOpenProfile,
   onMarkAllRead,
 }) => {
   const renderTab = (item: { path: string; label: string; icon: 'sun' | 'book' | 'calendar' | 'chart' }) => {
@@ -96,6 +98,7 @@ export const TaskbarV2: React.FC<TaskbarV2Props> = ({
         messages={messages}
         onUpdateSettings={onUpdateSettings}
         onForceSync={onForceSync}
+        onOpenProfile={onOpenProfile ?? (() => onNavigate('/profile'))}
         onMarkAllRead={onMarkAllRead}
       />
     </nav>

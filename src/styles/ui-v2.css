@@ -885,6 +885,12 @@
   color: var(--text-selection);
 }
 
+[data-theme='amber'] .ui-window__titlebar .ui-btn {
+  color: var(--text-selection);
+  border-color: var(--text-selection);
+  background: transparent;
+}
+
 [data-theme='amber'] .ui-window__controls {
   display: none;
 }

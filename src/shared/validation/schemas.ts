@@ -101,6 +101,29 @@ export const CompletionSchema = z.object({
   clientUpdatedAt: z.number().optional(),
 });
 
+export const AvatarGlyphSchema = z.enum([
+  'computer',
+  'sun',
+  'moon',
+  'star',
+  'leaf',
+  'trophy',
+  'key',
+  'terminal',
+  'book',
+  'heart',
+]);
+
+export const UserProfileSchema = z.object({
+  displayName: z.string().trim().max(60).optional(),
+  handle: z.string().trim().max(32).optional(),
+  identityStatement: z.string().trim().max(160).optional(),
+  bio: z.string().trim().max(240).optional(),
+  avatarIcon: AvatarGlyphSchema.optional(),
+  featuredAchievementIds: z.array(z.string().min(1)).max(3).optional(),
+  seasonGoal: z.string().trim().max(140).optional(),
+});
+
 export const UserSettingsSchema = z
   .object({
     theme: z.enum(['teal', 'terminal', 'fluorescent', 'amber']),
@@ -138,6 +161,7 @@ export const UserSettingsSchema = z
     defragHeatmap: z.boolean().optional(),
     hideCompletedToday: z.boolean().optional(),
     lowEnergyMode: z.boolean().optional(),
+    profile: UserProfileSchema.optional(),
     weekStartsOn: z.union([z.literal(0), z.literal(1)]),
     rolloverHour: z.number().int().min(0).max(12),
     timeFormat: z.enum(['12h', '24h']),

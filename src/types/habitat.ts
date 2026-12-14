@@ -12,6 +12,28 @@ export type GlitchIntensity = 'off' | 'whisper' | 'light';
 
 export type OpticsTier = 'tier1' | 'tier2' | 'tier3';
 
+export type AvatarGlyph =
+  | 'computer'
+  | 'sun'
+  | 'moon'
+  | 'star'
+  | 'leaf'
+  | 'trophy'
+  | 'key'
+  | 'terminal'
+  | 'book'
+  | 'heart';
+
+export interface UserProfile {
+  displayName?: string;
+  handle?: string;
+  identityStatement?: string;
+  bio?: string;
+  avatarIcon?: AvatarGlyph;
+  featuredAchievementIds?: string[];
+  seasonGoal?: string;
+}
+
 export interface InboxMessage {
   id: string;
   sender: string;
@@ -171,6 +193,7 @@ export interface UserSettings {
   defragHeatmap?: boolean;
   hideCompletedToday?: boolean;
   lowEnergyMode?: boolean;
+  profile?: UserProfile;
   weekStartsOn: 0 | 1; // 0 = Sun, 1 = Mon
   rolloverHour: number; // 0..12, default 4 (4:00 AM)
   timeFormat: '12h' | '24h';

@@ -16,6 +16,7 @@ interface StartMenuV2Props {
 
 const PROGRAMS = [
   { path: '/', label: 'Today' },
+  { path: '/profile', label: 'Profile (USER.PRO)' },
   { path: '/habits', label: 'Habits Library' },
   { path: '/habits/new', label: 'New Habit Wizard' },
   { path: '/calendar', label: 'Calendar' },
@@ -128,9 +129,26 @@ export const StartMenuV2: React.FC<StartMenuV2Props> = ({
           Run... (Ctrl+K)
         </Button>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--sp-2)' }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {userEmail ?? 'Local'}
-          </span>
+          <button
+            type="button"
+            onClick={() => go('/profile')}
+            title="Open Resident Profile"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 'var(--fs-xs)',
+              color: 'var(--text-primary)',
+              textDecoration: 'underline',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              textAlign: 'left',
+            }}
+          >
+            {userEmail ?? 'Local Profile'}
+          </button>
           <Button
             compact
             variant="danger"
