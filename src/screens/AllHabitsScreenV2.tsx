@@ -172,7 +172,7 @@ export const AllHabitsScreenV2: React.FC = () => {
           />
         </Window>
       ) : view === 'grid' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 'var(--sp-2)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 140px), 1fr))', gap: 'var(--sp-2)' }}>
           {visible.map((h) => {
             const st = computeHabitStats(h, completions, todayStr, settings.weekStartsOn);
             return (
@@ -185,7 +185,10 @@ export const AllHabitsScreenV2: React.FC = () => {
               >
                 <PixelIcon name={h.icon} size={32} />
                 <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 700, fontSize: 'var(--fs-sm)' }}>{h.name}</div>
-                <Badge>{st.currentStreak}d</Badge>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <Badge>{st.currentStreak}d</Badge>
+                  <Badge tone="accent">STR {st.habitStrength}%</Badge>
+                </div>
               </button>
             );
           })}
@@ -224,8 +227,14 @@ export const AllHabitsScreenV2: React.FC = () => {
                         ::
                       </span>
                     }
-                    title={h.name}
-                    subtitle={`${h.category} · ${h.type} · ${st.currentStreak}d streak · ${st.completionRate}%${isPaused ? ` · Paused until ${h.pausedUntil}` : ''}`}
+                    title={
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span>{h.name}</span>
+                        {h.isQuit && <Badge>Quit</Badge>}
+                        {h.elasticTiers && <Badge tone="accent">Elastic</Badge>}
+                      </span>
+                    }
+                    subtitle={`${h.category} · ${h.type} · ${st.currentStreak}d streak · STR ${st.habitStrength}% · ${st.completionRate}%${h.cue ? ` · after ${h.cue}` : ''}${isPaused ? ` · Paused until ${h.pausedUntil}` : ''}`}
                     trailing={
                       <div style={{ display: 'flex', gap: 'var(--sp-1)' }}>
                         <Button compact onClick={() => navigate(`/habits/${h.id}`)}>Stats</Button>

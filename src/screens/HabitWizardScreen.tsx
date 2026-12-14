@@ -24,6 +24,7 @@ import {
   Stepper,
   TagChip,
   TextField,
+  Toggle,
   Window,
 } from '../ui';
 
@@ -46,6 +47,12 @@ export const HabitWizardScreen: React.FC = () => {
   const [dir, setDir] = useState<1 | -1>(1);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [cue, setCue] = useState('');
+  const [isQuit, setIsQuit] = useState(false);
+  const [elasticOn, setElasticOn] = useState(false);
+  const [miniLabel, setMiniLabel] = useState('2 min floor');
+  const [normalLabel, setNormalLabel] = useState('Full daily target');
+  const [eliteLabel, setEliteLabel] = useState('Double / stretch');
   const [category, setCategory] = useState('Health');
   const [icon, setIcon] = useState<PixelIconName>('star');
   const [color, setColor] = useState<string>(SWATCHES[0]);
@@ -114,8 +121,16 @@ export const HabitWizardScreen: React.FC = () => {
       color,
       category: category.trim() || 'General',
       description: description.trim(),
+      cue: cue.trim() || undefined,
+      elasticTiers: elasticOn
+        ? {
+            mini: miniLabel.trim() || 'Mini version',
+            normal: normalLabel.trim() || 'Standard target',
+            elite: eliteLabel.trim() || 'Stretch version',
+          }
+        : undefined,
       type,
-      isQuit: false,
+      isQuit,
       target: type === 'boolean' ? 1 : target,
       unit,
       frequency,
@@ -208,6 +223,15 @@ export const HabitWizardScreen: React.FC = () => {
 
               {step === 1 && (
                 <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+                  <SegmentedControl
+                    ariaLabel="Habit direction"
+                    options={[
+                      { value: 'build', label: 'Build Habit' },
+                      { value: 'quit', label: 'Quit / Limit' },
+                    ]}
+                    value={isQuit ? 'quit' : 'build'}
+                    onChange={(v) => setIsQuit(v === 'quit')}
+                  />
                   <TextField
                     label="Habit name"
                     value={name}
@@ -216,7 +240,13 @@ export const HabitWizardScreen: React.FC = () => {
                       setName(e.target.value);
                       setError('');
                     }}
-                    placeholder="e.g. Read 20 pages"
+                    placeholder={isQuit ? 'e.g. No sugar after 8pm' : 'e.g. Read 20 pages'}
+                  />
+                  <TextField
+                    label="Stacking cue — After I... (optional)"
+                    value={cue}
+                    onChange={(e) => setCue(e.target.value)}
+                    placeholder="After I pour my morning coffee..."
                   />
                   <TextField
                     label="Why this habit (optional)"
@@ -275,6 +305,24 @@ export const HabitWizardScreen: React.FC = () => {
                       />
                     </div>
                   )}
+
+                  {!isQuit && (
+                    <div style={{ display: 'grid', gap: 'var(--sp-2)', paddingTop: 'var(--sp-1)' }}>
+                      <Toggle
+                        checked={elasticOn}
+                        onChange={setElasticOn}
+                        label="Elastic Tiers (Mini / Normal / Elite for low-energy days)"
+                      />
+                      {elasticOn && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--sp-2)' }}>
+                          <TextField label="Mini (bad day)" value={miniLabel} onChange={(e) => setMiniLabel(e.target.value)} />
+                          <TextField label="Normal (target)" value={normalLabel} onChange={(e) => setNormalLabel(e.target.value)} />
+                          <TextField label="Elite (bonus)" value={eliteLabel} onChange={(e) => setEliteLabel(e.target.value)} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div style={{ display: 'flex', gap: 'var(--sp-1)', alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>
                       Accent swatch:
@@ -395,7 +443,7 @@ export const HabitWizardScreen: React.FC = () => {
                     accentColor={color}
                     leading={<PixelIcon name={icon} size={24} />}
                     title={name || 'Untitled habit'}
-                    subtitle={`${category} · ${type} · ${freqKind} · ${timeBlock}${reminder ? ` · ${reminder}` : ''}`}
+                    subtitle={`${category} · ${isQuit ? 'Quit' : type} · ${freqKind} · ${timeBlock}${cue ? ` · after ${cue}` : ''}${reminder ? ` · ${reminder}` : ''}`}
                     trailing={<Badge tone="accent">Preview</Badge>}
                   />
                 </div>
@@ -434,8 +482,8 @@ export const HabitWizardScreen: React.FC = () => {
           accentColor={color}
           leading={<PixelIcon name={icon} size={24} />}
           title={name || 'Your habit name'}
-          subtitle={`${category} · ${timeBlock} · ${freqKind}`}
-          trailing={<Button compact variant="primary">Check</Button>}
+          subtitle={`${category} · ${timeBlock} · ${freqKind}${cue ? ` · after ${cue}` : ''}`}
+          trailing={<Button compact variant="primary">{isQuit ? 'Clean' : 'Check'}</Button>}
         />
       </Window>
     </div>

@@ -3,13 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { getEffectiveDate } from '../lib/dates';
 import { saveHabit } from '../lib/sync';
-import { Window } from '../components/retro/Window';
-import { RetroButton } from '../components/retro/RetroButton';
-import {
-  RetroInput,
-  RetroSelect,
-  RetroTextarea,
-} from '../components/retro/RetroInput';
+import { feedbackOrchestrator } from '../shared/motion';
 import { PIXEL_ICON_OPTIONS, PixelIcon } from '../components/icons/PixelIcon';
 import type {
   ChecklistItem,
@@ -18,15 +12,24 @@ import type {
   HabitType,
   PixelIconName,
 } from '../types/habitat';
+import {
+  Button,
+  SegmentedControl,
+  Select,
+  Stepper,
+  TagChip,
+  TextField,
+  Toggle,
+  Window,
+} from '../ui';
 
 const COLORS = [
-  '#008080',
-  '#1084D0',
-  '#2B8A3E',
-  '#C92A2A',
-  '#D9480F',
-  '#5F3DC4',
-  '#495057',
+  '#1f6e8c',
+  '#3b6e3c',
+  '#6b4e8c',
+  '#8c6520',
+  '#9e3a3a',
+  '#2f6f68',
 ];
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -41,13 +44,19 @@ export const HabitFormScreen: React.FC = () => {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [cue, setCue] = useState('');
   const [category, setCategory] = useState('Health');
   const [icon, setIcon] = useState<PixelIconName>('sun');
   const [color, setColor] = useState(COLORS[0]);
   const [type, setType] = useState<HabitType>('boolean');
   const [isQuit, setIsQuit] = useState(false);
+  const [timeBlock, setTimeBlock] = useState<'morning' | 'afternoon' | 'evening' | 'anytime'>('morning');
   const [target, setTarget] = useState(1);
   const [unit, setUnit] = useState('');
+  const [elasticOn, setElasticOn] = useState(false);
+  const [miniLabel, setMiniLabel] = useState('2 min floor');
+  const [normalLabel, setNormalLabel] = useState('Standard target');
+  const [eliteLabel, setEliteLabel] = useState('Stretch target');
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([
     { id: 'item_1', label: 'Step 1' },
   ]);
@@ -59,13 +68,12 @@ export const HabitFormScreen: React.FC = () => {
   const [monthDaysText, setMonthDaysText] = useState('1, 15');
   const [startDate, setStartDate] = useState(defaultDate);
   const [endDate, setEndDate] = useState('');
-  const [graceDaysPerWeek, setGraceDaysPerWeek] = useState(0);
+  const [graceDaysPerWeek, setGraceDaysPerWeek] = useState(1);
   const [reminderTimes, setReminderTimes] = useState<string[]>([]);
   const [newReminderTime, setNewReminderTime] = useState('09:00');
   const [error, setError] = useState<string | null>(null);
   const hydratedIdRef = useRef<string | null>(null);
 
-  // Hydrate fields only once per habit id so incoming Firestore snapshots never overwrite in-progress edits.
   useEffect(() => {
     if (!existing) {
       hydratedIdRef.current = null;
@@ -75,17 +83,25 @@ export const HabitFormScreen: React.FC = () => {
     hydratedIdRef.current = existing.id;
     setName(existing.name);
     setDescription(existing.description);
+    setCue(existing.cue ?? '');
     setCategory(existing.category);
     setIcon(existing.icon);
     setColor(existing.color);
     setType(existing.type);
     setIsQuit(existing.isQuit);
+    setTimeBlock(existing.timeBlock ?? 'anytime');
     setTarget(
       existing.type === 'timer'
         ? Math.max(1, Math.round(existing.target / 60))
         : existing.target
     );
     setUnit(existing.unit);
+    setElasticOn(Boolean(existing.elasticTiers));
+    if (existing.elasticTiers) {
+      setMiniLabel(existing.elasticTiers.mini);
+      setNormalLabel(existing.elasticTiers.normal);
+      setEliteLabel(existing.elasticTiers.elite);
+    }
     setChecklistItems(existing.checklistItems ?? []);
     setFreqKind(existing.frequency.kind);
     setWeekdays(existing.frequency.weekdays ?? [1, 3, 5]);
@@ -136,11 +152,20 @@ export const HabitFormScreen: React.FC = () => {
         `hab_${now}_${Math.random().toString(36).slice(2, 6)}`,
       name: name.trim(),
       description: description.trim(),
+      cue: cue.trim() || undefined,
+      elasticTiers: elasticOn
+        ? {
+            mini: miniLabel.trim() || 'Mini version',
+            normal: normalLabel.trim() || 'Standard target',
+            elite: eliteLabel.trim() || 'Stretch version',
+          }
+        : undefined,
       category: category.trim() || 'General',
       icon,
       color,
       type,
       isQuit,
+      timeBlock,
       target: computedTarget,
       unit: type === 'timer' ? 'min' : unit.trim(),
       checklistItems: type === 'checklist' ? checklistItems : undefined,
@@ -162,39 +187,46 @@ export const HabitFormScreen: React.FC = () => {
       graceDaysPerWeek,
       sortOrder: existing?.sortOrder ?? habits.length,
       archived: existing?.archived ?? false,
+      pinned: existing?.pinned,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
 
     await saveHabit(habit);
+    feedbackOrchestrator.triggerCheckIn({ habitId: habit.id, streak: 1 });
     pushToast({
       title: existing ? 'Habit Updated' : 'Habit Created',
       message: `${habit.name} saved to schedule.`,
     });
-    navigate('/');
+    navigate(-1);
   };
 
   return (
     <Window
-      title={existing ? `Edit Habit — ${existing.name}` : 'New Habit Wizard'}
-      icon="plus"
+      title={existing ? `Edit — ${existing.name}` : 'New Habit'}
       onClose={() => navigate(-1)}
     >
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        style={{ display: 'grid', gap: 'var(--sp-3)' }}
       >
         {error && (
-          <div
-            role="alert"
-            className="retro-sunken"
-            style={{ color: 'var(--danger-red)', fontSize: 13 }}
-          >
+          <div role="alert" style={{ color: 'var(--ui-danger)', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)' }}>
             {error}
           </div>
         )}
 
-        <RetroInput
+        <SegmentedControl
+          ariaLabel="Habit direction"
+          options={[
+            { value: 'build', label: 'Build Habit' },
+            { value: 'quit', label: 'Quit / Limit' },
+          ]}
+          value={isQuit ? 'quit' : 'build'}
+          onChange={(v) => setIsQuit(v === 'quit')}
+        />
+
+        <TextField
           label="Habit Name *"
           placeholder="e.g. Drink 8 glasses of water"
           value={name}
@@ -204,328 +236,225 @@ export const HabitFormScreen: React.FC = () => {
           }}
         />
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-            gap: 8,
-          }}
-        >
-          <RetroInput
-            label="Category / Tag"
-            placeholder="Health, Focus, Night..."
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-          />
-          <RetroSelect
-            label="Habit Polarity"
-            value={isQuit ? 'quit' : 'good'}
-            onChange={(e) => setIsQuit(e.target.value === 'quit')}
-          >
-            <option value="good">Build Good Habit</option>
-            <option value="quit">Quit / Avoid Habit</option>
-          </RetroSelect>
-        </div>
+        <TextField
+          label="Stacking Cue — After I... (optional)"
+          placeholder="After I close my laptop..."
+          value={cue}
+          onChange={(e) => setCue(e.target.value)}
+        />
 
-        <RetroTextarea
-          label="Description (optional)"
-          placeholder="Why this belongs in your routine..."
+        <TextField
+          label="Why this habit (optional)"
+          placeholder="stays steady even on rough weeks."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        {/* Pixel Icon Picker */}
-        <div className="retro-groupbox">
-          <span className="retro-groupbox__legend">Pixel Icon</span>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(46px, 1fr))',
-              gap: 4,
-              marginTop: 6,
-            }}
-          >
-            {PIXEL_ICON_OPTIONS.map((opt) => (
-              <RetroButton
-                key={opt.name}
-                compact
-                aria-label={`Icon ${opt.label}`}
-                aria-pressed={icon === opt.name}
-                variant={icon === opt.name ? 'primary' : 'default'}
-                onClick={() => setIcon(opt.name)}
-              >
-                <PixelIcon name={opt.name} size={16} />
-              </RetroButton>
-            ))}
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--sp-2)' }}>
+          <TextField label="Category" value={category} onChange={(e) => setCategory(e.target.value)} />
+          <Select
+            label="Tracking Type"
+            value={type}
+            onChange={(v) => setType(v)}
+            options={[
+              { value: 'boolean', label: 'Yes / No' },
+              { value: 'count', label: 'Numeric Count' },
+              { value: 'timer', label: 'Countdown Timer' },
+              { value: 'checklist', label: 'Mini Checklist' },
+            ]}
+          />
+          <Select
+            label="Time Block"
+            value={timeBlock}
+            onChange={(v) => setTimeBlock(v)}
+            options={[
+              { value: 'morning', label: 'Morning' },
+              { value: 'afternoon', label: 'Afternoon' },
+              { value: 'evening', label: 'Evening' },
+              { value: 'anytime', label: 'Anytime' },
+            ]}
+          />
         </div>
 
-        {/* Color Swatches */}
-        <div>
-          <span className="retro-label">Accent Color</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={`Select color ${c}`}
-                aria-pressed={color === c}
-                onClick={() => setColor(c)}
-                style={{
-                  width: 44,
-                  height: 44,
-                  background: c,
-                  border: color === c ? '3px solid #111111' : '2px solid #ffffff',
-                  boxShadow: 'var(--bevel-outset)',
-                  cursor: 'pointer',
-                }}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Tracking Type */}
-        <div className="retro-groupbox">
-          <span className="retro-groupbox__legend">Tracking Type</span>
-          <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
-            <RetroSelect
-              label="Type"
-              value={type}
-              onChange={(e) => {
-                const next = e.target.value as HabitType;
-                setType(next);
-                if (next === 'count' && target < 2) setTarget(8);
-                if (next === 'timer' && target < 2) setTarget(15);
-              }}
-            >
-              <option value="boolean">Yes / No Check-in</option>
-              <option value="count">Numeric Count (e.g. 8 glasses)</option>
-              <option value="timer">Timed Duration (minutes)</option>
-              <option value="checklist">Checklist (sub-tasks)</option>
-            </RetroSelect>
-
+        {(type === 'count' || type === 'timer') && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)', alignItems: 'flex-end' }}>
+            <Stepper
+              label={type === 'timer' ? 'Minutes' : 'Target'}
+              value={target}
+              min={1}
+              max={1000}
+              onChange={setTarget}
+            />
             {type === 'count' && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <RetroInput
-                  label="Daily Target"
-                  type="number"
-                  min={1}
-                  value={target}
-                  onChange={(e) => setTarget(Math.max(1, Number(e.target.value) || 1))}
-                />
-                <RetroInput
-                  label="Unit"
-                  placeholder="glasses, pages..."
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                />
-              </div>
-            )}
-
-            {type === 'timer' && (
-              <RetroInput
-                label="Target Duration (minutes)"
-                type="number"
-                min={1}
-                value={target}
-                onChange={(e) => setTarget(Math.max(1, Number(e.target.value) || 1))}
-              />
-            )}
-
-            {type === 'checklist' && (
-              <div style={{ display: 'grid', gap: 6 }}>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <div style={{ flex: 1 }}>
-                    <RetroInput
-                      aria-label="New checklist sub-task"
-                      placeholder="Add sub-task..."
-                      value={newCheckItem}
-                      onChange={(e) => setNewCheckItem(e.target.value)}
-                    />
-                  </div>
-                  <RetroButton
-                    onClick={() => {
-                      if (!newCheckItem.trim()) return;
-                      setChecklistItems((prev) => [
-                        ...prev,
-                        { id: `ci_${Date.now()}`, label: newCheckItem.trim() },
-                      ]);
-                      setNewCheckItem('');
-                    }}
-                  >
-                    Add
-                  </RetroButton>
-                </div>
-                {checklistItems.map((ci) => (
-                  <div
-                    key={ci.id}
-                    className="retro-sunken"
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8,
-                    }}
-                  >
-                    <span>{ci.label}</span>
-                    <RetroButton
-                      compact
-                      variant="danger"
-                      onClick={() =>
-                        setChecklistItems((prev) =>
-                          prev.filter((item) => item.id !== ci.id)
-                        )
-                      }
-                    >
-                      Remove
-                    </RetroButton>
-                  </div>
-                ))}
-              </div>
+              <TextField label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="pages, ml" />
             )}
           </div>
-        </div>
+        )}
 
-        {/* Frequency */}
-        <div className="retro-groupbox">
-          <span className="retro-groupbox__legend">Schedule & Frequency</span>
-          <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
-            <RetroSelect
-              label="Frequency"
-              value={freqKind}
-              onChange={(e) => setFreqKind(e.target.value as FrequencyKind)}
-            >
-              <option value="daily">Daily</option>
-              <option value="weekdays">Specific Weekdays</option>
-              <option value="x_per_week">X Times Per Week</option>
-              <option value="every_n_days">Every N Days</option>
-              <option value="monthly">Monthly (specific days)</option>
-            </RetroSelect>
-
-            {freqKind === 'weekdays' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                {WEEKDAY_LABELS.map((lbl, idx) => (
-                  <RetroButton
-                    key={lbl}
-                    compact
-                    variant={weekdays.includes(idx) ? 'primary' : 'default'}
-                    onClick={() => toggleWeekday(idx)}
-                  >
-                    {lbl}
-                  </RetroButton>
-                ))}
-              </div>
-            )}
-
-            {freqKind === 'x_per_week' && (
-              <RetroInput
-                label="Times per week"
-                type="number"
-                min={1}
-                max={7}
-                value={targetPerWeek}
-                onChange={(e) =>
-                  setTargetPerWeek(Math.min(7, Math.max(1, Number(e.target.value) || 1)))
-                }
-              />
-            )}
-
-            {freqKind === 'every_n_days' && (
-              <RetroInput
-                label="Repeat every N days"
-                type="number"
-                min={2}
-                value={intervalDays}
-                onChange={(e) =>
-                  setIntervalDays(Math.max(2, Number(e.target.value) || 2))
-                }
-              />
-            )}
-
-            {freqKind === 'monthly' && (
-              <RetroInput
-                label="Days of month (comma-separated, e.g. 1, 15)"
-                value={monthDaysText}
-                onChange={(e) => setMonthDaysText(e.target.value)}
-              />
-            )}
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                gap: 8,
-              }}
-            >
-              <RetroInput
-                label="Start Date"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-              <RetroInput
-                label="End Date (optional)"
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
-              <RetroInput
-                label="Grace Days / Week"
-                type="number"
-                min={0}
-                max={3}
-                value={graceDaysPerWeek}
-                onChange={(e) =>
-                  setGraceDaysPerWeek(Math.min(3, Math.max(0, Number(e.target.value) || 0)))
-                }
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Reminders */}
-        <div className="retro-groupbox">
-          <span className="retro-groupbox__legend">Reminder Times</span>
-          <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-            <div style={{ flex: 1 }}>
-              <RetroInput
-                aria-label="Reminder time"
-                type="time"
-                value={newReminderTime}
-                onChange={(e) => setNewReminderTime(e.target.value)}
-              />
-            </div>
-            <RetroButton
-              onClick={() => {
-                if (!newReminderTime || reminderTimes.includes(newReminderTime)) return;
-                setReminderTimes((prev) => [...prev, newReminderTime].sort());
-              }}
-            >
-              Add Time
-            </RetroButton>
-          </div>
-          {reminderTimes.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-              {reminderTimes.map((t) => (
-                <RetroButton
-                  key={t}
+        {type === 'checklist' && (
+          <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+            {checklistItems.map((item) => (
+              <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--sp-2)' }}>
+                <span style={{ fontSize: 'var(--fs-sm)' }}>{item.label}</span>
+                <Button
                   compact
-                  onClick={() =>
-                    setReminderTimes((prev) => prev.filter((item) => item !== t))
-                  }
+                  variant="danger"
+                  onClick={() => setChecklistItems((cur) => cur.filter((x) => x.id !== item.id))}
                 >
-                  {t} ×
-                </RetroButton>
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <div style={{ display: 'flex', gap: 'var(--sp-2)', alignItems: 'flex-end' }}>
+              <div style={{ flex: 1 }}>
+                <TextField
+                  label="Add checklist item"
+                  value={newCheckItem}
+                  onChange={(e) => setNewCheckItem(e.target.value)}
+                />
+              </div>
+              <Button
+                compact
+                onClick={() => {
+                  if (!newCheckItem.trim()) return;
+                  setChecklistItems((cur) => [...cur, { id: `item_${Date.now()}`, label: newCheckItem.trim() }]);
+                  setNewCheckItem('');
+                }}
+              >
+                Add
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {!isQuit && (
+          <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+            <Toggle
+              checked={elasticOn}
+              onChange={setElasticOn}
+              label="Elastic Tiers (Mini / Normal / Elite)"
+            />
+            {elasticOn && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--sp-2)' }}>
+                <TextField label="Mini (low energy)" value={miniLabel} onChange={(e) => setMiniLabel(e.target.value)} />
+                <TextField label="Normal (target)" value={normalLabel} onChange={(e) => setNormalLabel(e.target.value)} />
+                <TextField label="Elite (stretch)" value={eliteLabel} onChange={(e) => setEliteLabel(e.target.value)} />
+              </div>
+            )}
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+          <Select
+            label="Schedule"
+            value={freqKind}
+            onChange={(v) => setFreqKind(v)}
+            options={[
+              { value: 'daily', label: 'Daily' },
+              { value: 'weekdays', label: 'Specific Days' },
+              { value: 'x_per_week', label: 'X Times / Week' },
+              { value: 'every_n_days', label: 'Every N Days' },
+              { value: 'monthly', label: 'Monthly Dates' },
+            ]}
+          />
+          {freqKind === 'weekdays' && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+              {WEEKDAY_LABELS.map((lbl, idx) => (
+                <TagChip
+                  key={lbl}
+                  label={lbl}
+                  selected={weekdays.includes(idx)}
+                  onClick={() => toggleWeekday(idx)}
+                />
               ))}
             </div>
           )}
+          {freqKind === 'x_per_week' && (
+            <Stepper label="Times per week" value={targetPerWeek} min={1} max={7} onChange={setTargetPerWeek} />
+          )}
+          {freqKind === 'every_n_days' && (
+            <Stepper label="Every N days" value={intervalDays} min={2} max={30} onChange={setIntervalDays} />
+          )}
+          {freqKind === 'monthly' && (
+            <TextField label="Days of month" value={monthDaysText} onChange={(e) => setMonthDaysText(e.target.value)} />
+          )}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <RetroButton onClick={() => navigate(-1)}>Cancel</RetroButton>
-          <RetroButton type="submit" variant="primary">
+        <Stepper
+          label="Grace days per week"
+          value={graceDaysPerWeek}
+          min={0}
+          max={3}
+          onChange={setGraceDaysPerWeek}
+        />
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--sp-2)' }}>
+          <TextField label="Start Date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <TextField label="End Date (optional)" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+        </div>
+
+        <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+            {reminderTimes.map((rt) => (
+              <TagChip
+                key={rt}
+                label={`${rt} x`}
+                selected
+                onClick={() => setReminderTimes((cur) => cur.filter((x) => x !== rt))}
+              />
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 'var(--sp-2)', alignItems: 'flex-end' }}>
+            <TextField label="Add reminder" type="time" value={newReminderTime} onChange={(e) => setNewReminderTime(e.target.value)} />
+            <Button
+              compact
+              onClick={() => {
+                if (newReminderTime && !reminderTimes.includes(newReminderTime)) {
+                  setReminderTimes((cur) => [...cur, newReminderTime].sort());
+                }
+              }}
+            >
+              + Time
+            </Button>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)', alignItems: 'center' }}>
+          {PIXEL_ICON_OPTIONS.map((opt) => (
+            <Button
+              key={opt.name}
+              compact
+              pressed={icon === opt.name}
+              variant={icon === opt.name ? 'primary' : 'secondary'}
+              aria-label={opt.label}
+              onClick={() => setIcon(opt.name)}
+            >
+              <PixelIcon name={opt.name} size={16} />
+            </Button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)', alignItems: 'center' }}>
+          {COLORS.map((sw) => (
+            <button
+              key={sw}
+              type="button"
+              aria-label={`Accent ${sw}`}
+              aria-pressed={color === sw}
+              onClick={() => setColor(sw)}
+              className="ui-btn ui-btn--compact"
+              style={{ minWidth: 28, padding: 2, outline: color === sw ? '2px solid var(--focus-ring)' : undefined }}
+            >
+              <span style={{ display: 'inline-block', width: 14, height: 14, background: sw }} />
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--sp-2)', paddingTop: 'var(--sp-2)', borderTop: '1px solid var(--border-shadow)' }}>
+          <Button onClick={() => navigate(-1)}>Cancel</Button>
+          <Button type="submit" variant="primary">
             {existing ? 'Save Changes' : 'Create Habit'}
-          </RetroButton>
+          </Button>
         </div>
       </form>
     </Window>

@@ -112,6 +112,8 @@
 /* ── SegmentedControl ─────────────────────────────────────────────────────── */
 .ui-seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   background: var(--bg-sunken);
   box-shadow: var(--elev-sunken);
   padding: 2px;
@@ -917,6 +919,19 @@
   color: var(--text-selection);
 }
 
+[data-theme='amber'] .ui-row--selected .ui-btn,
+[data-theme='amber'] .ui-row--selected .ui-badge {
+  color: var(--text-selection);
+  border-color: var(--text-selection);
+  background: transparent;
+}
+
+[data-theme='amber'] .ui-row--selected .ui-btn--primary,
+[data-theme='amber'] .ui-row--selected .ui-badge--accent {
+  background: var(--text-selection);
+  color: var(--bg-selection);
+}
+
 [data-theme='amber'] .ui-field__input,
 [data-theme='amber'] .ui-select__trigger {
   background: transparent;
@@ -939,4 +954,33 @@
   background: var(--bg-menu);
   border: 2px solid var(--text-primary);
   box-shadow: none;
+}
+
+/* ── Narrow Mobile Ergonomics & Touch Targets (320px - 480px) ─────────────── */
+@media (max-width: 480px) {
+  .ui-row {
+    flex-wrap: wrap;
+    padding: var(--sp-2);
+  }
+
+  .ui-row > div:first-of-type {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+
+  .ui-btn--compact,
+  .ui-chip {
+    min-height: 38px;
+  }
+}
+
+@media (pointer: coarse) {
+  .ui-btn,
+  .ui-tab,
+  .ui-seg__btn,
+  .ui-chip,
+  .ui-cal-cell,
+  .ui-choice {
+    min-height: var(--touch-min);
+  }
 }

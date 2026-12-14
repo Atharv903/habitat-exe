@@ -62,7 +62,7 @@ export const CalendarScreenV2: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 'var(--sp-3)', alignItems: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 'var(--sp-3)', alignItems: 'start' }}>
       <Window
         title={`Calendar — ${monthLabel}`}
         headerRight={

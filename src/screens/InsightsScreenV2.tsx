@@ -3,7 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { addDays, getEffectiveDate, getWeekday } from '../lib/dates';
-import { computeHabitStats, isHabitScheduledOnDate } from '../lib/streaks';
+import {
+  computeHabitStats,
+  computeMoodCorrelations,
+  computeRollingWeeklyTrend,
+  isHabitScheduledOnDate,
+} from '../lib/streaks';
 import { saveHabit, saveSettings } from '../lib/sync';
 import { RollingNumber, computeStaggerDelayMs, feedbackOrchestrator } from '../shared/motion';
 import {
@@ -62,6 +67,33 @@ export const InsightsScreenV2: React.FC = () => {
     const bestDay = [...weekdayRates].sort((a, b) => b.rate - a.rate)[0];
     return { scheduled, completed, rate, weekdayRates, bestDay };
   }, [activeHabits, completions, daysBack, today]);
+
+  const avgStrength = useMemo(() => {
+    if (activeHabits.length === 0) return 0;
+    const sum = activeHabits.reduce(
+      (acc, h) =>
+        acc + computeHabitStats(h, completions, today, settings.weekStartsOn).habitStrength,
+      0
+    );
+    return Math.round(sum / activeHabits.length);
+  }, [activeHabits, completions, settings.weekStartsOn, today]);
+
+  const rollingTrend = useMemo(
+    () =>
+      computeRollingWeeklyTrend(
+        activeHabits,
+        completions,
+        today,
+        12,
+        settings.weekStartsOn
+      ),
+    [activeHabits, completions, settings.weekStartsOn, today]
+  );
+
+  const correlations = useMemo(
+    () => computeMoodCorrelations(activeHabits, completions, today, daysBack),
+    [activeHabits, completions, daysBack, today]
+  );
 
   const heatmapDates = useMemo(
     () => Array.from({ length: 140 }, (_, i) => addDays(today, i - 139)),
@@ -126,10 +158,15 @@ export const InsightsScreenV2: React.FC = () => {
 
       {tab === 'analytics' ? (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--sp-3)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 'var(--sp-3)' }}>
             <Window title="Completion Rate">
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-2xl)' }}>
                 <RollingNumber value={summary.rate} suffix="%" />
+              </div>
+            </Window>
+            <Window title="Avg Strength">
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-2xl)' }}>
+                <RollingNumber value={avgStrength} suffix="%" />
               </div>
             </Window>
             <Window title="Check-Ins">
@@ -143,6 +180,77 @@ export const InsightsScreenV2: React.FC = () => {
               </div>
             </Window>
           </div>
+
+          <Window title="12-Week Rolling Trend">
+            <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
+                  gap: 4,
+                  padding: 'var(--sp-2)',
+                  background: 'var(--bg-well)',
+                  boxShadow: 'var(--elev-sunken)',
+                  alignItems: 'end',
+                }}
+                role="img"
+                aria-label="12-week completion rate trend"
+              >
+                {rollingTrend.map((pt) => {
+                  const h = Math.max(4, Math.round((pt.rate / 100) * 76));
+                  return (
+                    <div
+                      key={pt.weekStart}
+                      title={`${pt.weekStart}: ${pt.rate}% (${pt.completed}/${pt.scheduled})`}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 3,
+                        minWidth: 0,
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '100%',
+                          height: 76,
+                          display: 'flex',
+                          alignItems: 'flex-end',
+                          borderBottom: '1px solid var(--border-shadow)',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '100%',
+                            height: `${h}px`,
+                            background: 'var(--ui-accent)',
+                          }}
+                        />
+                      </div>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 9,
+                          lineHeight: 1,
+                          color: 'var(--text-muted)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'clip',
+                          maxWidth: '100%',
+                        }}
+                      >
+                        {pt.weekStart.slice(5)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
+                <span>oldest: {rollingTrend[0]?.rate ?? 0}%</span>
+                <span>latest: {rollingTrend[rollingTrend.length - 1]?.rate ?? 0}%</span>
+              </div>
+            </div>
+          </Window>
 
           <Window title="20-Week Responsive Heatmap (dashed = untracked before startDate)">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(20, minmax(0, 1fr))', gap: 3 }}>
@@ -187,6 +295,47 @@ export const InsightsScreenV2: React.FC = () => {
               ))}
             </div>
           </Window>
+
+          <Window title="Mood & Skip Bottlenecks">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 'var(--sp-3)' }}>
+              <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', fontWeight: 700 }}>
+                  Completed by Mood
+                </div>
+                {correlations.moodCounts.length === 0 ? (
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
+                    no mood tags logged in this window yet.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+                    {correlations.moodCounts.map((mItem) => (
+                      <Badge key={mItem.mood}>
+                        {mItem.mood}: {mItem.completed}/{mItem.total}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', fontWeight: 700 }}>
+                  Intentional Skip Reasons
+                </div>
+                {correlations.skipReasons.length === 0 ? (
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
+                    no skip reasons recorded in this window.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+                    {correlations.skipReasons.map((s) => (
+                      <Badge key={s.reason}>
+                        {s.reason}: {s.count}x
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </Window>
         </>
       ) : (
         <Window title="HABITAT Task Manager — Active Processes">
@@ -198,7 +347,7 @@ export const InsightsScreenV2: React.FC = () => {
                 <ListRow
                   key={h.id}
                   title={`${h.name}.exe`}
-                  subtitle={`${h.category} · Rate: ${st.completionRate}% · Streak: ${st.currentStreak}d`}
+                  subtitle={`${h.category} · STR ${st.habitStrength}% · Rate: ${st.completionRate}% · Streak: ${st.currentStreak}d`}
                   trailing={
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)' }}>
                       <Badge tone={isPaused ? 'default' : 'success'}>

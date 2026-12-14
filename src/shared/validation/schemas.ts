@@ -34,6 +34,23 @@ export const ChecklistItemSchema = z.object({
   label: z.string(),
 });
 
+export const ElasticTiersSchema = z.object({
+  mini: z.string(),
+  normal: z.string(),
+  elite: z.string(),
+});
+
+export const EffortTierSchema = z.enum(['mini', 'normal', 'elite']);
+
+export const SkipReasonSchema = z.enum([
+  'tired',
+  'sick',
+  'travel',
+  'busy',
+  'forgot',
+  'rest',
+]);
+
 export const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date');
 
 export const HabitSchema = z.object({
@@ -57,6 +74,8 @@ export const HabitSchema = z.object({
   archived: z.boolean().default(false),
   pinned: z.boolean().optional(),
   timeBlock: z.enum(['morning', 'afternoon', 'evening', 'anytime']).optional(),
+  cue: z.string().optional(),
+  elasticTiers: ElasticTiersSchema.optional(),
   trashedAt: z.number().optional(),
   pausedUntil: DateKeySchema.optional(),
   pauseReason: z.string().optional(),
@@ -73,6 +92,8 @@ export const CompletionSchema = z.object({
   status: z.enum(['completed', 'partial', 'skipped', 'missed']),
   value: z.number().min(0).default(0),
   checkedItemIds: z.array(z.string()).optional(),
+  effortTier: EffortTierSchema.optional(),
+  skipReason: SkipReasonSchema.optional(),
   note: z.string().optional(),
   mood: z.enum(['calm', 'focused', 'tired', 'anxious', 'good']).optional(),
   deletedAt: z.number().optional(),
@@ -115,6 +136,8 @@ export const UserSettingsSchema = z
     screensaverEnabled: z.boolean().optional(),
     showTipOfDay: z.boolean().optional(),
     defragHeatmap: z.boolean().optional(),
+    hideCompletedToday: z.boolean().optional(),
+    lowEnergyMode: z.boolean().optional(),
     weekStartsOn: z.union([z.literal(0), z.literal(1)]),
     rolloverHour: z.number().int().min(0).max(12),
     timeFormat: z.enum(['12h', '24h']),

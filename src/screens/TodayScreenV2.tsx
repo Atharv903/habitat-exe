@@ -1,19 +1,39 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { addDays, formatHumanDate, getEffectiveDate } from '../lib/dates';
-import { computeHabitStats, isHabitScheduledOnDate } from '../lib/streaks';
+import {
+  computeHabitStats,
+  isHabitScheduledOnDate,
+  type HabitStreakStats,
+} from '../lib/streaks';
 import {
   deleteCompletion,
   forceServerSync,
   saveCompletion,
   saveHabit,
+  saveSettings,
 } from '../lib/sync';
 import { moveHabitToBin, restoreHabitFromBin } from '../lib/recycleBin';
 import { trackEvent } from '../shared/observability/telemetry';
 import { PixelIcon } from '../components/icons/PixelIcon';
-import type { Habit } from '../types/habitat';
+import type { EffortTier, Habit, SkipReason } from '../types/habitat';
+
+const CheckInSheet = lazy(() =>
+  import('../components/habits/CheckInSheet').then((mod) => ({
+    default: mod.CheckInSheet,
+  }))
+);
+
+const QUICK_SKIP_REASONS: { value: SkipReason; label: string }[] = [
+  { value: 'tired', label: 'Tired' },
+  { value: 'sick', label: 'Sick' },
+  { value: 'travel', label: 'Travel' },
+  { value: 'busy', label: 'Busy' },
+  { value: 'forgot', label: 'Forgot' },
+  { value: 'rest', label: 'Rest day' },
+];
 import {
   Badge,
   Button,
@@ -87,15 +107,10 @@ export const TodayScreenV2: React.FC = () => {
   const [category, setCategory] = useState('ALL');
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
-  const [openBlocks, setOpenBlocks] = useState<Record<TimeBlock, boolean>>(() => {
-    const cur = currentBlock();
-    return {
-      morning: cur === 'morning',
-      afternoon: cur === 'afternoon',
-      evening: cur === 'evening',
-      anytime: true,
-    };
-  });
+  const [skipMenuId, setSkipMenuId] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [checkInTarget, setCheckInTarget] = useState<Habit | null>(null);
+  const [blockOverrides, setBlockOverrides] = useState<Partial<Record<TimeBlock, boolean>>>({});
   const [multiIds, setMultiIds] = useState<string[]>([]);
   const [pullSyncing, setPullSyncing] = useState(false);
   const [burstMap, setBurstMap] = useState<Record<string, BurstState>>({});
@@ -126,6 +141,23 @@ export const TodayScreenV2: React.FC = () => {
     return ['ALL', ...Array.from(s).sort()];
   }, [activeHabits]);
 
+  const hideCompleted = Boolean(settings.hideCompletedToday);
+  const lowEnergy = Boolean(settings.lowEnergyMode);
+  const activeFilterCount = (category !== 'ALL' ? 1 : 0) + (search.trim() ? 1 : 0);
+
+  const statsMap = useMemo(() => {
+    const map: Record<string, HabitStreakStats> = {};
+    for (const h of activeHabits) {
+      map[h.id] = computeHabitStats(
+        h,
+        completions,
+        effectiveToday,
+        settings.weekStartsOn
+      );
+    }
+    return map;
+  }, [activeHabits, completions, effectiveToday, settings.weekStartsOn]);
+
   const scheduled = useMemo(
     () =>
       activeHabits.filter((h) => {
@@ -139,15 +171,36 @@ export const TodayScreenV2: React.FC = () => {
     [activeHabits, category, search, selectedDate]
   );
 
+  const visibleScheduled = useMemo(() => {
+    if (!hideCompleted) return scheduled;
+    return scheduled.filter((h) => {
+      const st = completions[`${h.id}_${selectedDate}`]?.status;
+      return st !== 'completed' && st !== 'skipped';
+    });
+  }, [completions, hideCompleted, scheduled, selectedDate]);
+
   const doneCount = scheduled.filter(
     (h) => completions[`${h.id}_${selectedDate}`]?.status === 'completed'
   ).length;
   const pct =
     scheduled.length > 0 ? Math.round((doneCount / scheduled.length) * 100) : 0;
 
-  const nextUp = scheduled.find(
-    (h) => completions[`${h.id}_${selectedDate}`]?.status !== 'completed'
-  );
+  const nextUp = useMemo(() => {
+    const open = scheduled.filter((h) => {
+      const st = completions[`${h.id}_${selectedDate}`]?.status;
+      return st !== 'completed' && st !== 'skipped';
+    });
+    if (open.length === 0) return undefined;
+    const curBlk = currentBlock();
+    return [...open].sort((a, b) => {
+      const nmtA = statsMap[a.id]?.neverMissTwiceDue ? 0 : 1;
+      const nmtB = statsMap[b.id]?.neverMissTwiceDue ? 0 : 1;
+      if (nmtA !== nmtB) return nmtA - nmtB;
+      const blkA = (a.timeBlock ?? 'anytime') === curBlk ? 0 : 1;
+      const blkB = (b.timeBlock ?? 'anytime') === curBlk ? 0 : 1;
+      return blkA - blkB;
+    })[0];
+  }, [completions, scheduled, selectedDate, statsMap]);
 
   const selectedHabit =
     activeHabits.find((h) => h.id === selectedHabitId) ??
@@ -190,25 +243,38 @@ export const TodayScreenV2: React.FC = () => {
     }
   };
 
-  const completeHabit = async (h: Habit, clientX?: number) => {
+  const completeHabit = async (
+    h: Habit,
+    clientX?: number,
+    tierOverride?: EffortTier
+  ) => {
     const id = `${h.id}_${selectedDate}`;
     const existing = completions[id];
-    if (existing?.status === 'completed') {
+    const isElastic = Boolean(h.elasticTiers);
+    const chosenTier: EffortTier | undefined =
+      tierOverride ?? (isElastic ? (lowEnergy ? 'mini' : 'normal') : undefined);
+
+    if (
+      existing?.status === 'completed' &&
+      (!tierOverride || existing.effortTier === tierOverride)
+    ) {
       feedbackOrchestrator.triggerUncheck(clientX);
       await deleteCompletion(id);
       return;
     }
-    const prevStats = computeHabitStats(
-      h,
-      completions,
-      effectiveToday,
-      settings.weekStartsOn
-    );
-    const nextStreak = prevStats.currentStreak + 1;
-    const willAllClear = doneCount + 1 >= scheduled.length && scheduled.length > 0;
+
+    const prevStats =
+      statsMap[h.id] ??
+      computeHabitStats(h, completions, effectiveToday, settings.weekStartsOn);
+    const nextStreak =
+      existing?.status === 'completed' ? prevStats.currentStreak : prevStats.currentStreak + 1;
+    const willAllClear =
+      existing?.status !== 'completed' &&
+      doneCount + 1 >= scheduled.length &&
+      scheduled.length > 0;
 
     triggerRowBurst(h, nextStreak, clientX, willAllClear);
-    trackEvent('check_in', { type: h.type });
+    trackEvent('check_in', { type: h.type, tier: chosenTier ?? 'default' });
 
     await saveCompletion({
       id,
@@ -216,22 +282,36 @@ export const TodayScreenV2: React.FC = () => {
       date: selectedDate,
       status: 'completed',
       value: h.type === 'boolean' ? 1 : h.target,
+      effortTier: chosenTier,
+      skipReason: undefined,
+      note: existing?.note,
+      mood: existing?.mood,
       updatedAt: nowEpochMs(),
     });
   };
 
-  const skipHabit = async (h: Habit) => {
+  const skipHabit = async (h: Habit, reason: SkipReason = 'rest') => {
+    const existing = completions[`${h.id}_${selectedDate}`];
+    setSkipMenuId(null);
     await saveCompletion({
       id: `${h.id}_${selectedDate}`,
       habitId: h.id,
       date: selectedDate,
       status: 'skipped',
       value: 0,
+      skipReason: reason,
+      effortTier: undefined,
+      note: existing?.note,
+      mood: existing?.mood,
       updatedAt: nowEpochMs(),
     });
     pushToast({
-      title: 'Skipped',
-      message: `${h.name} skipped for ${selectedDate}.`,
+      title: 'Skipped cleanly',
+      message: `${h.name} paused for ${selectedDate} (${reason}).`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        void deleteCompletion(`${h.id}_${selectedDate}`);
+      },
     });
   };
 
@@ -410,12 +490,11 @@ export const TodayScreenV2: React.FC = () => {
   const renderHabitRow = (h: Habit) => {
     const comp = completions[`${h.id}_${selectedDate}`];
     const done = comp?.status === 'completed';
-    const st = computeHabitStats(
-      h,
-      completions,
-      effectiveToday,
-      settings.weekStartsOn
-    );
+    const skipped = comp?.status === 'skipped';
+    const st =
+      statsMap[h.id] ??
+      computeHabitStats(h, completions, effectiveToday, settings.weekStartsOn);
+    const isQuit = Boolean(h.isQuit);
     const burst = burstMap[h.id];
     const isTimerRunning = Boolean(runningTimers[h.id]);
     const remSec = timersRemaining[h.id] ?? Math.max(10, h.target);
@@ -440,9 +519,9 @@ export const TodayScreenV2: React.FC = () => {
           />
         )}
         <SwipeableHabitRow
-          disabled={menuOpenId === h.id}
+          disabled={menuOpenId === h.id || skipMenuId === h.id}
           onComplete={(cx) => void completeHabit(h, cx)}
-          onSkip={() => void skipHabit(h)}
+          onSkip={() => setSkipMenuId(h.id)}
         >
           <ListRow
             selected={selectedHabit?.id === h.id}
@@ -459,24 +538,64 @@ export const TodayScreenV2: React.FC = () => {
               </button>
             }
             title={
-              <span
-                style={{
-                  textDecoration: done ? 'line-through' : undefined,
-                  cursor: 'pointer',
-                }}
-                onClick={() => toggleMulti(h.id)}
-              >
-                {multiIds.includes(h.id) ? '[x] ' : ''}
-                {h.name}
-              </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-1)', flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      textDecoration: done ? 'line-through' : undefined,
+                      cursor: 'pointer',
+                    }}
+                    onClick={() => toggleMulti(h.id)}
+                  >
+                    {multiIds.includes(h.id) ? '[x] ' : ''}
+                    {h.name}
+                  </span>
+                  {st.neverMissTwiceDue && !done && !skipped && (
+                    <Badge tone="accent">Comeback</Badge>
+                  )}
+                  {isQuit && <Badge>Quit</Badge>}
+                </div>
+                {h.cue && (
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 'var(--fs-xs)',
+                      opacity: 0.78,
+                    }}
+                  >
+                    after: {h.cue}
+                  </span>
+                )}
+              </div>
             }
             subtitle={
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-2)' }}>
-                <span>{st.currentStreak}d</span>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 'var(--sp-2)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>{st.currentStreak}d{isQuit ? ' clean' : ''}</span>
                 <StreakChainPearls
                   streak={st.currentStreak}
                   pulseKey={burst?.key ?? 0}
                 />
+                <span style={{ fontFamily: 'var(--font-mono)' }}>
+                  STR {st.habitStrength}%
+                </span>
+                {done && comp?.effortTier && (
+                  <Badge tone="accent">{comp.effortTier}</Badge>
+                )}
+                {skipped && (
+                  <Badge>skipped: {comp?.skipReason ?? 'rest'}</Badge>
+                )}
+                {!done && lowEnergy && h.elasticTiers?.mini && (
+                  <span style={{ fontFamily: 'var(--font-mono)', opacity: 0.85 }}>
+                    mini: {h.elasticTiers.mini}
+                  </span>
+                )}
                 {h.type === 'timer' && !done && (
                   <span style={{ fontFamily: 'var(--font-mono)' }}>
                     {formatClock(remSec)}
@@ -485,8 +604,42 @@ export const TodayScreenV2: React.FC = () => {
               </span>
             }
             trailing={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
-                {h.type === 'count' ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 'var(--sp-1)',
+                  flexWrap: 'wrap',
+                  justifyContent: 'flex-end',
+                }}
+              >
+                {h.elasticTiers && h.type === 'boolean' ? (
+                  <>
+                    {(['mini', 'normal', 'elite'] as const).map((tier) => {
+                      const activeTier = done && comp?.effortTier === tier;
+                      const highlightMini = !done && lowEnergy && tier === 'mini';
+                      const label =
+                        tier === 'mini' ? 'Mini' : tier === 'normal' ? 'Full' : 'Elite';
+                      return (
+                        <Button
+                          key={tier}
+                          compact
+                          variant={
+                            activeTier || highlightMini
+                              ? 'primary'
+                              : tier === 'normal' && !lowEnergy && !done
+                                ? 'primary'
+                                : 'secondary'
+                          }
+                          aria-pressed={activeTier}
+                          onClick={(e) => void completeHabit(h, e.clientX, tier)}
+                        >
+                          {label}
+                        </Button>
+                      );
+                    })}
+                  </>
+                ) : h.type === 'count' ? (
                   <Stepper
                     value={comp?.value ?? 0}
                     min={0}
@@ -528,7 +681,7 @@ export const TodayScreenV2: React.FC = () => {
                       variant={done ? 'secondary' : 'primary'}
                       onClick={(e) => void completeHabit(h, e.clientX)}
                     >
-                      {done ? 'Done' : 'Check'}
+                      {done ? (isQuit ? 'Kept' : 'Done') : isQuit ? 'Clean' : 'Check'}
                     </Button>
                   </>
                 ) : (
@@ -537,16 +690,25 @@ export const TodayScreenV2: React.FC = () => {
                     variant={done ? 'secondary' : 'primary'}
                     onClick={(e) => void completeHabit(h, e.clientX)}
                   >
-                    {done ? 'Done' : h.type === 'timer' ? 'Done' : 'Check'}
+                    {done
+                      ? isQuit
+                        ? 'Kept'
+                        : 'Done'
+                      : isQuit
+                        ? 'Clean'
+                        : h.type === 'timer'
+                          ? 'Done'
+                          : 'Check'}
                   </Button>
                 )}
                 <Button
                   compact
                   variant="ghost"
                   aria-label={`Actions for ${h.name}`}
-                  onClick={() =>
-                    setMenuOpenId((cur) => (cur === h.id ? null : h.id))
-                  }
+                  onClick={() => {
+                    setSkipMenuId(null);
+                    setMenuOpenId((cur) => (cur === h.id ? null : h.id));
+                  }}
                 >
                   ...
                 </Button>
@@ -591,6 +753,22 @@ export const TodayScreenV2: React.FC = () => {
               <ContextMenu
                 items={[
                   {
+                    id: 'log-detail',
+                    label: 'Log note / mood / tier',
+                    onSelect: () => {
+                      setMenuOpenId(null);
+                      setCheckInTarget(h);
+                    },
+                  },
+                  {
+                    id: 'skip-reason',
+                    label: 'Skip with reason...',
+                    onSelect: () => {
+                      setMenuOpenId(null);
+                      setSkipMenuId(h.id);
+                    },
+                  },
+                  {
                     id: 'edit',
                     label: 'Edit habit',
                     onSelect: () => {
@@ -607,14 +785,6 @@ export const TodayScreenV2: React.FC = () => {
                     },
                   },
                   {
-                    id: 'skip',
-                    label: 'Skip day',
-                    onSelect: () => {
-                      setMenuOpenId(null);
-                      void skipHabit(h);
-                    },
-                  },
-                  {
                     id: 'bin',
                     label: 'Move to Recycle Bin',
                     danger: true,
@@ -623,6 +793,50 @@ export const TodayScreenV2: React.FC = () => {
                   },
                 ]}
               />
+            </Popover>
+          </div>
+        )}
+
+        {skipMenuId === h.id && (
+          <div
+            style={{
+              position: 'absolute',
+              right: 4,
+              top: '100%',
+              zIndex: 'var(--z-popover)' as unknown as number,
+              maxWidth: 260,
+            }}
+          >
+            <Popover open>
+              <div style={{ display: 'grid', gap: 'var(--sp-2)', padding: 'var(--sp-2)' }}>
+                <div
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 'var(--fs-xs)',
+                    fontWeight: 700,
+                  }}
+                >
+                  Skip reason ({h.name})
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+                  {QUICK_SKIP_REASONS.map((r) => (
+                    <Button
+                      key={r.value}
+                      compact
+                      onClick={() => void skipHabit(h, r.value)}
+                    >
+                      {r.label}
+                    </Button>
+                  ))}
+                  <Button
+                    compact
+                    variant="ghost"
+                    onClick={() => setSkipMenuId(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
             </Popover>
           </div>
         )}
@@ -636,13 +850,17 @@ export const TodayScreenV2: React.FC = () => {
   );
 
   const selectedStats = selectedHabit
-    ? computeHabitStats(
+    ? statsMap[selectedHabit.id] ??
+      computeHabitStats(
         selectedHabit,
         completions,
         effectiveToday,
         settings.weekStartsOn
       )
     : null;
+  const selectedDayCompletion = selectedHabit
+    ? completions[`${selectedHabit.id}_${selectedDate}`]
+    : undefined;
 
   return (
     <PullToSyncWrapper syncing={pullSyncing} onRefresh={handlePullSync}>
@@ -738,23 +956,72 @@ export const TodayScreenV2: React.FC = () => {
               </m.div>
             )}
 
-            <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
-              <SearchField
-                value={search}
-                onChange={setSearch}
-                placeholder="Filter today..."
-              />
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
-                {categories.map((c) => (
-                  <TagChip
-                    key={c}
-                    label={c === 'ALL' ? 'All' : c}
-                    selected={category === c}
-                    onClick={() => setCategory(c)}
-                  />
-                ))}
-              </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)', alignItems: 'center' }}>
+              <Button
+                compact
+                variant={showFilters || activeFilterCount > 0 ? 'primary' : 'secondary'}
+                aria-expanded={showFilters}
+                onClick={() => setShowFilters((v) => !v)}
+              >
+                {activeFilterCount > 0 ? `Filter (${activeFilterCount})` : showFilters ? 'Hide Filters' : 'Filter'}
+              </Button>
+              <Button
+                compact
+                variant={lowEnergy ? 'primary' : 'secondary'}
+                aria-pressed={lowEnergy}
+                onClick={() => {
+                  feedbackOrchestrator.triggerStepperTick(lowEnergy ? 0 : 1);
+                  void saveSettings({ lowEnergyMode: !lowEnergy });
+                }}
+              >
+                {lowEnergy ? 'Low-Energy: ON' : 'Low-Energy'}
+              </Button>
+              <Button
+                compact
+                variant={hideCompleted ? 'primary' : 'secondary'}
+                aria-pressed={hideCompleted}
+                onClick={() => {
+                  feedbackOrchestrator.triggerStepperTick(hideCompleted ? 0 : 1);
+                  void saveSettings({ hideCompletedToday: !hideCompleted });
+                }}
+              >
+                {hideCompleted ? 'Hide Done: ON' : 'Hide Done'}
+              </Button>
             </div>
+
+            {lowEnergy && (
+              <div
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 'var(--fs-xs)',
+                  color: 'var(--text-secondary)',
+                  background: 'var(--bg-well)',
+                  padding: 'var(--sp-1) var(--sp-2)',
+                }}
+              >
+                low-energy mode active — mini effort tiers keep your habit strength steady without guilt.
+              </div>
+            )}
+
+            {(showFilters || activeFilterCount > 0) && (
+              <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+                <SearchField
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Filter today..."
+                />
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+                  {categories.map((c) => (
+                    <TagChip
+                      key={c}
+                      label={c === 'ALL' ? 'All' : c}
+                      selected={category === c}
+                      onClick={() => setCategory(c)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </Window>
 
@@ -762,12 +1029,12 @@ export const TodayScreenV2: React.FC = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
             gap: 'var(--sp-3)',
             alignItems: 'start',
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)', minWidth: 0 }}>
             {nextUp && selectedDate === effectiveToday && (
               <div style={{ position: 'relative' }}>
                 {burstMap[nextUp.id] && (
@@ -781,7 +1048,12 @@ export const TodayScreenV2: React.FC = () => {
                 <Window
                   title="Next Up"
                   headerRight={
-                    <Badge tone="accent">{nextUp.timeBlock ?? 'anytime'}</Badge>
+                    <div style={{ display: 'flex', gap: 'var(--sp-1)' }}>
+                      {statsMap[nextUp.id]?.neverMissTwiceDue && (
+                        <Badge tone="accent">Comeback</Badge>
+                      )}
+                      <Badge tone="accent">{nextUp.timeBlock ?? 'anytime'}</Badge>
+                    </div>
                   }
                 >
                   <div
@@ -790,9 +1062,10 @@ export const TodayScreenV2: React.FC = () => {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 'var(--sp-3)',
+                      flexWrap: 'wrap',
                     }}
                   >
-                    <div>
+                    <div style={{ minWidth: 0, flex: '1 1 180px' }}>
                       <div
                         style={{
                           fontFamily: 'var(--font-display)',
@@ -808,15 +1081,50 @@ export const TodayScreenV2: React.FC = () => {
                           color: 'var(--text-muted)',
                         }}
                       >
-                        {nextUp.category} · {nextUp.type}
+                        {nextUp.category} · {nextUp.type} · STR{' '}
+                        {statsMap[nextUp.id]?.habitStrength ?? 0}%
                       </div>
+                      {nextUp.cue && (
+                        <div
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 'var(--fs-xs)',
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          after: {nextUp.cue}
+                        </div>
+                      )}
+                      {lowEnergy && nextUp.elasticTiers?.mini && (
+                        <div
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 'var(--fs-xs)',
+                            color: 'var(--text-primary)',
+                            marginTop: 2,
+                          }}
+                        >
+                          mini floor: {nextUp.elasticTiers.mini}
+                        </div>
+                      )}
                     </div>
-                    <Button
-                      variant="primary"
-                      onClick={(e) => void completeHabit(nextUp, e.clientX)}
-                    >
-                      Complete
-                    </Button>
+                    <div style={{ display: 'flex', gap: 'var(--sp-1)', flexWrap: 'wrap' }}>
+                      {nextUp.elasticTiers && lowEnergy ? (
+                        <Button
+                          variant="primary"
+                          onClick={(e) => void completeHabit(nextUp, e.clientX, 'mini')}
+                        >
+                          Log Mini
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          onClick={(e) => void completeHabit(nextUp, e.clientX)}
+                        >
+                          {nextUp.isQuit ? 'Stay Clean' : 'Complete'}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </Window>
               </div>
@@ -846,13 +1154,30 @@ export const TodayScreenV2: React.FC = () => {
                   onAction={() => navigate('/habits/new')}
                 />
               </Window>
+            ) : visibleScheduled.length === 0 && hideCompleted ? (
+              <Window title="All Done Hidden">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
+                    all scheduled tasks are cleared or skipped.
+                  </span>
+                  <Button compact onClick={() => void saveSettings({ hideCompletedToday: false })}>
+                    Show All
+                  </Button>
+                </div>
+              </Window>
             ) : (
               BLOCKS.map((blk) => {
-                const items = scheduled.filter(
+                const items = visibleScheduled.filter(
                   (h) => (h.timeBlock ?? 'anytime') === blk
                 );
                 if (items.length === 0) return null;
-                const isOpen = openBlocks[blk];
+                const hasPending = items.some((h) => {
+                  const st = completions[`${h.id}_${selectedDate}`]?.status;
+                  return st !== 'completed' && st !== 'skipped';
+                });
+                const isOpen =
+                  blockOverrides[blk] ??
+                  (blk === currentBlock() || blk === 'anytime' || hasPending);
                 return (
                   <Window
                     key={blk}
@@ -861,8 +1186,9 @@ export const TodayScreenV2: React.FC = () => {
                       <Button
                         compact
                         variant="ghost"
+                        aria-expanded={isOpen}
                         onClick={() =>
-                          setOpenBlocks((cur) => ({ ...cur, [blk]: !cur[blk] }))
+                          setBlockOverrides((cur) => ({ ...cur, [blk]: !isOpen }))
                         }
                       >
                         {isOpen ? '-' : '+'}
@@ -917,18 +1243,81 @@ export const TodayScreenV2: React.FC = () => {
                 )}
 
                 {selectedStats && (
+                  <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: 'var(--sp-2)',
+                        flexWrap: 'wrap',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 'var(--fs-xs)',
+                      }}
+                    >
+                      <Badge tone="accent">Strength {selectedStats.habitStrength}%</Badge>
+                      <Badge>Current {selectedStats.currentStreak}d</Badge>
+                      <Badge>Best {selectedStats.longestStreak}d</Badge>
+                      <Badge>{selectedStats.completionRate}% rate</Badge>
+                      <Badge>Vol {selectedStats.totalVolume}</Badge>
+                      {selectedStats.neverMissTwiceDue && (
+                        <Badge tone="accent">Comeback due</Badge>
+                      )}
+                    </div>
+                    <ProgressBar
+                      value={selectedStats.habitStrength}
+                      max={100}
+                      segments={10}
+                      label="Habit strength"
+                    />
+                  </div>
+                )}
+
+                {selectedHabit.cue && (
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 'var(--fs-xs)',
+                      color: 'var(--text-secondary)',
+                      background: 'var(--bg-well)',
+                      padding: 'var(--sp-2)',
+                    }}
+                  >
+                    stacking cue: after {selectedHabit.cue}
+                  </div>
+                )}
+
+                {selectedHabit.elasticTiers && (
                   <div
                     style={{
                       display: 'flex',
-                      gap: 'var(--sp-2)',
+                      gap: 'var(--sp-1)',
                       flexWrap: 'wrap',
                       fontFamily: 'var(--font-mono)',
                       fontSize: 'var(--fs-xs)',
                     }}
                   >
-                    <Badge>Current {selectedStats.currentStreak}d</Badge>
-                    <Badge>Best {selectedStats.longestStreak}d</Badge>
-                    <Badge>{selectedStats.completionRate}% rate</Badge>
+                    {selectedHabit.elasticTiers.mini && (
+                      <Badge>Mini: {selectedHabit.elasticTiers.mini}</Badge>
+                    )}
+                    {selectedHabit.elasticTiers.normal && (
+                      <Badge>Full: {selectedHabit.elasticTiers.normal}</Badge>
+                    )}
+                    {selectedHabit.elasticTiers.elite && (
+                      <Badge>Elite: {selectedHabit.elasticTiers.elite}</Badge>
+                    )}
+                  </div>
+                )}
+
+                {(selectedDayCompletion?.note || selectedDayCompletion?.mood) && (
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-ui)',
+                      fontSize: 'var(--fs-xs)',
+                      background: 'var(--bg-well)',
+                      padding: 'var(--sp-2)',
+                    }}
+                  >
+                    {selectedDayCompletion.mood && `[${selectedDayCompletion.mood}] `}
+                    {selectedDayCompletion.note}
                   </div>
                 )}
 
@@ -992,6 +1381,12 @@ export const TodayScreenV2: React.FC = () => {
                   </Button>
                   <Button
                     compact
+                    onClick={() => setCheckInTarget(selectedHabit)}
+                  >
+                    Log note / mood
+                  </Button>
+                  <Button
+                    compact
                     onClick={() => navigate(`/habits/${selectedHabit.id}`)}
                   >
                     Full stats
@@ -1008,6 +1403,23 @@ export const TodayScreenV2: React.FC = () => {
             </Window>
           )}
         </div>
+
+        <Suspense fallback={null}>
+          <CheckInSheet
+            open={Boolean(checkInTarget)}
+            habit={checkInTarget}
+            dateStr={selectedDate}
+            completion={
+              checkInTarget
+                ? completions[`${checkInTarget.id}_${selectedDate}`]
+                : undefined
+            }
+            onClose={() => setCheckInTarget(null)}
+            onSaved={() => {
+              setCheckInTarget(null);
+            }}
+          />
+        </Suspense>
 
         <MilestoneOverlay
           open={Boolean(milestoneModal)}

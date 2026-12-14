@@ -24,6 +24,16 @@ export interface InboxMessage {
 
 export type HabitType = 'boolean' | 'count' | 'timer' | 'checklist';
 
+export type EffortTier = 'mini' | 'normal' | 'elite';
+
+export type SkipReason = 'tired' | 'sick' | 'travel' | 'busy' | 'forgot' | 'rest';
+
+export interface ElasticTiers {
+  mini: string;
+  normal: string;
+  elite: string;
+}
+
 export type FrequencyKind =
   | 'daily'
   | 'weekdays'
@@ -90,6 +100,10 @@ export interface Habit {
   archived: boolean;
   pinned?: boolean;
   timeBlock?: 'morning' | 'afternoon' | 'evening' | 'anytime';
+  /** Habit stacking cue, e.g. "After I pour morning coffee" */
+  cue?: string;
+  /** Elastic Habits vertical tiers (Mini / Normal / Elite) */
+  elasticTiers?: ElasticTiers;
   trashedAt?: number; // Recycle Bin soft-delete timestamp (30-day retention)
   pausedUntil?: string; // YYYY-MM-DD vacation/pause mode resume date
   pauseReason?: string;
@@ -111,6 +125,8 @@ export interface Completion {
   status: CompletionStatus;
   value: number;
   checkedItemIds?: string[];
+  effortTier?: EffortTier;
+  skipReason?: SkipReason;
   note?: string;
   mood?: MoodTag;
   deletedAt?: number; // soft-delete tombstone ms epoch
@@ -153,6 +169,8 @@ export interface UserSettings {
   screensaverEnabled?: boolean;
   showTipOfDay?: boolean;
   defragHeatmap?: boolean;
+  hideCompletedToday?: boolean;
+  lowEnergyMode?: boolean;
   weekStartsOn: 0 | 1; // 0 = Sun, 1 = Mon
   rolloverHour: number; // 0..12, default 4 (4:00 AM)
   timeFormat: '12h' | '24h';

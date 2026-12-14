@@ -1,13 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useHabitatStore } from '../store/useHabitatStore';
-import { formatHumanDate, getEffectiveDate } from '../lib/dates';
+import { addDays, formatHumanDate, getEffectiveDate } from '../lib/dates';
 import { computeHabitStats } from '../lib/streaks';
-import { Window } from '../components/retro/Window';
-import { RetroButton } from '../components/retro/RetroButton';
-import { RetroHeatmap } from '../components/charts/RetroHeatmap';
-import { CheckInSheet } from '../components/habits/CheckInSheet';
+import { CheckInSheet, SKIP_REASONS } from '../components/habits/CheckInSheet';
 import { PixelIcon } from '../components/icons/PixelIcon';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  HeatmapCell,
+  type HeatmapLevel,
+  ListRow,
+  ProgressBar,
+  Window,
+} from '../ui';
 
 export const HabitDetailScreen: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -21,15 +28,26 @@ export const HabitDetailScreen: React.FC = () => {
   const history = useMemo(() => {
     if (!habit) return [];
     return Object.values(completions)
-      .filter((c) => c.habitId === habit.id)
+      .filter((c) => c.habitId === habit.id && !c.deletedAt)
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [completions, habit]);
 
+  const heatmapDates = useMemo(
+    () => Array.from({ length: 140 }, (_, i) => addDays(todayStr, i - 139)),
+    [todayStr]
+  );
+
   if (!habit) {
     return (
-      <Window title="Record Not Found" icon="warning">
-        <p style={{ marginTop: 0 }}>This habit record could not be located.</p>
-        <RetroButton onClick={() => navigate('/habits')}>Back to Habits</RetroButton>
+      <Window title="Record Not Found">
+        <EmptyState
+          scene="exit"
+          theme={settings.theme}
+          title="habit record not found."
+          body="it may have been deleted or moved to the recycle bin."
+          actionLabel="Back to Habits"
+          onAction={() => navigate('/habits')}
+        />
       </Window>
     );
   }
@@ -41,122 +59,169 @@ export const HabitDetailScreen: React.FC = () => {
     settings.weekStartsOn
   );
 
+  const skipSummary = history
+    .filter((e) => e.status === 'skipped' && e.skipReason)
+    .reduce<Record<string, number>>((acc, e) => {
+      if (e.skipReason) acc[e.skipReason] = (acc[e.skipReason] ?? 0) + 1;
+      return acc;
+    }, {});
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)' }}>
       <Window
         title={habit.name}
-        icon={habit.icon}
         headerRight={
-          <RetroButton
-            compact
-            onClick={() => navigate(`/habits/${habit.id}/edit`)}
-          >
-            Edit
-          </RetroButton>
+          <div style={{ display: 'flex', gap: 'var(--sp-1)' }}>
+            <Button compact onClick={() => setInspectDate(todayStr)}>
+              Log Today
+            </Button>
+            <Button
+              compact
+              variant="primary"
+              onClick={() => navigate(`/habits/${habit.id}/edit`)}
+            >
+              Edit
+            </Button>
+          </div>
         }
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-          <PixelIcon name={habit.icon} size={32} />
-          <div>
-            <div style={{ fontWeight: 700 }}>{habit.category || 'General'}</div>
-            {habit.description && (
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                {habit.description}
+        <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-3)' }}>
+            <PixelIcon name={habit.icon} size={32} />
+            <div style={{ display: 'grid', gap: 2 }}>
+              <div style={{ display: 'flex', gap: 'var(--sp-1)', flexWrap: 'wrap', alignItems: 'center' }}>
+                <Badge tone="accent">{habit.category || 'General'}</Badge>
+                {habit.isQuit && <Badge>Quit / Avoid</Badge>}
+                {stats.neverMissTwiceDue && <Badge tone="danger">Comeback Due</Badge>}
               </div>
-            )}
+              {habit.cue && (
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
+                  Cue: {habit.cue}
+                </div>
+              )}
+              {habit.description && (
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
+                  {habit.description}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
-            gap: 8,
-          }}
-        >
-          <div className="retro-sunken">
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>CURRENT</div>
-            <div className="mono-stat" style={{ fontSize: 20, fontWeight: 700 }}>
-              {stats.currentStreak}
-              {stats.streakUnit === 'weeks' ? 'w' : 'd'}
+          {/* Habit Strength Bar */}
+          <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>
+              <span>HABIT STRENGTH (EMA SCORE)</span>
+              <span>{stats.habitStrength}%</span>
+            </div>
+            <ProgressBar
+              value={stats.habitStrength}
+              max={100}
+              segments={16}
+              label="Habit strength score"
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))',
+              gap: 'var(--sp-2)',
+            }}
+          >
+            <div className="ui-window" style={{ padding: 'var(--sp-2)' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>CURRENT</div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xl)' }}>
+                {stats.currentStreak}{stats.streakUnit === 'weeks' ? 'w' : 'd'}
+              </div>
+            </div>
+            <div className="ui-window" style={{ padding: 'var(--sp-2)' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>LONGEST</div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xl)' }}>
+                {stats.longestStreak}{stats.streakUnit === 'weeks' ? 'w' : 'd'}
+              </div>
+            </div>
+            <div className="ui-window" style={{ padding: 'var(--sp-2)' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>RATE</div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xl)' }}>
+                {stats.completionRate}%
+              </div>
+            </div>
+            <div className="ui-window" style={{ padding: 'var(--sp-2)' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>VOLUME</div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xl)' }}>
+                {stats.totalVolume}{habit.unit ? ` ${habit.unit}` : ''}
+              </div>
             </div>
           </div>
-          <div className="retro-sunken">
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>LONGEST</div>
-            <div className="mono-stat" style={{ fontSize: 20, fontWeight: 700 }}>
-              {stats.longestStreak}
-              {stats.streakUnit === 'weeks' ? 'w' : 'd'}
+
+          {habit.elasticTiers && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+              <Badge>Mini: {habit.elasticTiers.mini}</Badge>
+              <Badge tone="accent">Normal: {habit.elasticTiers.normal}</Badge>
+              <Badge tone="success">Elite: {habit.elasticTiers.elite}</Badge>
             </div>
-          </div>
-          <div className="retro-sunken">
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>RATE</div>
-            <div className="mono-stat" style={{ fontSize: 20, fontWeight: 700 }}>
-              {stats.completionRate}%
-            </div>
-          </div>
-          <div className="retro-sunken">
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>TOTAL</div>
-            <div className="mono-stat" style={{ fontSize: 20, fontWeight: 700 }}>
-              {stats.totalCompletions}
-            </div>
-          </div>
+          )}
         </div>
       </Window>
 
-      <Window title="16-Week Activity" icon="calendar">
-        <RetroHeatmap
-          endDate={todayStr}
-          weeks={16}
-          amberStyle={settings.theme === 'amber'}
-          onSelectDate={(d) => setInspectDate(d)}
-          getCell={(dateStr) => {
-            const c = completions[`${habit.id}_${dateStr}`];
-            if (!c) return { level: 0, label: `${dateStr}: empty` };
-            if (c.status === 'completed')
-              return { level: 4, label: `${dateStr}: completed` };
-            if (c.status === 'partial')
-              return { level: 2, label: `${dateStr}: partial` };
-            if (c.status === 'skipped')
-              return { level: 1, label: `${dateStr}: skipped` };
-            return { level: 0, label: `${dateStr}: missed` };
-          }}
-        />
+      <Window title="20-Week Activity (tap day to backfill or edit)">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(20, minmax(0, 1fr))', gap: 3 }}>
+          {heatmapDates.map((d) => {
+            const untracked = d < habit.startDate;
+            const c = completions[`${habit.id}_${d}`];
+            let level: HeatmapLevel = 0;
+            if (untracked) level = 'untracked';
+            else if (c?.status === 'completed') level = c.effortTier === 'elite' ? 4 : c.effortTier === 'mini' ? 2 : 4;
+            else if (c?.status === 'partial') level = 2;
+            else if (c?.status === 'skipped') level = 1;
+            return (
+              <HeatmapCell
+                key={d}
+                level={level}
+                defrag={Boolean(settings.defragHeatmap)}
+                label={`${d}: ${untracked ? 'untracked' : c?.status ?? 'empty'}`}
+                onClick={() => setInspectDate(d)}
+              />
+            );
+          })}
+        </div>
       </Window>
 
-      <Window title={`Check-In History (${history.length})`} icon="book">
+      {Object.keys(skipSummary).length > 0 && (
+        <Window title="Skip Patterns">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+            {Object.entries(skipSummary).map(([reason, count]) => {
+              const label = SKIP_REASONS.find((r) => r.value === reason)?.label ?? reason;
+              return <Badge key={reason}>{label}: {count}</Badge>;
+            })}
+          </div>
+        </Window>
+      )}
+
+      <Window title={`Check-In History (${history.length})`}>
         {history.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-            No logged entries yet.
+          <p style={{ margin: 0, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>
+            No logged entries yet. Tap any cell above or &quot;Log Today&quot; to begin.
           </p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-2)' }}>
             {history.slice(0, 30).map((entry) => (
-              <div
+              <ListRow
                 key={entry.id}
-                className="retro-sunken"
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div>
-                  <div className="mono-stat" style={{ fontSize: 13, fontWeight: 700 }}>
-                    {formatHumanDate(entry.date)} — {entry.status.toUpperCase()}
-                  </div>
-                  {(entry.note || entry.mood) && (
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {entry.mood ? `[${entry.mood}] ` : ''}
-                      {entry.note}
-                    </div>
-                  )}
-                </div>
-                <RetroButton compact onClick={() => setInspectDate(entry.date)}>
-                  Edit
-                </RetroButton>
-              </div>
+                title={`${formatHumanDate(entry.date)} — ${entry.status.toUpperCase()}${entry.effortTier ? ` (${entry.effortTier})` : ''}`}
+                subtitle={[
+                  entry.mood ? `[${entry.mood}]` : '',
+                  entry.skipReason ? `reason: ${entry.skipReason}` : '',
+                  entry.note ?? '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || `value: ${entry.value}`}
+                trailing={
+                  <Button compact onClick={() => setInspectDate(entry.date)}>
+                    Edit
+                  </Button>
+                }
+              />
             ))}
           </div>
         )}
@@ -166,9 +231,7 @@ export const HabitDetailScreen: React.FC = () => {
         open={Boolean(inspectDate)}
         habit={habit}
         dateStr={inspectDate ?? todayStr}
-        completion={
-          inspectDate ? completions[`${habit.id}_${inspectDate}`] : undefined
-        }
+        completion={inspectDate ? completions[`${habit.id}_${inspectDate}`] : undefined}
         onClose={() => setInspectDate(null)}
       />
     </div>

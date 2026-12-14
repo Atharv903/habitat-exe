@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Dialog } from '../retro/Dialog';
-import { RetroButton } from '../retro/RetroButton';
-import { RetroInput, RetroTextarea } from '../retro/RetroInput';
-import { PixelIcon } from '../icons/PixelIcon';
 import { deleteCompletion, saveCompletion } from '../../lib/sync';
+import { feedbackOrchestrator } from '../../shared/motion';
 import type {
   Completion,
   CompletionStatus,
+  EffortTier,
   Habit,
   MoodTag,
+  SkipReason,
 } from '../../types/habitat';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  Stepper,
+  TagChip,
+  TextField,
+} from '../../ui';
 
 interface CheckInSheetProps {
   open: boolean;
@@ -28,6 +35,15 @@ const MOODS: { value: MoodTag; label: string }[] = [
   { value: 'anxious', label: 'Anxious' },
 ];
 
+export const SKIP_REASONS: { value: SkipReason; label: string }[] = [
+  { value: 'tired', label: 'Low energy' },
+  { value: 'busy', label: 'Schedule clash' },
+  { value: 'rest', label: 'Intentional rest' },
+  { value: 'sick', label: 'Unwell' },
+  { value: 'travel', label: 'Travel' },
+  { value: 'forgot', label: 'Slipped mind' },
+];
+
 export const CheckInSheet: React.FC<CheckInSheetProps> = ({
   open,
   habit,
@@ -39,6 +55,8 @@ export const CheckInSheet: React.FC<CheckInSheetProps> = ({
   const [status, setStatus] = useState<CompletionStatus>('completed');
   const [value, setValue] = useState<number>(1);
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [effortTier, setEffortTier] = useState<EffortTier>('normal');
+  const [skipReason, setSkipReason] = useState<SkipReason | undefined>(undefined);
   const [note, setNote] = useState('');
   const [mood, setMood] = useState<MoodTag | undefined>(undefined);
 
@@ -46,10 +64,11 @@ export const CheckInSheet: React.FC<CheckInSheetProps> = ({
     if (!habit || !open) return;
     setStatus(completion?.status ?? 'completed');
     setValue(
-      completion?.value ??
-        (habit.type === 'boolean' ? 1 : habit.target)
+      completion?.value ?? (habit.type === 'boolean' ? 1 : habit.target)
     );
     setCheckedIds(completion?.checkedItemIds ?? []);
+    setEffortTier(completion?.effortTier ?? 'normal');
+    setSkipReason(completion?.skipReason);
     setNote(completion?.note ?? '');
     setMood(completion?.mood);
   }, [habit, completion, open]);
@@ -72,6 +91,12 @@ export const CheckInSheet: React.FC<CheckInSheetProps> = ({
 
   const handleSave = async () => {
     const docId = `${habit.id}_${dateStr}`;
+    if (status === 'completed') {
+      feedbackOrchestrator.triggerCheckIn({ habitId: habit.id, streak: 1 });
+    } else {
+      feedbackOrchestrator.triggerStepperTick(0.5);
+    }
+
     await saveCompletion({
       id: docId,
       habitId: habit.id,
@@ -79,6 +104,8 @@ export const CheckInSheet: React.FC<CheckInSheetProps> = ({
       status,
       value: status === 'missed' || status === 'skipped' ? 0 : value,
       checkedItemIds: habit.type === 'checklist' ? checkedIds : undefined,
+      effortTier: status === 'completed' ? effortTier : undefined,
+      skipReason: status === 'skipped' ? skipReason : undefined,
       note: note.trim() || undefined,
       mood,
       updatedAt: Date.now(),
@@ -88,148 +115,157 @@ export const CheckInSheet: React.FC<CheckInSheetProps> = ({
   };
 
   const handleClear = async () => {
-    const docId = `${habit.id}_${dateStr}`;
-    await deleteCompletion(docId);
+    feedbackOrchestrator.triggerUncheck();
+    await deleteCompletion(`${habit.id}_${dateStr}`);
     onClose();
   };
 
   return (
     <Dialog
       open={open}
-      title={`${habit.name} (${dateStr})`}
-      icon="info"
+      title={`${habit.name} · ${dateStr}`}
       onClose={onClose}
-      confirmLabel="Save Check-In"
-      onConfirm={() => void handleSave()}
+      footer={
+        <>
+          {completion && (
+            <Button variant="danger" onClick={() => void handleClear()}>
+              Clear Log
+            </Button>
+          )}
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={() => void handleSave()}>
+            Save Check-In
+          </Button>
+        </>
+      }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {/* Status selector */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
           {(
             [
               ['completed', habit.isQuit ? 'Avoided' : 'Completed'],
               ['partial', 'Partial'],
               ['skipped', 'Skip'],
-              ['missed', 'Missed'],
+              ['missed', habit.isQuit ? 'Slip' : 'Missed'],
             ] as [CompletionStatus, string][]
           ).map(([st, label]) => (
-            <RetroButton
+            <TagChip
               key={st}
-              compact
-              variant={status === st ? 'primary' : 'default'}
+              label={label}
+              selected={status === st}
               onClick={() => setStatus(st)}
-            >
-              {label}
-            </RetroButton>
+            />
           ))}
         </div>
 
-        {/* Type-specific progress */}
-        {habit.type === 'count' && (
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-            <div style={{ flex: 1 }}>
-              <RetroInput
-                label={`Progress (${habit.unit || 'count'} / ${habit.target})`}
-                type="number"
-                min={0}
-                value={value}
-                onChange={(e) => {
-                  const n = Math.max(0, Number(e.target.value) || 0);
-                  setValue(n);
-                  setStatus(n >= habit.target ? 'completed' : n > 0 ? 'partial' : status);
-                }}
-              />
-            </div>
-            <RetroButton
-              onClick={() => {
-                const n = value + 1;
-                setValue(n);
-                setStatus(n >= habit.target ? 'completed' : 'partial');
+        {status === 'completed' && !habit.isQuit && (
+          <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 'var(--fs-xs)',
+                color: 'var(--text-muted)',
               }}
             >
-              +1
-            </RetroButton>
+              Effort tier{habit.elasticTiers ? ' (elastic habit)' : ''}:
+            </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+              {(
+                [
+                  ['mini', habit.elasticTiers?.mini ? `Mini: ${habit.elasticTiers.mini}` : 'Mini (bad day)'],
+                  ['normal', habit.elasticTiers?.normal ? `Normal: ${habit.elasticTiers.normal}` : 'Normal'],
+                  ['elite', habit.elasticTiers?.elite ? `Elite: ${habit.elasticTiers.elite}` : 'Elite'],
+                ] as [EffortTier, string][]
+              ).map(([tier, label]) => (
+                <TagChip
+                  key={tier}
+                  label={label}
+                  selected={effortTier === tier}
+                  onClick={() => setEffortTier(tier)}
+                />
+              ))}
+            </div>
           </div>
         )}
 
-        {habit.type === 'timer' && (
-          <RetroInput
-            label={`Elapsed minutes (target ${Math.round(habit.target / 60)} min)`}
-            type="number"
-            min={0}
-            value={Math.round(value / 60)}
-            onChange={(e) => {
-              const mins = Math.max(0, Number(e.target.value) || 0);
-              const secs = mins * 60;
-              setValue(secs);
-              setStatus(secs >= habit.target ? 'completed' : secs > 0 ? 'partial' : status);
+        {status === 'skipped' && (
+          <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 'var(--fs-xs)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Why skip? (spot patterns later):
+            </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
+              {SKIP_REASONS.map((sr) => (
+                <TagChip
+                  key={sr.value}
+                  label={sr.label}
+                  selected={skipReason === sr.value}
+                  onClick={() =>
+                    setSkipReason((cur) => (cur === sr.value ? undefined : sr.value))
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(habit.type === 'count' || habit.type === 'timer') &&
+          (status === 'completed' || status === 'partial') && (
+            <Stepper
+              label={habit.type === 'timer' ? 'Seconds logged' : `${habit.unit || 'Count'}`}
+              value={value}
+              min={0}
+              max={100000}
+              onChange={setValue}
+            />
+          )}
+
+        {habit.type === 'checklist' && habit.checklistItems?.length ? (
+          <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
+            {habit.checklistItems.map((item) => (
+              <Checkbox
+                key={item.id}
+                checked={checkedIds.includes(item.id)}
+                onChange={() => handleToggleChecklistItem(item.id)}
+                label={item.label}
+              />
+            ))}
+          </div>
+        ) : null}
+
+        <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: 'var(--fs-xs)',
+              color: 'var(--text-muted)',
             }}
-          />
-        )}
-
-        {habit.type === 'checklist' && (
-          <div className="retro-sunken" style={{ display: 'grid', gap: 6 }}>
-            {(habit.checklistItems ?? []).map((item) => {
-              const checked = checkedIds.includes(item.id);
-              return (
-                <label
-                  key={item.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    minHeight: 36,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => handleToggleChecklistItem(item.id)}
-                    style={{ width: 20, height: 20 }}
-                  />
-                  <span>{item.label}</span>
-                </label>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Mood tag */}
-        <div>
-          <span className="retro-label">Mood tag (optional)</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          >
+            Mood check:
+          </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
             {MOODS.map((m) => (
-              <RetroButton
+              <TagChip
                 key={m.value}
-                compact
-                variant={mood === m.value ? 'primary' : 'default'}
-                onClick={() =>
-                  setMood((prev) => (prev === m.value ? undefined : m.value))
-                }
-              >
-                {m.label}
-              </RetroButton>
+                label={m.label}
+                selected={mood === m.value}
+                onClick={() => setMood((cur) => (cur === m.value ? undefined : m.value))}
+              />
             ))}
           </div>
         </div>
 
-        {/* Note */}
-        <RetroTextarea
+        <TextField
           label="Note (optional)"
-          placeholder="Quiet hallway thoughts..."
+          placeholder="what helped or got in the way?"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-
-        {completion && (
-          <div>
-            <RetroButton compact variant="danger" onClick={() => void handleClear()}>
-              <PixelIcon name="warning" size={16} />
-              <span>Clear Entry for {dateStr}</span>
-            </RetroButton>
-          </div>
-        )}
       </div>
     </Dialog>
   );

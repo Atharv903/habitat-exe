@@ -185,6 +185,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
     uiV2: true,
   },
   density: 'comfortable',
+  hideCompletedToday: false,
+  lowEnergyMode: false,
   weekStartsOn: 1,
   rolloverHour: 4,
   timeFormat: '12h',
