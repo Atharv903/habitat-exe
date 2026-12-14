@@ -5,16 +5,14 @@ import { useHabitatStore } from '../store/useHabitatStore';
 import { addDays, getEffectiveDate } from '../lib/dates';
 import { ACHIEVEMENTS } from '../lib/achievements';
 import { isHabitScheduledOnDate } from '../lib/streaks';
-import {
-  processUploadedAvatar,
-  renderThemedPixelAvatar,
-} from '../lib/pixelAvatar';
+import { validateAvatarFile } from '../lib/avatarEditor';
 import {
   computeProfileSummary,
   exportProfileCardPNG,
 } from '../lib/profileStats';
 import { saveSettings } from '../lib/sync';
 import { PixelIcon } from '../components/icons/PixelIcon';
+import { AvatarCropDialog } from '../components/profile/AvatarCropDialog';
 import { FriendsLeaguesTab } from '../components/profile/FriendsLeaguesTab';
 import {
   RollingNumber,
@@ -66,10 +64,8 @@ export const ProfileScreen: React.FC = () => {
 
   const [tab, setTab] = useState<'overview' | 'social' | 'pillars' | 'trophies'>('overview');
   const [editOpen, setEditOpen] = useState(false);
-  const [themedAvatarUrl, setThemedAvatarUrl] = useState<string | undefined>(undefined);
   const [draftPhotoBase, setDraftPhotoBase] = useState<string | undefined>(undefined);
-  const [draftPhotoThemed, setDraftPhotoThemed] = useState<string | undefined>(undefined);
-  const [photoBusy, setPhotoBusy] = useState(false);
+  const [pendingCropUrl, setPendingCropUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const profile = settings.profile ?? {};
@@ -111,33 +107,15 @@ export const ProfileScreen: React.FC = () => {
   const [draftAvatar, setDraftAvatar] = useState<AvatarGlyph>(avatarGlyph);
 
   useEffect(() => {
-    let active = true;
-    const base = profile.avatarPhotoDataUrl;
-    if (!base) {
-      setThemedAvatarUrl(undefined);
-      return;
-    }
-    void renderThemedPixelAvatar(base, settings.theme).then((out) => {
-      if (active) setThemedAvatarUrl(out);
-    });
     return () => {
-      active = false;
+      if (pendingCropUrl) URL.revokeObjectURL(pendingCropUrl);
     };
-  }, [profile.avatarPhotoDataUrl, settings.theme]);
+  }, [pendingCropUrl]);
 
-  useEffect(() => {
-    let active = true;
-    if (!editOpen || !draftPhotoBase) {
-      setDraftPhotoThemed(undefined);
-      return;
-    }
-    void renderThemedPixelAvatar(draftPhotoBase, settings.theme).then((out) => {
-      if (active) setDraftPhotoThemed(out);
-    });
-    return () => {
-      active = false;
-    };
-  }, [draftPhotoBase, editOpen, settings.theme]);
+  const closeCropDialog = () => {
+    if (pendingCropUrl) URL.revokeObjectURL(pendingCropUrl);
+    setPendingCropUrl(null);
+  };
 
   const openEdit = () => {
     setDraftName(profile.displayName?.trim() || displayName);
@@ -150,22 +128,20 @@ export const ProfileScreen: React.FC = () => {
     setEditOpen(true);
   };
 
-  const handlePhotoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setPhotoBusy(true);
     try {
-      const compactPng = await processUploadedAvatar(file);
-      setDraftPhotoBase(compactPng);
-      feedbackOrchestrator.triggerStepperTick(1);
+      validateAvatarFile(file);
+      if (pendingCropUrl) URL.revokeObjectURL(pendingCropUrl);
+      const url = URL.createObjectURL(file);
+      setPendingCropUrl(url);
     } catch (err) {
       pushToast({
         title: 'Photo failed',
-        message: err instanceof Error ? err.message : 'Could not process image.',
+        message: err instanceof Error ? err.message : 'Could not open image.',
       });
-    } finally {
-      setPhotoBusy(false);
     }
   };
 
@@ -281,14 +257,13 @@ export const ProfileScreen: React.FC = () => {
                   overflow: 'hidden',
                 }}
               >
-                {themedAvatarUrl ? (
+                {profile.avatarPhotoDataUrl ? (
                   <img
-                    src={themedAvatarUrl}
+                    src={profile.avatarPhotoDataUrl}
                     alt={displayName}
                     style={{
                       width: '100%',
                       height: '100%',
-                      imageRendering: 'pixelated',
                       objectFit: 'cover',
                       display: 'block',
                     }}
@@ -421,7 +396,7 @@ export const ProfileScreen: React.FC = () => {
                   identityStatement: profile.identityStatement ?? '',
                   todayStr,
                   summary,
-                  avatarImageUrl: themedAvatarUrl,
+                  avatarImageUrl: profile.avatarPhotoDataUrl,
                 });
                 pushToast({
                   title: 'Card exported',
@@ -460,7 +435,7 @@ export const ProfileScreen: React.FC = () => {
           userDisplayName={displayName}
           userHandle={handle}
           userAvatarIcon={avatarGlyph}
-          userAvatarPhotoUrl={themedAvatarUrl}
+          userAvatarPhotoUrl={profile.avatarPhotoDataUrl}
           userBestStreak={summary.currentBestStreak}
           userCheckedInToday={activeHabits.some(
             (h) => completions[`${h.id}_${todayStr}`]?.status === 'completed'
@@ -789,10 +764,10 @@ export const ProfileScreen: React.FC = () => {
         }
       >
         <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
-          {/* Photo Upload + Theme Pixelator */}
+          {/* Profile Photo Upload + Crop */}
           <div style={{ display: 'grid', gap: 'var(--sp-1)' }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
-              Pixelated Photo Avatar (auto-matched to active theme)
+              Profile Photo
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
               <div
@@ -808,14 +783,13 @@ export const ProfileScreen: React.FC = () => {
                   flexShrink: 0,
                 }}
               >
-                {draftPhotoThemed ? (
+                {draftPhotoBase ? (
                   <img
-                    src={draftPhotoThemed}
-                    alt="Pixelated avatar preview"
+                    src={draftPhotoBase}
+                    alt="Avatar preview"
                     style={{
                       width: '100%',
                       height: '100%',
-                      imageRendering: 'pixelated',
                       objectFit: 'cover',
                       display: 'block',
                     }}
@@ -829,12 +803,11 @@ export const ProfileScreen: React.FC = () => {
                 type="file"
                 accept="image/*"
                 aria-label="Upload profile photo"
-                onChange={(e) => void handlePhotoSelected(e)}
+                onChange={handlePhotoSelected}
                 style={{ display: 'none' }}
               />
               <Button
                 compact
-                loading={photoBusy}
                 onClick={() => fileInputRef.current?.click()}
               >
                 Upload Photo
@@ -899,6 +872,17 @@ export const ProfileScreen: React.FC = () => {
           />
         </div>
       </Dialog>
+
+      <AvatarCropDialog
+        open={Boolean(pendingCropUrl)}
+        imageSrc={pendingCropUrl}
+        onCancel={closeCropDialog}
+        onApply={(croppedDataUrl) => {
+          setDraftPhotoBase(croppedDataUrl);
+          feedbackOrchestrator.triggerStepperTick(1);
+          closeCropDialog();
+        }}
+      />
     </div>
   );
 };

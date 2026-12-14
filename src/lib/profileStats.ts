@@ -403,7 +403,8 @@ export function exportProfileCardPNG(params: ProfileCardExportParams): void {
       ctx.strokeStyle = borderDark;
       ctx.lineWidth = 2;
       ctx.strokeRect(24, 54, 56, 56);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(avatarImg, 26, 56, 52, 52);
     }
 

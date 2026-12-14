@@ -405,7 +405,6 @@ export const FriendsLeaguesTab: React.FC<FriendsLeaguesTabProps> = ({
                           style={{
                             width: 24,
                             height: 24,
-                            imageRendering: 'pixelated',
                             objectFit: 'cover',
                             display: 'block',
                           }}

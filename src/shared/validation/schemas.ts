@@ -169,7 +169,7 @@ export const UserProfileSchema = z.object({
   identityStatement: z.string().trim().max(160).optional(),
   bio: z.string().trim().max(240).optional(),
   avatarIcon: AvatarGlyphSchema.optional(),
-  avatarPhotoDataUrl: z.string().max(16000).optional(),
+  avatarPhotoDataUrl: z.string().max(80000).optional(),
   featuredAchievementIds: z.array(z.string().min(1)).max(3).optional(),
   seasonGoal: z.string().trim().max(140).optional(),
 });
