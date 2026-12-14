@@ -266,6 +266,7 @@ export const ProfileScreen: React.FC = () => {
                       height: '100%',
                       objectFit: 'cover',
                       display: 'block',
+                      imageRendering: 'auto',
                     }}
                   />
                 ) : (
@@ -792,6 +793,7 @@ export const ProfileScreen: React.FC = () => {
                       height: '100%',
                       objectFit: 'cover',
                       display: 'block',
+                      imageRendering: 'auto',
                     }}
                   />
                 ) : (

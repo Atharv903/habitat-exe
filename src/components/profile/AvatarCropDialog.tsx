@@ -172,7 +172,7 @@ export const AvatarCropDialog: React.FC<AvatarCropDialogProps> = ({
               width={PREVIEW_SIZE}
               height={PREVIEW_SIZE}
               aria-label="Photo crop preview"
-              style={{ display: 'block', width: '100%', height: '100%' }}
+              style={{ display: 'block', width: '100%', height: '100%', imageRendering: 'auto' }}
             />
             {/* Rule-of-thirds frame lines */}
             <div

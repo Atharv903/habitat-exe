@@ -1,5 +1,5 @@
-const SW_VERSION = '2.0.0-sync-fix';
-const CACHE_NAME = 'habitat-exe-shell-v2';
+const SW_VERSION = '2.0.1-avatar-crop';
+const CACHE_NAME = 'habitat-exe-shell-v3';
 const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icons/habitat-icon.svg'];
 
 self.addEventListener('install', (event) => {
