@@ -266,6 +266,151 @@
   box-shadow: var(--elev-raised);
 }
 
+/* ── Pixelated Rocker Switch + Top LED Screen ─────────────────────────────── */
+.ui-rocker {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 60px;
+  padding: 4px;
+  flex-shrink: 0;
+  background: var(--switch-plate-bg);
+  border: 2px solid var(--switch-plate-border);
+  box-shadow:
+    inset 1px 1px 0 var(--switch-paddle-hi),
+    inset -1px -1px 0 var(--switch-paddle-lo);
+  color: var(--switch-plate-text);
+  cursor: pointer;
+  user-select: none;
+  image-rendering: pixelated;
+  transition: transform var(--dur-fast) var(--ease-snap);
+}
+
+.ui-rocker:hover:not(:disabled) {
+  filter: brightness(1.03);
+}
+
+.ui-rocker:active:not(:disabled) .ui-rocker__paddle {
+  transform: translateY(1px);
+}
+
+.ui-rocker:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ui-rocker:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ui-rocker__screen {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 5px;
+  background: var(--switch-screen-bg);
+  border: 1px solid var(--switch-screen-border);
+  box-shadow: inset 1px 1px 0 var(--border-dark);
+  font-family: var(--font-display);
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-align: left;
+}
+
+.ui-rocker__line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--switch-led-dim);
+}
+
+.ui-rocker__line--on {
+  color: var(--switch-led-on);
+}
+
+.ui-rocker__line--off {
+  color: var(--switch-led-off);
+}
+
+.ui-rocker__led {
+  width: 3px;
+  height: 3px;
+  flex-shrink: 0;
+  background: currentColor;
+}
+
+.ui-rocker__line--on .ui-rocker__led,
+.ui-rocker__line--off .ui-rocker__led {
+  box-shadow: 0 0 4px currentColor;
+}
+
+.ui-rocker__bay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.ui-rocker__mark {
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--switch-plate-text);
+  letter-spacing: -0.02em;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.ui-rocker__slot {
+  flex: 1;
+  min-width: 24px;
+  height: 26px;
+  padding: 2px;
+  background: var(--switch-paddle-lo);
+  border: 1px solid var(--switch-screen-border);
+  display: flex;
+  align-items: stretch;
+}
+
+.ui-rocker__paddle {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 3px 3px;
+  background: var(--switch-paddle-bg);
+  border-top: 2px solid var(--switch-paddle-lo);
+  border-left: 2px solid var(--switch-paddle-hi);
+  border-right: 2px solid var(--switch-paddle-lo);
+  border-bottom: 3px solid var(--switch-paddle-hi);
+  transition:
+    border-width var(--dur-fast) var(--ease-snap),
+    padding var(--dur-fast) var(--ease-snap);
+}
+
+.ui-rocker--on .ui-rocker__paddle {
+  padding: 3px 3px 2px;
+  border-top: 3px solid var(--switch-paddle-hi);
+  border-bottom: 2px solid var(--switch-paddle-lo);
+}
+
+.ui-rocker__bar {
+  width: 10px;
+  height: 3px;
+  background: var(--switch-led-dim);
+}
+
+.ui-rocker--on .ui-rocker__bar {
+  background: var(--switch-led-on);
+  box-shadow: 0 0 4px var(--switch-led-on);
+}
+
 /* ── Stepper ──────────────────────────────────────────────────────────────── */
 .ui-stepper {
   display: inline-flex;
@@ -954,6 +1099,42 @@
   background: var(--bg-menu);
   border: 1px solid var(--text-primary);
   box-shadow: none;
+}
+
+[data-theme='amber'] .ui-rocker {
+  box-shadow: none;
+  border: 2px solid var(--text-primary);
+}
+
+[data-theme='amber'] .ui-rocker__screen {
+  box-shadow: none;
+  border: 1px solid var(--text-primary);
+}
+
+[data-theme='amber'] .ui-rocker__line--on .ui-rocker__led,
+[data-theme='amber'] .ui-rocker__line--off .ui-rocker__led,
+[data-theme='amber'] .ui-rocker--on .ui-rocker__bar {
+  box-shadow: none;
+}
+
+[data-theme='amber'] .ui-rocker__slot {
+  background: var(--bg-menu);
+  border: 1px solid var(--text-primary);
+}
+
+[data-theme='amber'] .ui-rocker__paddle {
+  border: 1px solid var(--text-primary);
+  border-bottom-width: 3px;
+}
+
+[data-theme='amber'] .ui-rocker--on .ui-rocker__paddle {
+  background: var(--text-primary);
+  border-top-width: 3px;
+  border-bottom-width: 1px;
+}
+
+[data-theme='amber'] .ui-rocker--on .ui-rocker__bar {
+  background: var(--bg-menu);
 }
 
 [data-theme='amber'] .ui-toast {

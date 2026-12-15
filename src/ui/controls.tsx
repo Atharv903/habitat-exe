@@ -315,3 +315,59 @@ export const Slider: React.FC<SliderProps> = ({
     </div>
   );
 };
+
+export interface PixelRockerSwitchProps {
+  checked: boolean;
+  onToggle: (clientX?: number) => void;
+  label: string;
+  onLabel?: string;
+  offLabel?: string;
+  disabled?: boolean;
+}
+
+/**
+ * Hardware-style pixelated rocker switch with a mini LED status screen on top.
+ * Adapts across all themes via `--switch-*` CSS custom properties.
+ */
+export const PixelRockerSwitch: React.FC<PixelRockerSwitchProps> = ({
+  checked,
+  onToggle,
+  label,
+  onLabel = 'ON',
+  offLabel = 'OFF',
+  disabled = false,
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    disabled={disabled}
+    className={`ui-rocker ${checked ? 'ui-rocker--on' : ''}`}
+    onClick={(e) => onToggle(e.clientX)}
+  >
+    <span className="ui-rocker__screen" aria-hidden="true">
+      <span className={`ui-rocker__line ${checked ? 'ui-rocker__line--on' : ''}`}>
+        <span className="ui-rocker__led" />
+        <span>{onLabel}</span>
+      </span>
+      <span className={`ui-rocker__line ${!checked ? 'ui-rocker__line--off' : ''}`}>
+        <span className="ui-rocker__led" />
+        <span>{offLabel}</span>
+      </span>
+    </span>
+    <span className="ui-rocker__bay" aria-hidden="true">
+      <span className="ui-rocker__mark">I/O</span>
+      <span className="ui-rocker__slot">
+        <span className="ui-rocker__paddle">
+          <span className="ui-rocker__bar" />
+        </span>
+      </span>
+      <span className="ui-rocker__mark">
+        ON
+        <br />
+        OFF
+      </span>
+    </span>
+  </button>
+);

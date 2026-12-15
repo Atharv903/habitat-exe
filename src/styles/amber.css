@@ -34,6 +34,18 @@
   --bevel-outset: inset 0 0 0 2px #1a0f00;
   --bevel-inset: inset 0 0 0 1px #1a0f00;
   --bevel-pressed: inset 0 0 0 3px #1a0f00;
+
+  --switch-plate-bg: var(--amber-base, #ffa81a);
+  --switch-plate-border: #1a0f00;
+  --switch-plate-text: #1a0f00;
+  --switch-screen-bg: #1a0f00;
+  --switch-screen-border: #1a0f00;
+  --switch-paddle-bg: var(--amber-base, #ffa81a);
+  --switch-paddle-hi: #1a0f00;
+  --switch-paddle-lo: #1a0f00;
+  --switch-led-on: #ffa81a;
+  --switch-led-off: #ffa81a;
+  --switch-led-dim: #734800;
 }
 
 /* Chunky bitmap typography & crisp non-smoothed rendering */

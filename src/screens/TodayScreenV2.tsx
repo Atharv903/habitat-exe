@@ -43,6 +43,7 @@ import {
   HeatmapCell,
   ListRow,
   PixelRing,
+  PixelRockerSwitch,
   Popover,
   ProgressBar,
   SearchField,
@@ -527,19 +528,24 @@ export const TodayScreenV2: React.FC = () => {
             selected={selectedHabit?.id === h.id}
             accentColor={h.color}
             leading={
-              <button
-                type="button"
-                className="ui-btn ui-btn--ghost ui-btn--compact"
-                aria-label={`Select ${h.name}`}
-                onClick={() => setSelectedHabitId(h.id)}
-                style={{ minWidth: 28, padding: 2 }}
-              >
-                <PixelIcon name={h.icon} size={16} />
-              </button>
+              <PixelRockerSwitch
+                checked={done}
+                label={`${done ? 'Uncheck' : 'Check'} ${h.name}`}
+                onToggle={(cx) => void completeHabit(h, cx)}
+              />
             }
             title={
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-1)', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--ghost ui-btn--compact"
+                    aria-label={`Select ${h.name}`}
+                    onClick={() => setSelectedHabitId(h.id)}
+                    style={{ minWidth: 24, minHeight: 24, padding: 2 }}
+                  >
+                    <PixelIcon name={h.icon} size={16} />
+                  </button>
                   <span
                     style={{
                       textDecoration: done ? 'line-through' : undefined,
@@ -664,43 +670,18 @@ export const TodayScreenV2: React.FC = () => {
                     </Button>
                   </>
                 ) : h.type === 'checklist' && clItems.length > 0 ? (
-                  <>
-                    <Button
-                      compact
-                      onClick={() =>
-                        setExpandedChecklistIds((cur) => ({
-                          ...cur,
-                          [h.id]: !cur[h.id],
-                        }))
-                      }
-                    >
-                      {(comp?.checkedItemIds?.length ?? 0)}/{clItems.length}
-                    </Button>
-                    <Button
-                      compact
-                      variant={done ? 'secondary' : 'primary'}
-                      onClick={(e) => void completeHabit(h, e.clientX)}
-                    >
-                      {done ? (isQuit ? 'Kept' : 'Done') : isQuit ? 'Clean' : 'Check'}
-                    </Button>
-                  </>
-                ) : (
                   <Button
                     compact
-                    variant={done ? 'secondary' : 'primary'}
-                    onClick={(e) => void completeHabit(h, e.clientX)}
+                    onClick={() =>
+                      setExpandedChecklistIds((cur) => ({
+                        ...cur,
+                        [h.id]: !cur[h.id],
+                      }))
+                    }
                   >
-                    {done
-                      ? isQuit
-                        ? 'Kept'
-                        : 'Done'
-                      : isQuit
-                        ? 'Clean'
-                        : h.type === 'timer'
-                          ? 'Done'
-                          : 'Check'}
+                    {(comp?.checkedItemIds?.length ?? 0)}/{clItems.length}
                   </Button>
-                )}
+                ) : null}
                 <Button
                   compact
                   variant="ghost"
