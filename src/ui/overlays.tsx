@@ -20,7 +20,7 @@ export const Window: React.FC<WindowProps> = ({
   <section className={`ui-window ${className}`} aria-label={title}>
     <header className="ui-window__titlebar">
       <div className="ui-window__title">{title}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-1)', flexShrink: 0 }}>
         {headerRight}
         <span className="ui-window__controls" style={{ display: 'inline-flex', gap: 2 }}>
           <Button
@@ -28,7 +28,6 @@ export const Window: React.FC<WindowProps> = ({
             variant="secondary"
             tabIndex={-1}
             aria-hidden="true"
-            style={{ minHeight: 22, padding: '0 6px' }}
           >
             _
           </Button>
@@ -38,7 +37,6 @@ export const Window: React.FC<WindowProps> = ({
               variant="secondary"
               aria-label="Close"
               onClick={onClose}
-              style={{ minHeight: 22, padding: '0 6px' }}
             >
               x
             </Button>
@@ -48,7 +46,6 @@ export const Window: React.FC<WindowProps> = ({
               variant="secondary"
               tabIndex={-1}
               aria-hidden="true"
-              style={{ minHeight: 22, padding: '0 6px' }}
             >
               x
             </Button>
