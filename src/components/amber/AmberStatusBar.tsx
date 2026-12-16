@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import type { SyncState } from '../../types/habitat';
 
+interface BatteryManagerLike extends EventTarget {
+  level: number;
+  charging: boolean;
+}
+
 interface AmberStatusBarProps {
   syncState: SyncState;
   unreadCount: number;
-  completionRatio: number; // 0..1
+  completionRatio: number; // 0..1 fallback when Battery API is unavailable
   timeFormat: '12h' | '24h';
   onOpenSync: () => void;
   onOpenMessages: () => void;
@@ -19,6 +24,10 @@ export const AmberStatusBar: React.FC<AmberStatusBarProps> = ({
   onOpenMessages,
 }) => {
   const [clockText, setClockText] = useState('');
+  const [deviceBattery, setDeviceBattery] = useState<{
+    level: number;
+    charging: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const update = () => {
@@ -35,12 +44,53 @@ export const AmberStatusBar: React.FC<AmberStatusBarProps> = ({
     return () => window.clearInterval(id);
   }, [timeFormat]);
 
+  useEffect(() => {
+    const nav = navigator as Navigator & {
+      getBattery?: () => Promise<BatteryManagerLike>;
+    };
+    if (typeof nav.getBattery !== 'function') return;
+
+    let active = true;
+    let batteryRef: BatteryManagerLike | null = null;
+    const syncBattery = () => {
+      if (!active || !batteryRef) return;
+      setDeviceBattery({
+        level: Math.max(0, Math.min(1, batteryRef.level)),
+        charging: Boolean(batteryRef.charging),
+      });
+    };
+
+    void nav
+      .getBattery()
+      .then((bat) => {
+        if (!active) return;
+        batteryRef = bat;
+        syncBattery();
+        bat.addEventListener('levelchange', syncBattery);
+        bat.addEventListener('chargingchange', syncBattery);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      if (batteryRef) {
+        batteryRef.removeEventListener('levelchange', syncBattery);
+        batteryRef.removeEventListener('chargingchange', syncBattery);
+      }
+    };
+  }, []);
+
   const signalBars =
     syncState === 'synced' ? 4 : syncState === 'syncing' ? 2 : 0;
+  const effectiveRatio = deviceBattery ? deviceBattery.level : completionRatio;
+  const batteryPct = Math.round(effectiveRatio * 100);
   const batterySegs = Math.max(
-    0,
-    Math.min(4, Math.round(completionRatio * 4))
+    effectiveRatio > 0.04 ? 1 : 0,
+    Math.min(4, Math.round(effectiveRatio * 4))
   );
+  const batteryLabel = deviceBattery
+    ? `Device battery: ${batteryPct}%${deviceBattery.charging ? ' (charging)' : ''}`
+    : `Today progress: ${batteryPct}%`;
 
   return (
     <header className="amber-status-bar" aria-label="Handset status bar">
@@ -137,12 +187,17 @@ export const AmberStatusBar: React.FC<AmberStatusBarProps> = ({
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span>{clockText}</span>
 
-        {/* 4-segment Today completion battery */}
+        {/* Device battery (with fallback to today completion when Battery API unavailable) */}
         <div
-          aria-label={`Today completion battery: ${Math.round(completionRatio * 100)}%`}
-          title={`Today: ${Math.round(completionRatio * 100)}%`}
-          style={{ display: 'inline-flex', alignItems: 'center' }}
+          aria-label={batteryLabel}
+          title={batteryLabel}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
         >
+          {deviceBattery && (
+            <span style={{ fontSize: 10, fontWeight: 700 }}>
+              {deviceBattery.charging ? `+${batteryPct}%` : `${batteryPct}%`}
+            </span>
+          )}
           <svg
             width="24"
             height="12"
