@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
   animate,
@@ -453,7 +454,7 @@ export const MilestoneOverlay: React.FC<MilestoneOverlayProps> = ({
     [reduced, theme, timeScale]
   );
 
-  return (
+  const content = (
     <AnimatePresence>
       {open && (
         <m.div
@@ -498,4 +499,9 @@ export const MilestoneOverlay: React.FC<MilestoneOverlayProps> = ({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(content, document.body);
+  }
+  return content;
 };

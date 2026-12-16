@@ -153,6 +153,16 @@
   text-align: center;
 }
 
+[data-theme='amber'] .ui-milestone-overlay {
+  background: rgba(16, 10, 0, 0.68);
+}
+
+[data-theme='amber'] .ui-milestone-card {
+  background: var(--bg-menu);
+  border: 2px solid var(--text-primary);
+  box-shadow: var(--elev-window);
+}
+
 .ui-allclear-banner {
   padding: var(--sp-2) var(--sp-3);
   background: var(--bg-well);
