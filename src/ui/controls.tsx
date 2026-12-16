@@ -357,22 +357,18 @@ export const PixelRockerSwitch: React.FC<PixelRockerSwitchProps> = ({
       </span>
     </span>
     <span className="ui-rocker__bay" aria-hidden="true">
-      <span className="ui-rocker__mark">I/O</span>
       <span className="ui-rocker__slot">
         <span className="ui-rocker__paddle">
           <span className="ui-rocker__half ui-rocker__half--top">
             <span className="ui-rocker__bar" />
+            <span className="ui-rocker__glyph ui-rocker__glyph--i">I</span>
           </span>
           <span className="ui-rocker__seam" />
           <span className="ui-rocker__half ui-rocker__half--bot">
-            <span className="ui-rocker__o">O</span>
+            <span className="ui-rocker__ridge" />
+            <span className="ui-rocker__glyph ui-rocker__glyph--o">O</span>
           </span>
         </span>
-      </span>
-      <span className="ui-rocker__mark">
-        ON
-        <br />
-        OFF
       </span>
     </span>
   </button>
