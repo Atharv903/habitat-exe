@@ -51,10 +51,10 @@
   --focus-ring: #000000;
 
   /* Typography */
-  --font-display: 'Pixelify Sans', 'Tiny5', 'VT323', monospace;
+  --font-display: 'Pixelify Sans', 'VT323', monospace;
   --font-terminal: 'VT323', 'IBM Plex Mono', monospace;
-  --font-body: 'Tahoma', 'Verdana', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+  --font-body: 'Pixelify Sans', 'VT323', monospace;
+  --font-mono: 'VT323', 'Pixelify Sans', 'IBM Plex Mono', monospace;
 
   /* Spacing & sizing */
   --space-1: 4px;

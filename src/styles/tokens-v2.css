@@ -13,14 +13,14 @@
   --sp-10: 40px;
   --sp-12: 48px;
 
-  /* Unified 3-Role Typography Scale */
-  --font-display: 'Pixelify Sans', 'Tiny5', 'VT323', monospace;
-  --font-ui: 'Tahoma', 'Verdana', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+  /* Unified Pixel Typography Scale */
+  --font-display: 'Pixelify Sans', 'VT323', monospace;
+  --font-ui: 'Pixelify Sans', 'VT323', monospace;
+  --font-mono: 'VT323', 'Pixelify Sans', 'IBM Plex Mono', monospace;
 
-  --fs-xs: 11px;
-  --fs-sm: 12px;
-  --fs-md: 14px;
+  --fs-xs: 13px;
+  --fs-sm: 14px;
+  --fs-md: 15px;
   --fs-input: 16px;
   --fs-lg: 18px;
   --fs-xl: 22px;

@@ -314,10 +314,10 @@
   background: var(--switch-screen-bg);
   border: 1px solid var(--switch-screen-border);
   box-shadow: inset 1px 1px 0 var(--border-dark);
-  font-family: var(--font-display);
-  font-size: 9px;
-  line-height: 1;
-  letter-spacing: 0.08em;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 0.95;
+  letter-spacing: 0.06em;
   text-align: left;
 }
 
@@ -505,9 +505,9 @@
   flex-direction: column;
   justify-content: space-between;
   font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 0.9;
   color: var(--switch-plate-text);
   padding: 1px 0;
 }
@@ -913,7 +913,9 @@
   color: var(--title-text);
   font-family: var(--font-display);
   font-size: var(--fs-md);
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .ui-window__title {
@@ -1073,7 +1075,9 @@
 .ui-toast__title {
   font-family: var(--font-display);
   font-size: var(--fs-md);
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .ui-toast__actions {
@@ -1486,7 +1490,7 @@
   color: var(--text-primary);
   font-family: var(--font-ui);
   font-size: var(--fs-md);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
   cursor: pointer;
   max-width: 100%;

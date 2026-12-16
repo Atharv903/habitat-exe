@@ -65,7 +65,7 @@
 }
 
 [data-theme='amber'] textarea {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 16px;
 }
 
