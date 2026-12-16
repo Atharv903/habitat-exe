@@ -360,7 +360,13 @@ export const PixelRockerSwitch: React.FC<PixelRockerSwitchProps> = ({
       <span className="ui-rocker__mark">I/O</span>
       <span className="ui-rocker__slot">
         <span className="ui-rocker__paddle">
-          <span className="ui-rocker__bar" />
+          <span className="ui-rocker__half ui-rocker__half--top">
+            <span className="ui-rocker__bar" />
+          </span>
+          <span className="ui-rocker__seam" />
+          <span className="ui-rocker__half ui-rocker__half--bot">
+            <span className="ui-rocker__o">O</span>
+          </span>
         </span>
       </span>
       <span className="ui-rocker__mark">

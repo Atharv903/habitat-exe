@@ -325,11 +325,14 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  padding: 1px 2px;
   color: var(--switch-led-dim);
 }
 
 .ui-rocker__line--on {
-  color: var(--switch-led-on);
+  background: var(--switch-led-on);
+  color: var(--switch-screen-bg);
+  font-weight: 700;
 }
 
 .ui-rocker__line--off {
@@ -378,38 +381,82 @@
   align-items: stretch;
 }
 
+.ui-rocker--on {
+  border-color: var(--switch-led-on);
+}
+
 .ui-rocker__paddle {
   width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  padding: 2px 3px 3px;
-  background: var(--switch-paddle-bg);
-  border-top: 2px solid var(--switch-paddle-lo);
+  padding: 2px;
+  background: linear-gradient(
+    180deg,
+    var(--switch-paddle-hi) 0%,
+    var(--switch-paddle-bg) 48%,
+    var(--switch-paddle-lo) 100%
+  );
+  border-top: 4px solid var(--switch-paddle-hi);
   border-left: 2px solid var(--switch-paddle-hi);
   border-right: 2px solid var(--switch-paddle-lo);
-  border-bottom: 3px solid var(--switch-paddle-hi);
+  border-bottom: 1px solid var(--switch-paddle-lo);
+  transform: translateY(1px);
   transition:
-    border-width var(--dur-fast) var(--ease-snap),
-    padding var(--dur-fast) var(--ease-snap);
+    transform var(--dur-fast) var(--ease-snap),
+    border-width var(--dur-fast) var(--ease-snap);
 }
 
 .ui-rocker--on .ui-rocker__paddle {
-  padding: 3px 3px 2px;
-  border-top: 3px solid var(--switch-paddle-hi);
-  border-bottom: 2px solid var(--switch-paddle-lo);
+  background: linear-gradient(
+    180deg,
+    var(--switch-paddle-lo) 0%,
+    var(--switch-paddle-bg) 52%,
+    var(--switch-paddle-hi) 100%
+  );
+  border-top: 1px solid var(--switch-paddle-lo);
+  border-bottom: 4px solid var(--switch-paddle-hi);
+  transform: translateY(-1px);
+}
+
+.ui-rocker__half {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-rocker__seam {
+  height: 1px;
+  background: var(--switch-paddle-lo);
+  opacity: 0.65;
 }
 
 .ui-rocker__bar {
-  width: 10px;
+  width: 14px;
   height: 3px;
   background: var(--switch-led-dim);
 }
 
 .ui-rocker--on .ui-rocker__bar {
+  width: 18px;
+  height: 4px;
   background: var(--switch-led-on);
-  box-shadow: 0 0 4px var(--switch-led-on);
+  box-shadow: 0 0 6px var(--switch-led-on);
+}
+
+.ui-rocker__o {
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--switch-plate-text);
+  opacity: 0.85;
+}
+
+.ui-rocker--on .ui-rocker__o {
+  opacity: 0.35;
 }
 
 /* ── Vertical Slotted Lever Switch (Numeric Habits) ───────────────────────── */
@@ -1244,6 +1291,7 @@
 }
 
 [data-theme='amber'] .ui-rocker__paddle {
+  background: var(--bg-menu);
   border: 1px solid var(--text-primary);
   border-bottom-width: 3px;
 }
@@ -1256,6 +1304,10 @@
 
 [data-theme='amber'] .ui-rocker--on .ui-rocker__bar {
   background: var(--bg-menu);
+}
+
+[data-theme='amber'] .ui-rocker--on .ui-rocker__o {
+  color: var(--bg-menu);
 }
 
 [data-theme='amber'] .ui-lever__bay,
