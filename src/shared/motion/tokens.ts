@@ -58,7 +58,7 @@ export function getThemeTransition(
     };
   }
 
-  if (theme === 'amber') {
+  if (theme === 'amber' || theme === 'olive') {
     const baseDur =
       preset === 'heavy'
         ? DURATIONS.normal

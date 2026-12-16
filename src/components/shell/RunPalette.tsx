@@ -72,6 +72,7 @@ export const RunPalette: React.FC<RunPaletteProps> = ({
       { id: 'theme-term', label: 'Theme: Phosphor Terminal', meta: 'Theme', run: () => onSetTheme('terminal') },
       { id: 'theme-fluor', label: 'Theme: Office Fluorescent', meta: 'Theme', run: () => onSetTheme('fluorescent') },
       { id: 'theme-amber', label: 'Theme: Amber LCD', meta: 'Theme', run: () => onSetTheme('amber') },
+      { id: 'theme-olive', label: 'Theme: Olive LCD', meta: 'Theme', run: () => onSetTheme('olive') },
       { id: 'toggle-sound', label: 'Toggle Sound On/Off', meta: 'Audio', run: onToggleSound },
       ...habits
         .filter((h) => !h.archived && !h.trashedAt)

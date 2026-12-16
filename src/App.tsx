@@ -8,6 +8,7 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
+import { isLcdTheme } from './types/habitat';
 import { useHabitatStore } from './store/useHabitatStore';
 import {
   isFirebaseConfigured,
@@ -321,7 +322,7 @@ const AppShell: React.FC = () => {
   // Idle dimming (20s -> -25%, 60s -> -45%, disabled during timers/dialogs/clean mode)
   useEffect(() => {
     const canDim =
-      settings.theme === 'amber' &&
+      isLcdTheme(settings.theme) &&
       settings.idleDimmingEnabled &&
       !settings.cleanMode &&
       !settings.reduceMotion &&
@@ -660,7 +661,7 @@ const AppShell: React.FC = () => {
           body: `scheduled: ${habit.name.toLowerCase()}.`,
           kind: 'reminder',
         });
-        if (settings.theme === 'amber') {
+        if (isLcdTheme(settings.theme)) {
           if (Math.random() < 0.25) {
             soundEngine.play('amber_gsm_buzz', { skipHaptic: true });
             window.setTimeout(() => soundEngine.play('amber_sms'), 220);
@@ -697,7 +698,7 @@ const AppShell: React.FC = () => {
         kind: 'achievement',
       });
     }
-    soundEngine.play(settings.theme === 'amber' ? 'amber_sms' : 'achievement');
+    soundEngine.play(isLcdTheme(settings.theme) ? 'amber_sms' : 'achievement');
     setUnlockedDialog(newly[0]);
   }, [
     addInboxMessage,
@@ -747,7 +748,7 @@ const AppShell: React.FC = () => {
     return (
       <div
         className={`desktop-stage amber-standalone-stage ${
-          settings.theme === 'amber' ? 'amber-screen-surface' : ''
+          isLcdTheme(settings.theme) ? 'amber-screen-surface' : ''
         }`}
       >
         <LoadingDialog message="Please wait... verifying terminal credentials." />
@@ -759,7 +760,7 @@ const AppShell: React.FC = () => {
     return (
       <div
         className={`desktop-stage amber-standalone-stage ${
-          settings.theme === 'amber' ? 'amber-screen-surface' : ''
+          isLcdTheme(settings.theme) ? 'amber-screen-surface' : ''
         }`}
       >
         <LoginDialog />
@@ -772,7 +773,7 @@ const AppShell: React.FC = () => {
     return (
       <div
         className={`desktop-stage amber-standalone-stage ${
-          settings.theme === 'amber' ? 'amber-screen-surface' : ''
+          isLcdTheme(settings.theme) ? 'amber-screen-surface' : ''
         }`}
       >
         <LoadingDialog message="Please wait... synchronizing hallway records." />
@@ -790,7 +791,7 @@ const AppShell: React.FC = () => {
       return (
         <div
           className={`desktop-stage amber-standalone-stage ${
-            settings.theme === 'amber' ? 'amber-screen-surface' : ''
+            isLcdTheme(settings.theme) ? 'amber-screen-surface' : ''
           }`}
         >
           <LoadingDialog message="Checking cloud records before setup..." />
@@ -800,7 +801,7 @@ const AppShell: React.FC = () => {
     return (
       <div
         className={`desktop-stage amber-standalone-stage ${
-          settings.theme === 'amber' ? 'amber-screen-surface' : ''
+          isLcdTheme(settings.theme) ? 'amber-screen-surface' : ''
         }`}
       >
         <LiminalBackdrop
@@ -814,7 +815,7 @@ const AppShell: React.FC = () => {
   }
 
   const isAmberHandset =
-    settings.theme === 'amber' && settings.featureFlags.amberLcd;
+    isLcdTheme(settings.theme) && settings.featureFlags.amberLcd;
   const isUiV2 = resolveUiV2(settings.featureFlags.uiV2);
 
   const todayDateStr = getEffectiveDate(new Date(nowClock), settings.rolloverHour);

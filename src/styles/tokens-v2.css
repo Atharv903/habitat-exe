@@ -134,6 +134,20 @@
   --ui-accent-fg: #ffa81a;
 }
 
+[data-theme='olive'] {
+  --hm-untracked: transparent;
+  --hm-0: rgba(24, 28, 18, 0.05);
+  --hm-1: rgba(24, 28, 18, 0.24);
+  --hm-2: rgba(24, 28, 18, 0.48);
+  --hm-3: rgba(24, 28, 18, 0.74);
+  --hm-4: #181c12;
+
+  --elev-window: inset 0 0 0 2px #181c12;
+  --elev-modal: inset 0 0 0 2px #181c12;
+  --ui-accent: #181c12;
+  --ui-accent-fg: #909879;
+}
+
 /* Expanded responsive desktop frame under UI v2 */
 html[data-ui-v2='on'] .monitor-frame {
   width: 100%;
@@ -145,7 +159,7 @@ html[data-ui-v2='on'] .monitor-frame {
   }
 }
 
-html[data-theme='amber'][data-ui-v2='on'] .monitor-frame {
+html:is([data-theme='amber'], [data-theme='olive'])[data-ui-v2='on'] .monitor-frame {
   width: 100%;
 }
 

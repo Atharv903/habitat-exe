@@ -41,7 +41,8 @@ try {
       parsed.theme === 'teal' ||
       parsed.theme === 'terminal' ||
       parsed.theme === 'fluorescent' ||
-      parsed.theme === 'amber'
+      parsed.theme === 'amber' ||
+      parsed.theme === 'olive'
     ) {
       document.documentElement.setAttribute('data-theme', parsed.theme);
     }

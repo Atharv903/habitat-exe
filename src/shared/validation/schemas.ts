@@ -176,7 +176,7 @@ export const UserProfileSchema = z.object({
 
 export const UserSettingsSchema = z
   .object({
-    theme: z.enum(['teal', 'terminal', 'fluorescent', 'amber']),
+    theme: z.enum(['teal', 'terminal', 'fluorescent', 'amber', 'olive']),
     soundEnabled: z.boolean(),
     masterVolume: z.number().min(0).max(1),
     uiVolume: z.number().min(0).max(1),

@@ -4,7 +4,11 @@
  * shifts never move historical check-ins onto adjacent days.
  */
 
-export type ThemeVariant = 'teal' | 'terminal' | 'fluorescent' | 'amber';
+export type ThemeVariant = 'teal' | 'terminal' | 'fluorescent' | 'amber' | 'olive';
+
+export function isLcdTheme(theme: ThemeVariant | string): boolean {
+  return theme === 'amber' || theme === 'olive';
+}
 
 export type LensPreset = 'off' | 'subtle' | 'pov120' | 'extreme';
 

@@ -42,6 +42,12 @@ export const THEME_PALETTES: Record<ThemeVariant, RgbTriplet[]> = {
     [186, 114, 12],
     [255, 168, 26],
   ],
+  olive: [
+    [24, 28, 18],
+    [60, 66, 48],
+    [108, 116, 89],
+    [157, 164, 134],
+  ],
 };
 
 // Normalized 4x4 Bayer threshold matrix centered around 0

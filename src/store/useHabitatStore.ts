@@ -68,6 +68,18 @@ export function createInitialSyncReport(): SyncReportState {
 
 const LOCAL_OPTICS_KEY = 'habitat_optics_v1';
 const DEVICE_THEME_PREFIX = 'habitat_device_theme_v1:';
+const CRT_OFF_MIGRATION_KEY = 'habitat_crt_default_off_v1';
+
+function ensureCrtDefaultOffMigration(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    if (localStorage.getItem(CRT_OFF_MIGRATION_KEY) === '1') return false;
+    localStorage.setItem(CRT_OFF_MIGRATION_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const DEVICE_SCOPED_SETTING_KEYS = [
   'theme',
@@ -165,7 +177,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   ambienceEnabled: false,
   hapticsEnabled: true,
   reduceAudioIntensity: false,
-  crtEnabled: true,
+  crtEnabled: false,
   reduceMotion: false,
   lensPreset: 'off',
   lensStrength: 70,
@@ -198,11 +210,13 @@ function loadInitialSettings(): UserSettings {
   if (typeof localStorage === 'undefined') return DEFAULT_SETTINGS;
   try {
     const raw = localStorage.getItem(LOCAL_OPTICS_KEY);
+    const shouldResetCrt = ensureCrtDefaultOffMigration();
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<UserSettings>;
-    return {
+    const next: UserSettings = {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      ...(shouldResetCrt ? { crtEnabled: false } : {}),
       onboardingCompleted: false,
       updatedAt: 0,
       featureFlags: {
@@ -210,6 +224,10 @@ function loadInitialSettings(): UserSettings {
         ...(parsed.featureFlags ?? {}),
       },
     };
+    if (shouldResetCrt && parsed.crtEnabled) {
+      localStorage.setItem(LOCAL_OPTICS_KEY, JSON.stringify(next));
+    }
+    return next;
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -334,10 +352,15 @@ export const useHabitatStore = create<HabitatStore>((set) => ({
         authState: user.isPreview ? 'preview' : 'authenticated',
       };
       if (!savedDevice) return { user, syncReport: nextReport };
+      const shouldForceCrtOff = !hasDeviceSettingsForUser(user.uid) || savedDevice.crtEnabled === true && state.settings.crtEnabled === false;
       const merged: UserSettings = {
         ...state.settings,
         ...savedDevice,
+        ...(shouldForceCrtOff ? { crtEnabled: false } : {}),
       };
+      if (shouldForceCrtOff) {
+        saveDeviceSettingsForUser(user.uid, merged);
+      }
       persistLocalSettingsCache(merged);
       return { user, settings: merged, syncReport: nextReport };
     }),

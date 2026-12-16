@@ -63,6 +63,7 @@ const GLYPHS_BY_THEME: Record<ThemeVariant, readonly string[]> = {
   terminal: ['*', '+', '▓', '#', '▪'],
   fluorescent: ['▪', '+', '□', '◆', '•'],
   amber: ['■', '▪', '+', '◆', '▪'],
+  olive: ['■', '▪', '+', '◆', '▪'],
 };
 
 export interface PixelConfettiBurstProps {

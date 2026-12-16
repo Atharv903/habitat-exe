@@ -87,7 +87,7 @@ export const RetroHeatmap: React.FC<RetroHeatmapProps> = ({
               ? '#050905'
               : 'var(--bg-well)',
           boxShadow: amberStyle ? 'none' : 'var(--bevel-inset)',
-          border: amberStyle ? '1px solid #1A0F00' : undefined,
+          border: amberStyle ? '1px solid var(--lcd-ink, #1A0F00)' : undefined,
         }}
         role="grid"
         aria-label="Activity heatmap"
@@ -110,7 +110,7 @@ export const RetroHeatmap: React.FC<RetroHeatmapProps> = ({
                   height: 13,
                   padding: 0,
                   border: amberStyle
-                    ? '1px solid #1A0F00'
+                    ? '1px solid var(--lcd-ink, #1A0F00)'
                     : terminalStyle
                       ? '1px solid #183E1E'
                       : '1px solid var(--border-shadow)',

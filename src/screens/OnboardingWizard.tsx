@@ -158,6 +158,7 @@ export const OnboardingWizard: React.FC = () => {
                           ['terminal', 'Phosphor Terminal'],
                           ['fluorescent', 'Office Fluorescent'],
                           ['amber', 'Amber LCD'],
+                          ['olive', 'Olive LCD'],
                         ] as [ThemeVariant, string][]
                       ).map(([key, label]) => (
                         <Button
@@ -167,7 +168,7 @@ export const OnboardingWizard: React.FC = () => {
                           onClick={() =>
                             void saveSettings({
                               theme: key,
-                              ...(key === 'amber' && settings.lensPreset === 'off'
+                              ...((key === 'amber' || key === 'olive') && settings.lensPreset === 'off'
                                 ? { lensPreset: 'pov120' }
                                 : {}),
                             })

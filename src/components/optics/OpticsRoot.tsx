@@ -67,6 +67,8 @@ export const OpticsRoot: React.FC<OpticsRootProps> = ({ children }) => {
     if (!meta) return;
     if (lensWanted || settings.theme === 'amber') {
       meta.setAttribute('content', '#050302');
+    } else if (settings.theme === 'olive') {
+      meta.setAttribute('content', '#8c9476');
     } else if (settings.theme === 'terminal') {
       meta.setAttribute('content', '#050805');
     } else if (settings.theme === 'fluorescent') {

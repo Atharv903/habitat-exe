@@ -47,8 +47,7 @@ html[data-theme='teal'] .optics-viewport {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
 }
 
 html[data-theme='teal'] body {

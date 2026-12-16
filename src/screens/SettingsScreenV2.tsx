@@ -150,6 +150,7 @@ export const SettingsScreenV2: React.FC = () => {
                 { value: 'terminal' as ThemeVariant, label: 'Terminal' },
                 { value: 'fluorescent' as ThemeVariant, label: 'Fluorescent' },
                 { value: 'amber' as ThemeVariant, label: 'Amber' },
+                { value: 'olive' as ThemeVariant, label: 'Olive' },
               ]}
               value={settings.theme}
               onChange={(theme) => void saveSettings({ theme })}

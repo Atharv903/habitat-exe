@@ -40,7 +40,9 @@ export const BootScreen: React.FC<BootScreenProps> = ({
       void soundEngine.unlock().then(() => {
         if (soundEnabled) {
           soundEngine.play(
-            soundEngine.getTheme() === 'amber' ? 'amber_poweron' : 'boot'
+            soundEngine.getTheme() === 'amber' || soundEngine.getTheme() === 'olive'
+              ? 'amber_poweron'
+              : 'boot'
           );
         }
       });

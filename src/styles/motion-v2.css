@@ -157,7 +157,11 @@
   background: rgba(16, 10, 0, 0.68);
 }
 
-[data-theme='amber'] .ui-milestone-card {
+[data-theme='olive'] .ui-milestone-overlay {
+  background: rgba(24, 28, 18, 0.68);
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-milestone-card {
   background: var(--bg-menu);
   border: 2px solid var(--text-primary);
   box-shadow: var(--elev-window);

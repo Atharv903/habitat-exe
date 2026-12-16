@@ -1,62 +1,132 @@
-/* AMBER LCD (4th Theme) — Monochrome feature-phone LCD with ordered dithering */
+/* MONOCHROME LCD THEMES (Amber LCD & Olive LCD) — Ordered dithering */
 
 [data-theme='amber'] {
+  --lcd-ink: #1a0f00;
+  --lcd-ink-muted: #5a3a00;
+  --lcd-ink-dim: #734800;
+  --lcd-ink-rgb: 26, 15, 0;
+  --lcd-base: var(--amber-base, #ffa81a);
+  --lcd-base-raw: #ffa81a;
+  --lcd-hotspot: var(--amber-hotspot, #ffb92e);
+  --lcd-falloff: var(--amber-falloff, #e88a00);
+  --lcd-bloom-rgb: 255, 168, 26;
+  --lcd-text-shadow: none;
+
   --bg-desktop: #050302;
   --bg-window: transparent;
   --bg-surface: transparent;
-  --bg-sunken: rgba(26, 15, 0, 0.08);
-  --bg-well: rgba(26, 15, 0, 0.12);
+  --bg-sunken: rgba(var(--lcd-ink-rgb), 0.08);
+  --bg-well: rgba(var(--lcd-ink-rgb), 0.12);
   --bg-taskbar: transparent;
-  --bg-menu: var(--amber-base, #ffa81a);
-  --bg-selection: #1a0f00;
-  --text-selection: #ffa81a;
+  --bg-menu: var(--lcd-base);
+  --bg-selection: var(--lcd-ink);
+  --text-selection: var(--lcd-base);
 
-  --title-start: #1a0f00;
-  --title-end: #1a0f00;
-  --title-text: #ffa81a;
+  --title-start: var(--lcd-ink);
+  --title-end: var(--lcd-ink);
+  --title-text: var(--lcd-base);
 
-  --text-primary: #1a0f00;
-  --text-secondary: #1a0f00;
-  --text-muted: #5a3a00;
-  --text-link: #1a0f00;
+  --text-primary: var(--lcd-ink);
+  --text-secondary: var(--lcd-ink);
+  --text-muted: var(--lcd-ink-muted);
+  --text-link: var(--lcd-ink);
 
-  --border-light: #1a0f00;
-  --border-mid: #1a0f00;
-  --border-shadow: #1a0f00;
-  --border-dark: #1a0f00;
-  --focus-ring: #1a0f00;
-  --progress-blue: #1a0f00;
+  --border-light: var(--lcd-ink);
+  --border-mid: var(--lcd-ink);
+  --border-shadow: var(--lcd-ink);
+  --border-dark: var(--lcd-ink);
+  --focus-ring: var(--lcd-ink);
+  --progress-blue: var(--lcd-ink);
 
-  --danger-red: #1a0f00;
-  --warn-amber: #1a0f00;
-  --success-green: #1a0f00;
+  --danger-red: var(--lcd-ink);
+  --warn-amber: var(--lcd-ink);
+  --success-green: var(--lcd-ink);
 
-  --bevel-outset: inset 0 0 0 2px #1a0f00;
-  --bevel-inset: inset 0 0 0 1px #1a0f00;
-  --bevel-pressed: inset 0 0 0 3px #1a0f00;
+  --bevel-outset: inset 0 0 0 2px var(--lcd-ink);
+  --bevel-inset: inset 0 0 0 1px var(--lcd-ink);
+  --bevel-pressed: inset 0 0 0 3px var(--lcd-ink);
 
-  --switch-plate-bg: var(--amber-base, #ffa81a);
-  --switch-plate-border: #1a0f00;
-  --switch-plate-text: #1a0f00;
-  --switch-screen-bg: #1a0f00;
-  --switch-screen-border: #1a0f00;
-  --switch-paddle-bg: var(--amber-base, #ffa81a);
-  --switch-paddle-hi: #1a0f00;
-  --switch-paddle-lo: #1a0f00;
-  --switch-led-on: #ffa81a;
-  --switch-led-off: #ffa81a;
-  --switch-led-dim: #734800;
+  --switch-plate-bg: var(--lcd-base);
+  --switch-plate-border: var(--lcd-ink);
+  --switch-plate-text: var(--lcd-ink);
+  --switch-screen-bg: var(--lcd-ink);
+  --switch-screen-border: var(--lcd-ink);
+  --switch-paddle-bg: var(--lcd-base);
+  --switch-paddle-hi: var(--lcd-ink);
+  --switch-paddle-lo: var(--lcd-ink);
+  --switch-led-on: var(--lcd-base);
+  --switch-led-off: var(--lcd-base);
+  --switch-led-dim: var(--lcd-ink-dim);
+}
+
+[data-theme='olive'] {
+  --lcd-ink: #181c12;
+  --lcd-ink-muted: #3c4230;
+  --lcd-ink-dim: #4c533e;
+  --lcd-ink-rgb: 24, 28, 18;
+  --lcd-base: #8c9476;
+  --lcd-base-raw: #8c9476;
+  --lcd-hotspot: #9da486;
+  --lcd-falloff: #6e7559;
+  --lcd-bloom-rgb: 157, 164, 134;
+  --lcd-text-shadow: 1px 1px 0 rgba(24, 28, 18, 0.2);
+
+  --bg-desktop: #1a1e15;
+  --bg-window: transparent;
+  --bg-surface: transparent;
+  --bg-sunken: rgba(var(--lcd-ink-rgb), 0.08);
+  --bg-well: rgba(var(--lcd-ink-rgb), 0.12);
+  --bg-taskbar: transparent;
+  --bg-menu: var(--lcd-base);
+  --bg-selection: var(--lcd-ink);
+  --text-selection: var(--lcd-base);
+
+  --title-start: var(--lcd-ink);
+  --title-end: var(--lcd-ink);
+  --title-text: var(--lcd-base);
+
+  --text-primary: var(--lcd-ink);
+  --text-secondary: var(--lcd-ink);
+  --text-muted: var(--lcd-ink-muted);
+  --text-link: var(--lcd-ink);
+
+  --border-light: var(--lcd-ink);
+  --border-mid: var(--lcd-ink);
+  --border-shadow: var(--lcd-ink);
+  --border-dark: var(--lcd-ink);
+  --focus-ring: var(--lcd-ink);
+  --progress-blue: var(--lcd-ink);
+
+  --danger-red: var(--lcd-ink);
+  --warn-amber: var(--lcd-ink);
+  --success-green: var(--lcd-ink);
+
+  --bevel-outset: inset 0 0 0 2px var(--lcd-ink);
+  --bevel-inset: inset 0 0 0 1px var(--lcd-ink);
+  --bevel-pressed: inset 0 0 0 3px var(--lcd-ink);
+
+  --switch-plate-bg: var(--lcd-base);
+  --switch-plate-border: var(--lcd-ink);
+  --switch-plate-text: var(--lcd-ink);
+  --switch-screen-bg: var(--lcd-ink);
+  --switch-screen-border: var(--lcd-ink);
+  --switch-paddle-bg: var(--lcd-base);
+  --switch-paddle-hi: var(--lcd-ink);
+  --switch-paddle-lo: var(--lcd-ink);
+  --switch-led-on: var(--lcd-base);
+  --switch-led-off: var(--lcd-base);
+  --switch-led-dim: var(--lcd-ink-dim);
 }
 
 /* Chunky bitmap typography & crisp non-smoothed rendering */
-[data-theme='amber'] body,
-[data-theme='amber'] button,
-[data-theme='amber'] input,
-[data-theme='amber'] select,
-[data-theme='amber'] .retro-titlebar__title,
-[data-theme='amber'] .retro-h1,
-[data-theme='amber'] .retro-h2,
-[data-theme='amber'] .retro-h3 {
+:is([data-theme='amber'], [data-theme='olive']) body,
+:is([data-theme='amber'], [data-theme='olive']) button,
+:is([data-theme='amber'], [data-theme='olive']) input,
+:is([data-theme='amber'], [data-theme='olive']) select,
+:is([data-theme='amber'], [data-theme='olive']) .retro-titlebar__title,
+:is([data-theme='amber'], [data-theme='olive']) .retro-h1,
+:is([data-theme='amber'], [data-theme='olive']) .retro-h2,
+:is([data-theme='amber'], [data-theme='olive']) .retro-h3 {
   font-family: 'Pixelify Sans', 'Tiny5', 'VT323', monospace;
   font-weight: 600;
   text-rendering: optimizeSpeed;
@@ -64,20 +134,29 @@
   font-smooth: never;
 }
 
-[data-theme='amber'] textarea {
+[data-theme='olive'] .amber-status-bar,
+[data-theme='olive'] .amber-softkey-center,
+[data-theme='olive'] .ui-h1,
+[data-theme='olive'] .ui-h2,
+[data-theme='olive'] .ui-h3,
+[data-theme='olive'] .ui-rocker__name {
+  text-shadow: var(--lcd-text-shadow);
+}
+
+:is([data-theme='amber'], [data-theme='olive']) textarea {
   font-family: var(--font-ui);
   font-size: 16px;
 }
 
-/* Monochrome 1-bit pixel icon treatment on Amber backlight */
-[data-theme='amber'] .pixelated {
+/* Monochrome 1-bit pixel icon treatment on LCD backlight */
+:is([data-theme='amber'], [data-theme='olive']) .pixelated {
   filter: grayscale(100%) brightness(0.45) contrast(2.4);
   mix-blend-mode: multiply;
 }
 
-[data-theme='amber'] .amber-inverted .pixelated,
-[data-theme='amber'] .retro-titlebar .pixelated,
-[data-theme='amber'] .retro-btn--primary .pixelated {
+:is([data-theme='amber'], [data-theme='olive']) .amber-inverted .pixelated,
+:is([data-theme='amber'], [data-theme='olive']) .retro-titlebar .pixelated,
+:is([data-theme='amber'], [data-theme='olive']) .retro-btn--primary .pixelated {
   filter: grayscale(100%) brightness(0.45) contrast(2.4) invert(1);
   mix-blend-mode: screen;
 }
@@ -95,11 +174,11 @@
   }
 }
 
-[data-theme='amber'] .optics-surface {
+:is([data-theme='amber'], [data-theme='olive']) .optics-surface {
   overflow: hidden;
 }
 
-[data-theme='amber'] .desktop-stage {
+:is([data-theme='amber'], [data-theme='olive']) .desktop-stage {
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -112,7 +191,7 @@
     env(safe-area-inset-left, 0px);
 }
 
-[data-theme='amber'] .desktop-stage.amber-standalone-stage {
+:is([data-theme='amber'], [data-theme='olive']) .desktop-stage.amber-standalone-stage {
   overflow-y: auto;
   overflow-x: hidden;
   height: 100%;
@@ -120,7 +199,7 @@
   border-radius: 0;
 }
 
-[data-theme='amber'] .monitor-frame {
+:is([data-theme='amber'], [data-theme='olive']) .monitor-frame {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
@@ -133,8 +212,8 @@
   box-shadow: none;
 }
 
-[data-theme='amber'] .monitor-screen,
-[data-theme='amber'] .amber-screen-surface {
+:is([data-theme='amber'], [data-theme='olive']) .monitor-screen,
+:is([data-theme='amber'], [data-theme='olive']) .amber-screen-surface {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
@@ -144,38 +223,44 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background-color: var(--amber-base, #ffa81a);
+  background-color: var(--lcd-base);
   background-image:
     radial-gradient(
       ellipse 72% 58% at var(--hotspot-x, 42%) var(--hotspot-y, 38%),
-      var(--amber-hotspot, #ffb92e) 0%,
-      var(--amber-base, #ffa81a) 54%,
-      var(--amber-falloff, #e88a00) 100%
+      var(--lcd-hotspot) 0%,
+      var(--lcd-base) 54%,
+      var(--lcd-falloff) 100%
     );
-  color: #1a0f00;
+  color: var(--lcd-ink);
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 0 calc(10px + 28px * var(--atmosphere-scale, 1)) rgba(26, 15, 0, calc(0.12 + 0.24 * var(--atmosphere-scale, 1)));
+  box-shadow: inset 0 0 calc(10px + 28px * var(--atmosphere-scale, 1)) rgba(var(--lcd-ink-rgb), calc(0.12 + 0.24 * var(--atmosphere-scale, 1)));
   position: relative;
 }
 
-[data-theme='amber'][data-hotspot='off'] .amber-screen-surface {
+[data-theme='olive'] .monitor-screen,
+[data-theme='olive'] .amber-screen-surface {
+  background-image:
+    linear-gradient(180deg, #9da486 0%, #878e70 54%, #6e7559 100%);
+}
+
+:is([data-theme='amber'], [data-theme='olive'])[data-hotspot='off'] .amber-screen-surface {
   background-image: none;
-  background-color: var(--amber-base, #ffa81a);
+  background-color: var(--lcd-base);
 }
 
-[data-theme='amber'][data-bloom='on'] .amber-screen-surface {
+:is([data-theme='amber'], [data-theme='olive'])[data-bloom='on'] .amber-screen-surface {
   box-shadow:
-    inset 0 0 calc(10px + 28px * var(--atmosphere-scale, 1)) rgba(26, 15, 0, calc(0.12 + 0.24 * var(--atmosphere-scale, 1))),
-    0 0 18px rgba(255, 168, 26, calc(0.28 * var(--atmosphere-scale, 1)));
+    inset 0 0 calc(10px + 28px * var(--atmosphere-scale, 1)) rgba(var(--lcd-ink-rgb), calc(0.12 + 0.24 * var(--atmosphere-scale, 1))),
+    0 0 18px rgba(var(--lcd-bloom-rgb), calc(0.28 * var(--atmosphere-scale, 1)));
 }
 
-[data-theme='amber'] input[type='checkbox'],
-[data-theme='amber'] input[type='range'] {
-  accent-color: #1a0f00;
+:is([data-theme='amber'], [data-theme='olive']) input[type='checkbox'],
+:is([data-theme='amber'], [data-theme='olive']) input[type='range'] {
+  accent-color: var(--lcd-ink);
 }
 
-[data-theme='amber'] .doorway-enter {
+:is([data-theme='amber'], [data-theme='olive']) .doorway-enter {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -189,92 +274,92 @@
 }
 
 /* Strictly monochrome windows, buttons, inputs, and dialogs */
-[data-theme='amber'] .retro-window {
+:is([data-theme='amber'], [data-theme='olive']) .retro-window {
   background: transparent;
   box-shadow: none;
-  border: 2px solid #1a0f00;
+  border: 2px solid var(--lcd-ink);
   padding: 0;
 }
 
-[data-theme='amber'] .retro-titlebar {
-  background: #1a0f00;
-  color: #ffa81a;
+:is([data-theme='amber'], [data-theme='olive']) .retro-titlebar {
+  background: var(--lcd-ink);
+  color: var(--lcd-base);
   padding: 4px 8px;
 }
 
-[data-theme='amber'] .retro-title-btn {
-  background: #ffa81a;
-  color: #1a0f00;
+:is([data-theme='amber'], [data-theme='olive']) .retro-title-btn {
+  background: var(--lcd-base);
+  color: var(--lcd-ink);
   box-shadow: none;
-  border: 1px solid #ffa81a;
+  border: 1px solid var(--lcd-base);
 }
 
-[data-theme='amber'] .retro-btn {
+:is([data-theme='amber'], [data-theme='olive']) .retro-btn {
   background: transparent;
-  color: #1a0f00;
+  color: var(--lcd-ink);
   box-shadow: none;
-  border: 2px solid #1a0f00;
+  border: 2px solid var(--lcd-ink);
 }
 
-[data-theme='amber'] .retro-btn--primary {
-  background: #1a0f00;
-  color: #ffa81a;
+:is([data-theme='amber'], [data-theme='olive']) .retro-btn--primary {
+  background: var(--lcd-ink);
+  color: var(--lcd-base);
   outline: none;
 }
 
-[data-theme='amber'] .retro-btn:disabled {
-  color: #5a3a00;
-  border-color: #5a3a00;
+:is([data-theme='amber'], [data-theme='olive']) .retro-btn:disabled {
+  color: var(--lcd-ink-muted);
+  border-color: var(--lcd-ink-muted);
   text-shadow: none;
 }
 
-[data-theme='amber'] .retro-input,
-[data-theme='amber'] .retro-select,
-[data-theme='amber'] .retro-textarea,
-[data-theme='amber'] .retro-sunken,
-[data-theme='amber'] .retro-well,
-[data-theme='amber'] .retro-badge {
-  background: rgba(26, 15, 0, 0.08);
-  color: #1a0f00;
+:is([data-theme='amber'], [data-theme='olive']) .retro-input,
+:is([data-theme='amber'], [data-theme='olive']) .retro-select,
+:is([data-theme='amber'], [data-theme='olive']) .retro-textarea,
+:is([data-theme='amber'], [data-theme='olive']) .retro-sunken,
+:is([data-theme='amber'], [data-theme='olive']) .retro-well,
+:is([data-theme='amber'], [data-theme='olive']) .retro-badge {
+  background: rgba(var(--lcd-ink-rgb), 0.08);
+  color: var(--lcd-ink);
   box-shadow: none;
-  border: 1px solid #1a0f00;
+  border: 1px solid var(--lcd-ink);
 }
 
-[data-theme='amber'] .retro-progress {
+:is([data-theme='amber'], [data-theme='olive']) .retro-progress {
   background: transparent;
   box-shadow: none;
-  border: 2px solid #1a0f00;
+  border: 2px solid var(--lcd-ink);
 }
 
-[data-theme='amber'] .retro-progress__block {
-  background: #1a0f00;
+:is([data-theme='amber'], [data-theme='olive']) .retro-progress__block {
+  background: var(--lcd-ink);
 }
 
-[data-theme='amber'] .retro-progress__block--empty {
+:is([data-theme='amber'], [data-theme='olive']) .retro-progress__block--empty {
   background: transparent;
 }
 
-[data-theme='amber'] .retro-modal-dialog .retro-window {
-  background: var(--amber-base, #ffa81a);
-  box-shadow: 4px 4px 0 #1a0f00;
+:is([data-theme='amber'], [data-theme='olive']) .retro-modal-dialog .retro-window {
+  background: var(--lcd-base);
+  box-shadow: 4px 4px 0 var(--lcd-ink);
 }
 
-[data-theme='amber'] .balloon-toast {
-  background: #1a0f00;
-  color: #ffa81a;
-  border: 2px solid #ffa81a;
-  box-shadow: 0 0 0 2px #1a0f00;
+:is([data-theme='amber'], [data-theme='olive']) .balloon-toast {
+  background: var(--lcd-ink);
+  color: var(--lcd-base);
+  border: 2px solid var(--lcd-base);
+  box-shadow: 0 0 0 2px var(--lcd-ink);
 }
 
-[data-theme='amber'] .ambient-bar {
+:is([data-theme='amber'], [data-theme='olive']) .ambient-bar {
   background: transparent;
   box-shadow: none;
-  border-bottom: 1px dashed #1a0f00;
-  color: #1a0f00;
+  border-bottom: 1px dashed var(--lcd-ink);
+  color: var(--lcd-ink);
 }
 
 /* Stepped 2-3 frame transitions (<200ms), never smooth easing */
-[data-theme='amber'] * {
+:is([data-theme='amber'], [data-theme='olive']) * {
   transition-timing-function: steps(3, end) !important;
 }
 
@@ -284,31 +369,31 @@
 }
 
 .dither-1 {
-  background-image: radial-gradient(#1a0f00 1px, transparent 1px);
+  background-image: radial-gradient(var(--lcd-ink, #1a0f00) 1px, transparent 1px);
   background-size: 4px 4px;
 }
 
 .dither-2 {
   background-image:
-    linear-gradient(45deg, #1a0f00 25%, transparent 25%),
-    linear-gradient(-45deg, #1a0f00 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #1a0f00 75%),
-    linear-gradient(-45deg, transparent 75%, #1a0f00 75%);
+    linear-gradient(45deg, var(--lcd-ink, #1a0f00) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--lcd-ink, #1a0f00) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--lcd-ink, #1a0f00) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--lcd-ink, #1a0f00) 75%);
   background-size: 4px 4px;
   background-position: 0 0, 0 2px, 2px -2px, -2px 0;
 }
 
 .dither-3 {
-  background-color: rgba(26, 15, 0, 0.55);
-  background-image: radial-gradient(#ffa81a 1px, transparent 1px);
+  background-color: rgba(var(--lcd-ink-rgb, 26, 15, 0), 0.55);
+  background-image: radial-gradient(var(--lcd-base-raw, #ffa81a) 1px, transparent 1px);
   background-size: 3px 3px;
 }
 
 .dither-4 {
-  background-color: #1a0f00;
+  background-color: var(--lcd-ink, #1a0f00);
 }
 
-/* Amber LCD Handset Status Bar & Softkey Bar */
+/* Monochrome LCD Handset Status Bar & Softkey Bar */
 .amber-status-bar {
   flex-shrink: 0;
   min-height: 48px;
@@ -317,8 +402,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 12px;
-  border-bottom: 2px solid #1a0f00;
-  color: #1a0f00;
+  border-bottom: 2px solid var(--lcd-ink, #1a0f00);
+  color: var(--lcd-ink, #1a0f00);
   font-family: 'Pixelify Sans', 'Tiny5', monospace;
   font-size: 13px;
   font-weight: 600;
@@ -345,8 +430,8 @@
   flex-shrink: 0;
   min-height: 54px;
   padding: 6px 12px;
-  background: var(--amber-base, #ffa81a);
-  border-top: 2px solid #1a0f00;
+  background: var(--lcd-base, var(--amber-base, #ffa81a));
+  border-top: 2px solid var(--lcd-ink, #1a0f00);
   display: grid;
   grid-template-columns: minmax(76px, auto) 1fr minmax(76px, auto);
   align-items: center;
@@ -355,7 +440,7 @@
 }
 
 @media (min-width: 768px) {
-  [data-theme='amber'] .doorway-enter {
+  :is([data-theme='amber'], [data-theme='olive']) .doorway-enter {
     padding: 12px 20px;
   }
 }
@@ -363,8 +448,8 @@
 .amber-softkey-btn {
   appearance: none;
   background: transparent;
-  color: #1a0f00;
-  border: 2px solid #1a0f00;
+  color: var(--lcd-ink, #1a0f00);
+  border: 2px solid var(--lcd-ink, #1a0f00);
   min-height: 52px;
   min-width: 52px;
   padding: 6px 10px;
@@ -375,8 +460,8 @@
 }
 
 .amber-softkey-btn:active {
-  background: #1a0f00;
-  color: #ffa81a;
+  background: var(--lcd-ink, #1a0f00);
+  color: var(--lcd-base, #ffa81a);
 }
 
 .amber-softkey-center {
@@ -400,8 +485,8 @@
 .amber-grid-item {
   appearance: none;
   background: transparent;
-  color: #1a0f00;
-  border: 2px solid #1a0f00;
+  color: var(--lcd-ink, #1a0f00);
+  border: 2px solid var(--lcd-ink, #1a0f00);
   min-height: 76px;
   padding: 8px 4px;
   display: flex;
@@ -416,8 +501,8 @@
 }
 
 .amber-grid-item--selected {
-  background: #1a0f00;
-  color: #ffa81a;
+  background: var(--lcd-ink, #1a0f00);
+  color: var(--lcd-base, #ffa81a);
 }
 
 .amber-submenu-wrap {
@@ -431,13 +516,13 @@
   right: 2px;
   bottom: 4px;
   width: 3px;
-  background: rgba(26, 15, 0, 0.25);
+  background: rgba(var(--lcd-ink-rgb, 26, 15, 0), 0.25);
 }
 
 .amber-submenu-thumb {
   width: 100%;
   height: 28%;
-  background: #1a0f00;
+  background: var(--lcd-ink, #1a0f00);
 }
 
 .amber-submenu-item {
@@ -445,9 +530,9 @@
   min-height: 46px;
   padding: 6px 10px;
   border: none;
-  border-bottom: 1px solid rgba(26, 15, 0, 0.25);
+  border-bottom: 1px solid rgba(var(--lcd-ink-rgb, 26, 15, 0), 0.25);
   background: transparent;
-  color: #1a0f00;
+  color: var(--lcd-ink, #1a0f00);
   text-align: left;
   font-family: 'Pixelify Sans', 'Tiny5', monospace;
   font-size: 15px;
@@ -459,8 +544,8 @@
 }
 
 .amber-submenu-item--active {
-  background: #1a0f00;
-  color: #ffa81a;
+  background: var(--lcd-ink, #1a0f00);
+  color: var(--lcd-base, #ffa81a);
 }
 
 /* Idle dimming */

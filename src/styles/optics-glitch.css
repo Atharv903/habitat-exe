@@ -69,6 +69,13 @@
   opacity: calc(0.36 * var(--atmosphere-scale, 1));
 }
 
+[data-theme='olive'] .optics-grain-overlay {
+  background-image:
+    radial-gradient(rgba(24, 28, 18, 0.22) 1px, transparent 0),
+    radial-gradient(rgba(163, 171, 140, 0.18) 1px, transparent 0);
+  opacity: calc(0.32 * var(--atmosphere-scale, 1));
+}
+
 /* Faint inner glass reflection near top-left corner */
 .optics-glass-reflection {
   position: absolute;
@@ -88,11 +95,11 @@
 }
 
 /* Hard constraint: outer controls stay >=52px tall when Lens is ON */
-html:not([data-theme='amber']) .optics-lens-active .desktop-stage {
+html:not([data-theme='amber']):not([data-theme='olive']) .optics-lens-active .desktop-stage {
   height: calc(100% - 56px - env(safe-area-inset-bottom, 0px));
 }
 
-html:not([data-theme='amber']) .optics-lens-active .desktop-stage.amber-standalone-stage {
+html:not([data-theme='amber']):not([data-theme='olive']) .optics-lens-active .desktop-stage.amber-standalone-stage {
   height: 100%;
 }
 

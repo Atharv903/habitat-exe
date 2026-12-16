@@ -109,15 +109,15 @@
 }
 
 /* Subtle chromatic aberration + typography halation when Bloom / CRT are active */
-[data-bloom='on']:not([data-theme='amber']) .retro-titlebar__title {
+[data-bloom='on']:not([data-theme='amber']):not([data-theme='olive']) .retro-titlebar__title {
   text-shadow:
     -0.6px 0 rgba(255, 60, 60, 0.35),
     0.6px 0 rgba(60, 220, 255, 0.35),
     0 0 8px rgba(255, 255, 255, var(--light-halation, 0.22));
 }
 
-[data-bloom='on']:not([data-theme='amber']) .retro-h1,
-[data-bloom='on']:not([data-theme='amber']) .retro-h2 {
+[data-bloom='on']:not([data-theme='amber']):not([data-theme='olive']) .retro-h1,
+[data-bloom='on']:not([data-theme='amber']):not([data-theme='olive']) .retro-h2 {
   text-shadow: 0 0 10px rgba(255, 255, 255, var(--light-halation, 0.22));
 }
 
@@ -144,7 +144,7 @@
   animation: doorway-dolly 190ms ease-out;
 }
 
-[data-theme='amber'] .doorway-enter {
+:is([data-theme='amber'], [data-theme='olive']) .doorway-enter {
   animation: doorway-dolly 140ms steps(3, end);
 }
 

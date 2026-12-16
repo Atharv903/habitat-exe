@@ -38,6 +38,7 @@ const THEME_OPTIONS: { value: ThemeVariant; label: string }[] = [
   { value: 'terminal', label: 'Terminal' },
   { value: 'fluorescent', label: 'Fluorescent' },
   { value: 'amber', label: 'Amber LCD' },
+  { value: 'olive', label: 'Olive LCD' },
 ];
 
 export const UiKitScreen: React.FC = () => {
