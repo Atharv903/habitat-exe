@@ -177,6 +177,7 @@ export interface ListRowProps {
   trailing?: React.ReactNode;
   accentColor?: string;
   selected?: boolean;
+  className?: string;
 }
 
 export const ListRow: React.FC<ListRowProps> = ({
@@ -186,8 +187,9 @@ export const ListRow: React.FC<ListRowProps> = ({
   trailing,
   accentColor,
   selected = false,
+  className = '',
 }) => (
-  <div className={`ui-row ${selected ? 'ui-row--selected' : ''}`}>
+  <div className={`ui-row ${selected ? 'ui-row--selected' : ''} ${className}`.trim()}>
     {accentColor && (
       <span
         className="ui-row__accent"

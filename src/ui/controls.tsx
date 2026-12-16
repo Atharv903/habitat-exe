@@ -371,3 +371,69 @@ export const PixelRockerSwitch: React.FC<PixelRockerSwitchProps> = ({
     </span>
   </button>
 );
+
+export interface PixelLeverSwitchProps {
+  value: number;
+  max: number;
+  label: string;
+  onChange: (nextValue: number, clientX?: number) => void;
+  disabled?: boolean;
+}
+
+/**
+ * Hardware-style 2D rotating lever switch for numeric/count habits (e.g. 0/2 -> 1/2 -> 2/2).
+ * Rotates purely in 2D across discrete angles from -42deg (0) to +42deg (max).
+ */
+export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
+  value,
+  max,
+  label,
+  onChange,
+  disabled = false,
+}) => {
+  const safeMax = Math.max(1, max);
+  const clamped = Math.max(0, Math.min(safeMax, value));
+  const ratio = clamped / safeMax;
+  const angleDeg = Math.round(-42 + ratio * 84);
+  const done = clamped >= safeMax;
+  const nextVal = clamped >= safeMax ? 0 : clamped + 1;
+
+  return (
+    <button
+      type="button"
+      role="slider"
+      aria-valuemin={0}
+      aria-valuemax={safeMax}
+      aria-valuenow={clamped}
+      aria-label={`${label}: ${clamped} of ${safeMax}`}
+      disabled={disabled}
+      className={`ui-rocker ui-lever ${done ? 'ui-rocker--on ui-lever--on' : ''}`}
+      onClick={(e) => onChange(nextVal, e.clientX)}
+    >
+      <span className="ui-rocker__screen" aria-hidden="true">
+        <span className={`ui-rocker__line ${done ? 'ui-rocker__line--on' : clamped > 0 ? 'ui-rocker__line--off' : ''}`}>
+          <span className="ui-rocker__led" />
+          <span>{clamped}/{safeMax}</span>
+        </span>
+        <span className={`ui-rocker__line ${done ? 'ui-rocker__line--on' : ''}`}>
+          <span className="ui-rocker__led" />
+          <span>{done ? 'DONE' : 'STEP'}</span>
+        </span>
+      </span>
+      <span className="ui-lever__bay" aria-hidden="true">
+        <span className="ui-lever__mark">0</span>
+        <span className="ui-lever__arc">
+          <span className="ui-lever__track" />
+          <span
+            className="ui-lever__arm"
+            style={{ transform: `rotate(${angleDeg}deg)` }}
+          >
+            <span className="ui-lever__knob" />
+          </span>
+          <span className="ui-lever__pivot" />
+        </span>
+        <span className="ui-lever__mark">{safeMax}</span>
+      </span>
+    </button>
+  );
+};

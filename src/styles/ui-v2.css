@@ -272,9 +272,9 @@
   display: inline-flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 3px;
-  width: 60px;
-  padding: 4px;
+  gap: 5px;
+  width: 92px;
+  padding: 6px;
   flex-shrink: 0;
   background: var(--switch-plate-bg);
   border: 2px solid var(--switch-plate-border);
@@ -310,12 +310,12 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 3px 5px;
+  padding: 4px 5px;
   background: var(--switch-screen-bg);
   border: 1px solid var(--switch-screen-border);
   box-shadow: inset 1px 1px 0 var(--border-dark);
   font-family: var(--font-display);
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
   letter-spacing: 0.06em;
   text-align: left;
@@ -368,8 +368,8 @@
 
 .ui-rocker__slot {
   flex: 1;
-  min-width: 24px;
-  height: 26px;
+  min-width: 34px;
+  height: 38px;
   padding: 2px;
   background: var(--switch-paddle-lo);
   border: 1px solid var(--switch-screen-border);
@@ -409,6 +409,93 @@
 .ui-rocker--on .ui-rocker__bar {
   background: var(--switch-led-on);
   box-shadow: 0 0 4px var(--switch-led-on);
+}
+
+/* ── 2D Rotating Lever Switch (Numeric Habits) ───────────────────────────── */
+.ui-lever__bay {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2px;
+  height: 44px;
+  padding: 2px 5px 4px;
+  background: var(--switch-paddle-lo);
+  border: 1px solid var(--switch-screen-border);
+}
+
+.ui-lever__mark {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--switch-led-on);
+  flex-shrink: 0;
+}
+
+.ui-lever__arc {
+  position: relative;
+  flex: 1;
+  height: 38px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+}
+
+.ui-lever__track {
+  position: absolute;
+  bottom: 2px;
+  width: 44px;
+  height: 24px;
+  border-top: 2px dashed var(--switch-led-dim);
+  border-left: 2px dashed var(--switch-led-dim);
+  border-right: 2px dashed var(--switch-led-dim);
+  border-radius: 22px 22px 0 0;
+  pointer-events: none;
+}
+
+.ui-lever__arm {
+  position: absolute;
+  bottom: 4px;
+  width: 6px;
+  height: 26px;
+  background: var(--switch-paddle-bg);
+  border-left: 2px solid var(--switch-paddle-hi);
+  border-right: 2px solid var(--switch-paddle-lo);
+  border-top: 1px solid var(--switch-paddle-hi);
+  transform-origin: 50% 100%;
+  transition: transform var(--dur-fast) var(--ease-snap);
+}
+
+.ui-lever__knob {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 8px;
+  background: var(--switch-paddle-bg);
+  border-top: 2px solid var(--switch-paddle-hi);
+  border-left: 2px solid var(--switch-paddle-hi);
+  border-right: 2px solid var(--switch-paddle-lo);
+  border-bottom: 2px solid var(--switch-paddle-lo);
+}
+
+.ui-lever--on .ui-lever__knob {
+  background: var(--switch-led-on);
+  box-shadow: 0 0 4px var(--switch-led-on);
+}
+
+.ui-lever__pivot {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 7px;
+  background: var(--switch-paddle-bg);
+  border-top: 2px solid var(--switch-paddle-hi);
+  border-left: 1px solid var(--switch-paddle-hi);
+  border-right: 1px solid var(--switch-paddle-lo);
+  border-bottom: 1px solid var(--switch-paddle-lo);
 }
 
 /* ── Stepper ──────────────────────────────────────────────────────────────── */
@@ -944,6 +1031,10 @@
   color: var(--text-selection);
 }
 
+.ui-row--selected .ui-btn--ghost {
+  color: var(--text-selection);
+}
+
 .ui-row__accent {
   width: 4px;
   align-self: stretch;
@@ -1137,6 +1228,23 @@
   background: var(--bg-menu);
 }
 
+[data-theme='amber'] .ui-lever__bay {
+  background: var(--bg-menu);
+  border: 1px solid var(--text-primary);
+}
+
+[data-theme='amber'] .ui-lever__arm,
+[data-theme='amber'] .ui-lever__knob,
+[data-theme='amber'] .ui-lever__pivot {
+  background: var(--bg-menu);
+  border-color: var(--text-primary);
+}
+
+[data-theme='amber'] .ui-lever--on .ui-lever__knob {
+  background: var(--text-primary);
+  box-shadow: none;
+}
+
 [data-theme='amber'] .ui-toast {
   background: var(--bg-menu);
   border: 2px solid var(--text-primary);
@@ -1155,6 +1263,17 @@
     min-width: 0;
   }
 
+  .ui-row.ui-row--minimal {
+    flex-wrap: nowrap;
+    padding: var(--sp-2);
+    gap: var(--sp-2);
+  }
+
+  .ui-row.ui-row--minimal > div:first-of-type {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
   .ui-btn--compact,
   .ui-chip {
     min-height: 38px;
@@ -1170,4 +1289,56 @@
   .ui-choice {
     min-height: var(--touch-min);
   }
+}
+
+/* ── Today Minimal Switch Grid (2-col mobile, 3-col desktop) ──────────────── */
+.today-switch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3) var(--sp-2);
+  padding: var(--sp-1) 0;
+  justify-items: center;
+}
+
+@media (min-width: 640px) {
+  .today-switch-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-4) var(--sp-3);
+  }
+}
+
+.today-switch-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--sp-1);
+  width: 100%;
+  min-width: 0;
+}
+
+.today-switch-tile__name {
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.today-switch-tile__name--done {
+  text-decoration: line-through;
+  opacity: 0.68;
+}
+
+.today-switch-tile__name--selected {
+  background: var(--bg-selection);
+  color: var(--text-selection);
 }

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
@@ -17,8 +17,7 @@ import {
 } from '../lib/sync';
 import { moveHabitToBin, restoreHabitFromBin } from '../lib/recycleBin';
 import { trackEvent } from '../shared/observability/telemetry';
-import { PixelIcon } from '../components/icons/PixelIcon';
-import type { EffortTier, Habit, SkipReason } from '../types/habitat';
+import type { EffortTier, Habit } from '../types/habitat';
 
 const CheckInSheet = lazy(() =>
   import('../components/habits/CheckInSheet').then((mod) => ({
@@ -26,28 +25,16 @@ const CheckInSheet = lazy(() =>
   }))
 );
 
-const QUICK_SKIP_REASONS: { value: SkipReason; label: string }[] = [
-  { value: 'tired', label: 'Tired' },
-  { value: 'sick', label: 'Sick' },
-  { value: 'travel', label: 'Travel' },
-  { value: 'busy', label: 'Busy' },
-  { value: 'forgot', label: 'Forgot' },
-  { value: 'rest', label: 'Rest day' },
-];
 import {
   Badge,
   Button,
-  Checkbox,
-  ContextMenu,
   EmptyState,
   HeatmapCell,
-  ListRow,
+  PixelLeverSwitch,
   PixelRing,
   PixelRockerSwitch,
-  Popover,
   ProgressBar,
   SearchField,
-  Stepper,
   TagChip,
   Window,
 } from '../ui';
@@ -56,8 +43,6 @@ import {
   PixelConfettiBurst,
   PullToSyncWrapper,
   RollingNumber,
-  StreakChainPearls,
-  SwipeableHabitRow,
   computeStaggerDelayMs,
   feedbackOrchestrator,
   getThemeTransition,
@@ -84,13 +69,6 @@ function nowEpochMs(): number {
   return Date.now();
 }
 
-function formatClock(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-}
-
 export const TodayScreenV2: React.FC = () => {
   const navigate = useNavigate();
   const {
@@ -99,7 +77,6 @@ export const TodayScreenV2: React.FC = () => {
     completions,
     settings,
     pushToast,
-    adjustActiveTimers,
   } = useHabitatStore();
   const effectiveToday = getEffectiveDate(new Date(), settings.rolloverHour);
 
@@ -107,24 +84,15 @@ export const TodayScreenV2: React.FC = () => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
-  const [skipMenuId, setSkipMenuId] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [checkInTarget, setCheckInTarget] = useState<Habit | null>(null);
   const [blockOverrides, setBlockOverrides] = useState<Partial<Record<TimeBlock, boolean>>>({});
-  const [multiIds, setMultiIds] = useState<string[]>([]);
   const [pullSyncing, setPullSyncing] = useState(false);
   const [burstMap, setBurstMap] = useState<Record<string, BurstState>>({});
   const [milestoneModal, setMilestoneModal] = useState<{
     habitName: string;
     streak: number;
   } | null>(null);
-
-  // Inline timer state (seconds remaining per habit ID)
-  const [timersRemaining, setTimersRemaining] = useState<Record<string, number>>({});
-  const [runningTimers, setRunningTimers] = useState<Record<string, boolean>>({});
-  const [expandedChecklistIds, setExpandedChecklistIds] = useState<Record<string, boolean>>({});
-  const activeTimerDeltaRef = useRef(0);
 
   const weekDates = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(effectiveToday, i - 6)),
@@ -291,32 +259,7 @@ export const TodayScreenV2: React.FC = () => {
     });
   };
 
-  const skipHabit = async (h: Habit, reason: SkipReason = 'rest') => {
-    const existing = completions[`${h.id}_${selectedDate}`];
-    setSkipMenuId(null);
-    await saveCompletion({
-      id: `${h.id}_${selectedDate}`,
-      habitId: h.id,
-      date: selectedDate,
-      status: 'skipped',
-      value: 0,
-      skipReason: reason,
-      effortTier: undefined,
-      note: existing?.note,
-      mood: existing?.mood,
-      updatedAt: nowEpochMs(),
-    });
-    pushToast({
-      title: 'Skipped cleanly',
-      message: `${h.name} paused for ${selectedDate} (${reason}).`,
-      actionLabel: 'Undo',
-      onAction: () => {
-        void deleteCompletion(`${h.id}_${selectedDate}`);
-      },
-    });
-  };
-
-  const stepHabit = async (h: Habit, val: number) => {
+  const stepHabit = async (h: Habit, val: number, clientX?: number) => {
     const status = val >= h.target ? 'completed' : val > 0 ? 'partial' : 'missed';
     const prevDone = completions[`${h.id}_${selectedDate}`]?.status === 'completed';
     if (status === 'completed' && !prevDone) {
@@ -329,7 +272,7 @@ export const TodayScreenV2: React.FC = () => {
       triggerRowBurst(
         h,
         prevStats.currentStreak + 1,
-        undefined,
+        clientX,
         doneCount + 1 >= scheduled.length
       );
       trackEvent('check_in', { type: h.type });
@@ -347,109 +290,9 @@ export const TodayScreenV2: React.FC = () => {
     });
   };
 
-  const toggleChecklistItem = async (h: Habit, itemId: string) => {
-    const id = `${h.id}_${selectedDate}`;
-    const existing = completions[id];
-    const items = h.checklistItems ?? [];
-    const currentChecked = existing?.checkedItemIds ?? [];
-    const nextChecked = currentChecked.includes(itemId)
-      ? currentChecked.filter((x) => x !== itemId)
-      : [...currentChecked, itemId];
-    const allDone = items.length > 0 && nextChecked.length >= items.length;
-    const status = allDone
-      ? 'completed'
-      : nextChecked.length > 0
-        ? 'partial'
-        : 'missed';
-
-    if (allDone && existing?.status !== 'completed') {
-      const prevStats = computeHabitStats(
-        h,
-        completions,
-        effectiveToday,
-        settings.weekStartsOn
-      );
-      triggerRowBurst(
-        h,
-        prevStats.currentStreak + 1,
-        undefined,
-        doneCount + 1 >= scheduled.length
-      );
-    } else {
-      feedbackOrchestrator.triggerStepperTick(
-        nextChecked.length / Math.max(1, items.length)
-      );
-    }
-
-    await saveCompletion({
-      id,
-      habitId: h.id,
-      date: selectedDate,
-      status,
-      value: nextChecked.length,
-      checkedItemIds: nextChecked,
-      updatedAt: nowEpochMs(),
-    });
-  };
-
-  // Inline timer tick effect
-  const activeIds = Object.keys(runningTimers).filter((id) => runningTimers[id]);
-  const activeKey = activeIds.join(',');
-
-  useEffect(() => {
-    const delta = activeIds.length - activeTimerDeltaRef.current;
-    if (delta !== 0) {
-      adjustActiveTimers(delta);
-      activeTimerDeltaRef.current = activeIds.length;
-    }
-  }, [activeIds.length, adjustActiveTimers]);
-
-  useEffect(() => {
-    return () => {
-      if (activeTimerDeltaRef.current > 0) {
-        adjustActiveTimers(-activeTimerDeltaRef.current);
-        activeTimerDeltaRef.current = 0;
-      }
-    };
-  }, [adjustActiveTimers]);
-
-  useEffect(() => {
-    if (!activeKey) return;
-    const interval = window.setInterval(() => {
-      setTimersRemaining((prev) => {
-        const next = { ...prev };
-        for (const id of activeKey.split(',')) {
-          if (!id) continue;
-          const cur = next[id] ?? 0;
-          if (cur <= 1) {
-            next[id] = 0;
-            setRunningTimers((r) => ({ ...r, [id]: false }));
-            const habit = activeHabits.find((h) => h.id === id);
-            if (habit) void completeHabit(habit);
-          } else {
-            next[id] = cur - 1;
-          }
-        }
-        return next;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey]);
-
-  const toggleTimer = (h: Habit) => {
-    const running = Boolean(runningTimers[h.id]);
-    if (!running && (timersRemaining[h.id] === undefined || timersRemaining[h.id] === 0)) {
-      setTimersRemaining((cur) => ({ ...cur, [h.id]: Math.max(10, h.target) }));
-    }
-    feedbackOrchestrator.triggerStepperTick(running ? 0 : 1);
-    setRunningTimers((cur) => ({ ...cur, [h.id]: !running }));
-  };
-
   const trashHabit = async (h: Habit) => {
     feedbackOrchestrator.triggerTrash('delete');
     await saveHabit(moveHabitToBin(h));
-    setMenuOpenId(null);
     pushToast({
       title: 'Moved to Recycle Bin',
       message: `${h.name} kept for 30 days.`,
@@ -459,19 +302,6 @@ export const TodayScreenV2: React.FC = () => {
         void saveHabit(restoreHabitFromBin(h));
       },
     });
-  };
-
-  const toggleMulti = (id: string) =>
-    setMultiIds((cur) =>
-      cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]
-    );
-
-  const bulkComplete = async () => {
-    for (const id of multiIds) {
-      const h = activeHabits.find((x) => x.id === id);
-      if (h) await completeHabit(h);
-    }
-    setMultiIds([]);
   };
 
   const handlePullSync = async () => {
@@ -492,24 +322,17 @@ export const TodayScreenV2: React.FC = () => {
     const comp = completions[`${h.id}_${selectedDate}`];
     const done = comp?.status === 'completed';
     const skipped = comp?.status === 'skipped';
-    const st =
-      statsMap[h.id] ??
-      computeHabitStats(h, completions, effectiveToday, settings.weekStartsOn);
-    const isQuit = Boolean(h.isQuit);
     const burst = burstMap[h.id];
-    const isTimerRunning = Boolean(runningTimers[h.id]);
-    const remSec = timersRemaining[h.id] ?? Math.max(10, h.target);
-    const clItems = h.checklistItems ?? [];
-    const clExpanded = Boolean(expandedChecklistIds[h.id]);
+    const isSelected = selectedHabit?.id === h.id;
 
     return (
       <m.div
         key={h.id}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, x: 42, scale: 0.94 }}
+        exit={{ opacity: 0, scale: 0.94 }}
         transition={rowTransition}
-        style={{ position: 'relative' }}
+        className="today-switch-tile"
       >
         {burst && (
           <PixelConfettiBurst
@@ -519,308 +342,29 @@ export const TodayScreenV2: React.FC = () => {
             count={burst.count}
           />
         )}
-        <SwipeableHabitRow
-          disabled={menuOpenId === h.id || skipMenuId === h.id}
-          onComplete={(cx) => void completeHabit(h, cx)}
-          onSkip={() => setSkipMenuId(h.id)}
-        >
-          <ListRow
-            selected={selectedHabit?.id === h.id}
-            accentColor={h.color}
-            leading={
-              <PixelRockerSwitch
-                checked={done}
-                label={`${done ? 'Uncheck' : 'Check'} ${h.name}`}
-                onToggle={(cx) => void completeHabit(h, cx)}
-              />
-            }
-            title={
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-1)', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="ui-btn ui-btn--ghost ui-btn--compact"
-                    aria-label={`Select ${h.name}`}
-                    onClick={() => setSelectedHabitId(h.id)}
-                    style={{ minWidth: 24, minHeight: 24, padding: 2 }}
-                  >
-                    <PixelIcon name={h.icon} size={16} />
-                  </button>
-                  <span
-                    style={{
-                      textDecoration: done ? 'line-through' : undefined,
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => toggleMulti(h.id)}
-                  >
-                    {multiIds.includes(h.id) ? '[x] ' : ''}
-                    {h.name}
-                  </span>
-                  {st.neverMissTwiceDue && !done && !skipped && (
-                    <Badge tone="accent">Comeback</Badge>
-                  )}
-                  {isQuit && <Badge>Quit</Badge>}
-                </div>
-                {h.cue && (
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 'var(--fs-xs)',
-                      opacity: 0.78,
-                    }}
-                  >
-                    after: {h.cue}
-                  </span>
-                )}
-              </div>
-            }
-            subtitle={
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 'var(--sp-2)',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <span>{st.currentStreak}d{isQuit ? ' clean' : ''}</span>
-                <StreakChainPearls
-                  streak={st.currentStreak}
-                  pulseKey={burst?.key ?? 0}
-                />
-                <span style={{ fontFamily: 'var(--font-mono)' }}>
-                  STR {st.habitStrength}%
-                </span>
-                {done && comp?.effortTier && (
-                  <Badge tone="accent">{comp.effortTier}</Badge>
-                )}
-                {skipped && (
-                  <Badge>skipped: {comp?.skipReason ?? 'rest'}</Badge>
-                )}
-                {!done && lowEnergy && h.elasticTiers?.mini && (
-                  <span style={{ fontFamily: 'var(--font-mono)', opacity: 0.85 }}>
-                    mini: {h.elasticTiers.mini}
-                  </span>
-                )}
-                {h.type === 'timer' && !done && (
-                  <span style={{ fontFamily: 'var(--font-mono)' }}>
-                    {formatClock(remSec)}
-                  </span>
-                )}
-              </span>
-            }
-            trailing={
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--sp-1)',
-                  flexWrap: 'wrap',
-                  justifyContent: 'flex-end',
-                }}
-              >
-                {h.elasticTiers && h.type === 'boolean' ? (
-                  <>
-                    {(['mini', 'normal', 'elite'] as const).map((tier) => {
-                      const activeTier = done && comp?.effortTier === tier;
-                      const highlightMini = !done && lowEnergy && tier === 'mini';
-                      const label =
-                        tier === 'mini' ? 'Mini' : tier === 'normal' ? 'Full' : 'Elite';
-                      return (
-                        <Button
-                          key={tier}
-                          compact
-                          variant={
-                            activeTier || highlightMini
-                              ? 'primary'
-                              : tier === 'normal' && !lowEnergy && !done
-                                ? 'primary'
-                                : 'secondary'
-                          }
-                          aria-pressed={activeTier}
-                          onClick={(e) => void completeHabit(h, e.clientX, tier)}
-                        >
-                          {label}
-                        </Button>
-                      );
-                    })}
-                  </>
-                ) : h.type === 'count' ? (
-                  <Stepper
-                    value={comp?.value ?? 0}
-                    min={0}
-                    max={h.target}
-                    label={h.name}
-                    onChange={(v) => void stepHabit(h, v)}
-                  />
-                ) : h.type === 'timer' && !done ? (
-                  <>
-                    <Button
-                      compact
-                      variant={isTimerRunning ? 'secondary' : 'primary'}
-                      onClick={() => toggleTimer(h)}
-                    >
-                      {isTimerRunning ? 'Pause' : 'Start'}
-                    </Button>
-                    <Button
-                      compact
-                      onClick={(e) => void completeHabit(h, e.clientX)}
-                    >
-                      Log
-                    </Button>
-                  </>
-                ) : h.type === 'checklist' && clItems.length > 0 ? (
-                  <Button
-                    compact
-                    onClick={() =>
-                      setExpandedChecklistIds((cur) => ({
-                        ...cur,
-                        [h.id]: !cur[h.id],
-                      }))
-                    }
-                  >
-                    {(comp?.checkedItemIds?.length ?? 0)}/{clItems.length}
-                  </Button>
-                ) : null}
-                <Button
-                  compact
-                  variant="ghost"
-                  aria-label={`Actions for ${h.name}`}
-                  onClick={() => {
-                    setSkipMenuId(null);
-                    setMenuOpenId((cur) => (cur === h.id ? null : h.id));
-                  }}
-                >
-                  ...
-                </Button>
-              </div>
-            }
+        {h.type === 'count' ? (
+          <PixelLeverSwitch
+            value={comp?.value ?? 0}
+            max={h.target}
+            label={h.name}
+            onChange={(nextVal, cx) => void stepHabit(h, nextVal, cx)}
           />
-        </SwipeableHabitRow>
-
-        {h.type === 'checklist' && clExpanded && clItems.length > 0 && (
-          <div
-            style={{
-              background: 'var(--bg-well)',
-              padding: 'var(--sp-2) var(--sp-3)',
-              display: 'grid',
-              gap: 'var(--sp-1)',
-            }}
-          >
-            {clItems.map((item) => {
-              const isChecked = (comp?.checkedItemIds ?? []).includes(item.id);
-              return (
-                <Checkbox
-                  key={item.id}
-                  checked={isChecked}
-                  label={item.label}
-                  onChange={() => void toggleChecklistItem(h, item.id)}
-                />
-              );
-            })}
-          </div>
+        ) : (
+          <PixelRockerSwitch
+            checked={done}
+            label={`${done ? 'Uncheck' : 'Check'} ${h.name}`}
+            onToggle={(cx) => void completeHabit(h, cx)}
+          />
         )}
-
-        {menuOpenId === h.id && (
-          <div
-            style={{
-              position: 'absolute',
-              right: 4,
-              top: '100%',
-              zIndex: 'var(--z-popover)' as unknown as number,
-            }}
-          >
-            <Popover open>
-              <ContextMenu
-                items={[
-                  {
-                    id: 'log-detail',
-                    label: 'Log note / mood / tier',
-                    onSelect: () => {
-                      setMenuOpenId(null);
-                      setCheckInTarget(h);
-                    },
-                  },
-                  {
-                    id: 'skip-reason',
-                    label: 'Skip with reason...',
-                    onSelect: () => {
-                      setMenuOpenId(null);
-                      setSkipMenuId(h.id);
-                    },
-                  },
-                  {
-                    id: 'edit',
-                    label: 'Edit habit',
-                    onSelect: () => {
-                      setMenuOpenId(null);
-                      navigate(`/habits/${h.id}/edit`);
-                    },
-                  },
-                  {
-                    id: 'inspect',
-                    label: 'Inspect stats',
-                    onSelect: () => {
-                      setMenuOpenId(null);
-                      navigate(`/habits/${h.id}`);
-                    },
-                  },
-                  {
-                    id: 'bin',
-                    label: 'Move to Recycle Bin',
-                    danger: true,
-                    dividerBefore: true,
-                    onSelect: () => void trashHabit(h),
-                  },
-                ]}
-              />
-            </Popover>
-          </div>
-        )}
-
-        {skipMenuId === h.id && (
-          <div
-            style={{
-              position: 'absolute',
-              right: 4,
-              top: '100%',
-              zIndex: 'var(--z-popover)' as unknown as number,
-              maxWidth: 260,
-            }}
-          >
-            <Popover open>
-              <div style={{ display: 'grid', gap: 'var(--sp-2)', padding: 'var(--sp-2)' }}>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 'var(--fs-xs)',
-                    fontWeight: 700,
-                  }}
-                >
-                  Skip reason ({h.name})
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)' }}>
-                  {QUICK_SKIP_REASONS.map((r) => (
-                    <Button
-                      key={r.value}
-                      compact
-                      onClick={() => void skipHabit(h, r.value)}
-                    >
-                      {r.label}
-                    </Button>
-                  ))}
-                  <Button
-                    compact
-                    variant="ghost"
-                    onClick={() => setSkipMenuId(null)}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            </Popover>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => setSelectedHabitId(h.id)}
+          className={`today-switch-tile__name ${
+            done || skipped ? 'today-switch-tile__name--done' : ''
+          } ${isSelected ? 'today-switch-tile__name--selected' : ''}`.trim()}
+        >
+          {h.name}
+        </button>
       </m.div>
     );
   };
@@ -1111,19 +655,6 @@ export const TodayScreenV2: React.FC = () => {
               </div>
             )}
 
-            {multiIds.length > 0 && (
-              <Window title={`${multiIds.length} Selected`}>
-                <div style={{ display: 'flex', gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
-                  <Button compact variant="primary" onClick={() => void bulkComplete()}>
-                    Mark done
-                  </Button>
-                  <Button compact onClick={() => setMultiIds([])}>
-                    Clear
-                  </Button>
-                </div>
-              </Window>
-            )}
-
             {scheduled.length === 0 ? (
               <Window title="Quiet Corridor">
                 <EmptyState
@@ -1177,13 +708,7 @@ export const TodayScreenV2: React.FC = () => {
                     }
                   >
                     {isOpen && (
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 'var(--sp-2)',
-                        }}
-                      >
+                      <div className="today-switch-grid">
                         <AnimatePresence initial={false}>
                           {items.map(renderHabitRow)}
                         </AnimatePresence>
