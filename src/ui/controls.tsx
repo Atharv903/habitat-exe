@@ -394,7 +394,7 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
   const safeMax = Math.max(1, max);
   const clamped = Math.max(0, Math.min(safeMax, value));
   const ratio = clamped / safeMax;
-  const angleDeg = Math.round(-42 + ratio * 84);
+  const angleDeg = Math.round(-50 + ratio * 100);
   const done = clamped >= safeMax;
   const nextVal = clamped >= safeMax ? 0 : clamped + 1;
 
@@ -422,15 +422,17 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
       </span>
       <span className="ui-lever__bay" aria-hidden="true">
         <span className="ui-lever__mark">0</span>
-        <span className="ui-lever__arc">
-          <span className="ui-lever__track" />
+        <span className="ui-lever__dial">
+          <span className="ui-lever__tick ui-lever__tick--l" />
+          <span className="ui-lever__tick ui-lever__tick--c" />
+          <span className="ui-lever__tick ui-lever__tick--r" />
           <span
             className="ui-lever__arm"
-            style={{ transform: `rotate(${angleDeg}deg)` }}
+            style={{ transform: `translateX(-50%) rotate(${angleDeg}deg)` }}
           >
             <span className="ui-lever__knob" />
           </span>
-          <span className="ui-lever__pivot" />
+          <span className="ui-lever__hub" />
         </span>
         <span className="ui-lever__mark">{safeMax}</span>
       </span>
