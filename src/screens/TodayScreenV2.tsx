@@ -155,21 +155,26 @@ export const TodayScreenV2: React.FC = () => {
     scheduled.length > 0 ? Math.round((doneCount / scheduled.length) * 100) : 0;
 
   const nextUp = useMemo(() => {
-    const open = scheduled.filter((h) => {
+    const dedicated = scheduled.filter((h) => {
       const st = completions[`${h.id}_${selectedDate}`]?.status;
-      return st !== 'completed' && st !== 'skipped';
+      if (st === 'completed' || st === 'skipped') return false;
+      const hasTimeBlock = Boolean(h.timeBlock && h.timeBlock !== 'anytime');
+      const hasReminder = Array.isArray(h.reminderTimes) && h.reminderTimes.length > 0;
+      const hasCue = Boolean(h.cue && h.cue.trim().length > 0);
+      return hasTimeBlock || hasReminder || hasCue || Boolean(h.pinned);
     });
-    if (open.length === 0) return undefined;
+    if (dedicated.length === 0) return undefined;
     const curBlk = currentBlock();
-    return [...open].sort((a, b) => {
-      const nmtA = statsMap[a.id]?.neverMissTwiceDue ? 0 : 1;
-      const nmtB = statsMap[b.id]?.neverMissTwiceDue ? 0 : 1;
-      if (nmtA !== nmtB) return nmtA - nmtB;
-      const blkA = (a.timeBlock ?? 'anytime') === curBlk ? 0 : 1;
-      const blkB = (b.timeBlock ?? 'anytime') === curBlk ? 0 : 1;
-      return blkA - blkB;
+    return [...dedicated].sort((a, b) => {
+      const blkA = a.timeBlock === curBlk ? 0 : 1;
+      const blkB = b.timeBlock === curBlk ? 0 : 1;
+      if (blkA !== blkB) return blkA - blkB;
+      const remA = a.reminderTimes?.[0] ?? '99:99';
+      const remB = b.reminderTimes?.[0] ?? '99:99';
+      if (remA !== remB) return remA.localeCompare(remB);
+      return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
     })[0];
-  }, [completions, scheduled, selectedDate, statsMap]);
+  }, [completions, scheduled, selectedDate]);
 
   const selectedHabit =
     activeHabits.find((h) => h.id === selectedHabitId) ??
