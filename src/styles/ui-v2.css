@@ -412,102 +412,102 @@
   box-shadow: 0 0 4px var(--switch-led-on);
 }
 
-/* ── Top-Down 2D Rotating Lever Switch (Numeric Habits) ──────────────────── */
+/* ── Vertical Slotted Lever Switch (Numeric Habits) ───────────────────────── */
 .ui-lever__bay {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
   gap: 4px;
   height: 44px;
-  padding: 3px 6px;
-  background: var(--switch-paddle-lo);
+  padding: 3px 8px;
+  background: var(--switch-paddle-bg);
   border: 1px solid var(--switch-screen-border);
+  box-shadow:
+    inset 1px 1px 0 var(--switch-paddle-hi),
+    inset -1px -1px 0 var(--switch-paddle-lo);
 }
 
-.ui-lever__mark {
+.ui-lever__scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
   line-height: 1;
-  color: var(--switch-led-on);
-  flex-shrink: 0;
+  color: var(--switch-plate-text);
+  padding: 1px 0;
 }
 
-.ui-lever__dial {
+.ui-lever__slot-wrap {
   position: relative;
-  width: 36px;
+  width: 24px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-lever__slot {
+  width: 8px;
   height: 36px;
-  border-radius: 50%;
   background: var(--switch-screen-bg);
-  border: 2px solid var(--switch-paddle-hi);
+  border: 1px solid var(--switch-screen-border);
   box-shadow: inset 1px 1px 0 var(--border-dark);
-  flex-shrink: 0;
 }
 
-.ui-lever__tick {
+.ui-lever__handle {
   position: absolute;
-  top: 2px;
   left: 50%;
-  width: 2px;
-  height: 4px;
-  background: var(--switch-led-dim);
-  transform-origin: 50% 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: bottom var(--dur-fast) var(--ease-snap);
+  pointer-events: none;
 }
 
-.ui-lever__tick--l {
-  transform: translateX(-50%) rotate(-50deg);
-}
-
-.ui-lever__tick--c {
-  transform: translateX(-50%) rotate(0deg);
-}
-
-.ui-lever__tick--r {
-  transform: translateX(-50%) rotate(50deg);
-}
-
-.ui-lever__arm {
+.ui-lever__stem {
   position: absolute;
-  bottom: 50%;
-  left: 50%;
   width: 6px;
-  height: 15px;
+  height: 8px;
   background: var(--switch-paddle-bg);
-  border-left: 1px solid var(--switch-paddle-hi);
-  border-right: 1px solid var(--switch-paddle-lo);
-  border-top: 1px solid var(--switch-paddle-hi);
-  transform-origin: 50% 100%;
-  transition: transform var(--dur-fast) var(--ease-snap);
+  border: 1px solid var(--switch-paddle-lo);
+  z-index: 0;
 }
 
 .ui-lever__knob {
-  position: absolute;
-  top: -3px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 10px;
-  height: 5px;
-  background: var(--switch-paddle-bg);
-  border: 1px solid var(--switch-paddle-hi);
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--switch-led-off);
+  border: 1px solid var(--border-dark);
+  box-shadow:
+    inset 2px 2px 0 var(--switch-paddle-hi),
+    inset -1px -2px 0 var(--border-dark);
 }
 
 .ui-lever--on .ui-lever__knob {
   background: var(--switch-led-on);
-  box-shadow: 0 0 4px var(--switch-led-on);
+  box-shadow:
+    inset 2px 2px 0 var(--switch-paddle-hi),
+    0 0 6px var(--switch-led-on);
 }
 
-.ui-lever__hub {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--switch-paddle-bg);
-  border: 2px solid var(--switch-paddle-hi);
-  box-shadow: inset -1px -1px 0 var(--switch-paddle-lo);
-  z-index: 1;
+.ui-lever__ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 3px 0;
+}
+
+.ui-lever__ticks > span {
+  width: 6px;
+  height: 2px;
+  background: var(--switch-paddle-lo);
 }
 
 /* ── Stepper ──────────────────────────────────────────────────────────────── */
@@ -1241,21 +1241,20 @@
 }
 
 [data-theme='amber'] .ui-lever__bay,
-[data-theme='amber'] .ui-lever__dial {
+[data-theme='amber'] .ui-lever__slot {
   background: var(--bg-menu);
   border: 1px solid var(--text-primary);
   box-shadow: none;
 }
 
-[data-theme='amber'] .ui-lever__arm,
-[data-theme='amber'] .ui-lever__knob,
-[data-theme='amber'] .ui-lever__hub {
+[data-theme='amber'] .ui-lever__stem,
+[data-theme='amber'] .ui-lever__knob {
   background: var(--bg-menu);
-  border-color: var(--text-primary);
+  border: 1px solid var(--text-primary);
   box-shadow: none;
 }
 
-[data-theme='amber'] .ui-lever__tick {
+[data-theme='amber'] .ui-lever__ticks > span {
   background: var(--text-primary);
 }
 
@@ -1310,20 +1309,13 @@
   }
 }
 
-/* ── Today Minimal Switch Grid (2-col mobile, 3-col desktop) ──────────────── */
+/* ── Today Minimal Switch Grid (aspect-ratio locked, auto-fill rows) ─────── */
 .today-switch-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-2);
-  padding: 0;
-  justify-items: stretch;
-}
-
-@media (min-width: 640px) {
-  .today-switch-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--sp-2);
-  }
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: var(--sp-3) var(--sp-2);
+  padding: var(--sp-1) 0;
+  justify-items: center;
 }
 
 .today-switch-tile {
@@ -1332,14 +1324,9 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 4px;
+  gap: 5px;
   width: 100%;
   min-width: 0;
-}
-
-.today-switch-tile .ui-rocker {
-  width: 100%;
-  max-width: 168px;
 }
 
 .today-switch-tile__name {

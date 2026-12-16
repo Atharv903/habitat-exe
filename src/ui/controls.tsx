@@ -381,8 +381,8 @@ export interface PixelLeverSwitchProps {
 }
 
 /**
- * Hardware-style 2D rotating lever switch for numeric/count habits (e.g. 0/2 -> 1/2 -> 2/2).
- * Rotates purely in 2D across discrete angles from -42deg (0) to +42deg (max).
+ * Hardware-style vertical slotted lever switch for numeric/count habits (e.g. 0/2 -> 1/2 -> 2/2).
+ * Slides vertically from bottom (0) to top (max) along a recessed channel.
  */
 export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
   value,
@@ -394,7 +394,7 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
   const safeMax = Math.max(1, max);
   const clamped = Math.max(0, Math.min(safeMax, value));
   const ratio = clamped / safeMax;
-  const angleDeg = Math.round(-50 + ratio * 100);
+  const knobBottomPx = Math.round(2 + ratio * 22);
   const done = clamped >= safeMax;
   const nextVal = clamped >= safeMax ? 0 : clamped + 1;
 
@@ -421,20 +421,25 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
         </span>
       </span>
       <span className="ui-lever__bay" aria-hidden="true">
-        <span className="ui-lever__mark">0</span>
-        <span className="ui-lever__dial">
-          <span className="ui-lever__tick ui-lever__tick--l" />
-          <span className="ui-lever__tick ui-lever__tick--c" />
-          <span className="ui-lever__tick ui-lever__tick--r" />
+        <span className="ui-lever__scale">
+          <span>{safeMax}</span>
+          <span>0</span>
+        </span>
+        <span className="ui-lever__slot-wrap">
+          <span className="ui-lever__slot" />
           <span
-            className="ui-lever__arm"
-            style={{ transform: `translateX(-50%) rotate(${angleDeg}deg)` }}
+            className="ui-lever__handle"
+            style={{ bottom: `${knobBottomPx}px` }}
           >
+            <span className="ui-lever__stem" />
             <span className="ui-lever__knob" />
           </span>
-          <span className="ui-lever__hub" />
         </span>
-        <span className="ui-lever__mark">{safeMax}</span>
+        <span className="ui-lever__ticks">
+          <span />
+          <span />
+          <span />
+        </span>
       </span>
     </button>
   );
