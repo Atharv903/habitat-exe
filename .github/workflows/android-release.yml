@@ -4,12 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'src/**'
-      - 'android/**'
-      - 'public/**'
-      - 'package.json'
-      - 'capacitor.config.ts'
     tags:
       - 'v*.*.*'
   workflow_dispatch:
@@ -75,14 +69,18 @@ jobs:
       - name: Build Debug APK
         run: npm run android:apk:debug
 
-      - name: Build Signed Release APK & AAB (when keystore secret is configured)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      - name: Build Signed Release APK & AAB
         env:
           HABITAT_KEYSTORE_PATH: /tmp/habitat-release.keystore
           HABITAT_KEYSTORE_PASSWORD: ${{ secrets.HABITAT_KEYSTORE_PASSWORD }}
           HABITAT_KEY_ALIAS: ${{ secrets.HABITAT_KEY_ALIAS }}
           HABITAT_KEY_PASSWORD: ${{ secrets.HABITAT_KEY_PASSWORD }}
-        run: npm run android:apk:release
+        run: |
+          if [ -f /tmp/habitat-release.keystore ] && [ -n "${HABITAT_KEYSTORE_PASSWORD}" ]; then
+            npm run android:apk:release
+          else
+            echo "Skipping signed release build (keystore secrets not configured)."
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -91,21 +89,24 @@ jobs:
           path: release/*.apk
           retention-days: 14
 
-      - name: Distribute to Firebase App Distribution (OTA Tester App)
-        if: ${{ secrets.FIREBASE_ANDROID_APP_ID != '' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+      - name: Distribute to Firebase App Distribution
         env:
           FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          FIREBASE_TESTER_GROUP: ${{ secrets.FIREBASE_TESTER_GROUP || 'testers' }}
+          FIREBASE_TESTER_GROUP: ${{ secrets.FIREBASE_TESTER_GROUP }}
         run: |
+          if [ -z "${FIREBASE_ANDROID_APP_ID}" ] || [ -z "${FIREBASE_SERVICE_ACCOUNT_JSON}" ]; then
+            echo "Skipping Firebase App Distribution (FIREBASE_ANDROID_APP_ID or FIREBASE_SERVICE_ACCOUNT_JSON not set)."
+            exit 0
+          fi
+          GROUP="${FIREBASE_TESTER_GROUP:-testers}"
           printf '%s' "${FIREBASE_SERVICE_ACCOUNT_JSON}" > /tmp/firebase-sa.json
           export GOOGLE_APPLICATION_CREDENTIALS=/tmp/firebase-sa.json
           APK_PATH=$(ls release/*-release.apk 2>/dev/null | head -n 1 || ls release/*-debug.apk | head -n 1)
           NOTES="$(git log -1 --pretty='%s (%h)')"
-          echo "Distributing ${APK_PATH} to Firebase App Distribution (group: ${FIREBASE_TESTER_GROUP})..."
           npx -y firebase-tools@latest appdistribution:distribute "${APK_PATH}" \
             --app "${FIREBASE_ANDROID_APP_ID}" \
-            --groups "${FIREBASE_TESTER_GROUP}" \
+            --groups "${GROUP}" \
             --release-notes "${NOTES}" \
             --non-interactive
           rm -f /tmp/firebase-sa.json
