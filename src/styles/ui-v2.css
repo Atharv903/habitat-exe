@@ -277,7 +277,7 @@
   padding: 6px;
   flex-shrink: 0;
   background: var(--switch-plate-bg);
-  border: 2px solid var(--switch-plate-border);
+  border: 1px solid var(--switch-plate-border);
   box-shadow:
     inset 1px 1px 0 var(--switch-paddle-hi),
     inset -1px -1px 0 var(--switch-paddle-lo);
@@ -286,6 +286,26 @@
   user-select: none;
   image-rendering: pixelated;
   transition: transform var(--dur-fast) var(--ease-snap);
+}
+
+.ui-rocker--clean {
+  --switch-led-on: var(--switch-led-clean);
+}
+
+.ui-rocker--skipped {
+  opacity: 0.66;
+  background-image: radial-gradient(var(--switch-plate-border) 1px, transparent 0);
+  background-size: 4px 4px;
+}
+
+.ui-rocker__alert {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  background: var(--switch-led-warn);
+  pointer-events: none;
 }
 
 .ui-rocker:hover:not(:disabled) {
@@ -338,6 +358,14 @@
   color: var(--switch-led-off);
 }
 
+.ui-rocker__line--skip {
+  color: var(--switch-led-skip);
+}
+
+.ui-rocker__line--warn {
+  color: var(--switch-led-warn);
+}
+
 .ui-rocker__led {
   width: 4px;
   height: 4px;
@@ -349,12 +377,22 @@
 .ui-rocker__line--on .ui-rocker__led {
   background: var(--switch-led-on);
   opacity: 1;
-  box-shadow: 0 0 5px var(--switch-led-on);
+  box-shadow: 0 0 4px var(--switch-led-on);
 }
 
 .ui-rocker__line--off .ui-rocker__led {
   background: var(--switch-led-off);
   opacity: 0.9;
+}
+
+.ui-rocker__line--skip .ui-rocker__led {
+  background: var(--switch-led-skip);
+  opacity: 0.85;
+}
+
+.ui-rocker__line--warn .ui-rocker__led {
+  background: var(--switch-led-warn);
+  opacity: 1;
 }
 
 .ui-rocker__bay {
@@ -486,6 +524,10 @@
 }
 
 /* ── Vertical Slotted Lever Switch (Numeric Habits) ───────────────────────── */
+.ui-lever {
+  touch-action: none;
+}
+
 .ui-lever__bay {
   display: flex;
   align-items: stretch;
@@ -505,16 +547,16 @@
   flex-direction: column;
   justify-content: space-between;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 400;
-  line-height: 0.9;
+  line-height: 0.95;
   color: var(--switch-plate-text);
-  padding: 1px 0;
+  padding: 2px 0;
 }
 
 .ui-lever__slot-wrap {
   position: relative;
-  width: 24px;
+  width: 26px;
   height: 100%;
   display: flex;
   align-items: center;
@@ -522,7 +564,7 @@
 }
 
 .ui-lever__slot {
-  width: 8px;
+  width: 6px;
   height: 36px;
   background: var(--switch-screen-bg);
   border: 1px solid var(--switch-screen-border);
@@ -541,32 +583,34 @@
 }
 
 .ui-lever__stem {
-  position: absolute;
-  width: 6px;
-  height: 8px;
-  background: var(--switch-paddle-bg);
-  border: 1px solid var(--switch-paddle-lo);
-  z-index: 0;
+  display: none;
 }
 
 .ui-lever__knob {
   position: relative;
   z-index: 1;
-  width: 16px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--switch-led-off);
-  border: 1px solid var(--border-dark);
+  width: 24px;
+  height: 10px;
+  border-radius: 0;
+  background: var(--switch-paddle-bg);
+  border: 1px solid var(--switch-screen-border);
   box-shadow:
-    inset 2px 2px 0 var(--switch-paddle-hi),
-    inset -1px -2px 0 var(--border-dark);
+    inset 1px 1px 0 var(--switch-paddle-hi),
+    inset -1px -1px 0 var(--switch-paddle-lo);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.ui-lever--on .ui-lever__knob {
+.ui-lever__knob::after {
+  content: '';
+  width: 14px;
+  height: 2px;
+  background: var(--switch-paddle-lo);
+}
+
+.ui-lever--on .ui-lever__knob::after {
   background: var(--switch-led-on);
-  box-shadow:
-    inset 2px 2px 0 var(--switch-paddle-hi),
-    0 0 6px var(--switch-led-on);
 }
 
 .ui-lever__ticks {
@@ -574,13 +618,111 @@
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-end;
-  padding: 3px 0;
+  padding: 4px 0;
 }
 
 .ui-lever__ticks > span {
-  width: 6px;
-  height: 2px;
+  width: 5px;
+  height: 1px;
   background: var(--switch-paddle-lo);
+}
+
+/* ── Timer Keycap Module ──────────────────────────────────────────────────── */
+.ui-timer__bay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 2px 6px;
+}
+
+.ui-timer__keycap {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 6px 5px;
+  background: var(--switch-paddle-bg);
+  border: 1px solid var(--switch-screen-border);
+  box-shadow:
+    inset 1px 1px 0 var(--switch-paddle-hi),
+    inset -2px -2px 0 var(--switch-paddle-lo);
+  transition: transform var(--dur-fast) var(--ease-snap);
+}
+
+.ui-timer:active:not(:disabled) .ui-timer__keycap {
+  transform: translateY(1px);
+  box-shadow: inset 1px 1px 0 var(--switch-paddle-lo);
+}
+
+.ui-timer__slit {
+  width: 18px;
+  height: 2px;
+  background: var(--switch-led-dim);
+}
+
+.ui-timer--running .ui-timer__slit {
+  background: var(--switch-led-warn);
+}
+
+.ui-timer--on .ui-timer__slit {
+  background: var(--switch-led-on);
+}
+
+.ui-timer__glyph {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--switch-plate-text);
+  letter-spacing: 0.04em;
+}
+
+/* ── Checklist Pips & Press Bar Module ────────────────────────────────────── */
+.ui-checkswitch__bay {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 6px;
+  height: 44px;
+  padding: 4px 6px 2px;
+}
+
+.ui-checkswitch__pips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.ui-checkswitch__pip {
+  width: 8px;
+  height: 8px;
+  background: var(--switch-screen-bg);
+  border: 1px solid var(--switch-screen-border);
+}
+
+.ui-checkswitch__pip--lit {
+  background: var(--switch-led-on);
+  border-color: var(--switch-screen-border);
+}
+
+.ui-checkswitch__bar {
+  height: 14px;
+  background: var(--switch-paddle-bg);
+  border: 1px solid var(--switch-screen-border);
+  box-shadow:
+    inset 1px 1px 0 var(--switch-paddle-hi),
+    inset -1px -2px 0 var(--switch-paddle-lo);
+}
+
+.ui-checkswitch:active:not(:disabled) .ui-checkswitch__bar {
+  transform: translateY(1px);
+  box-shadow: inset 1px 1px 0 var(--switch-paddle-lo);
 }
 
 /* ── Stepper ──────────────────────────────────────────────────────────────── */
@@ -1301,7 +1443,17 @@
 
 :is([data-theme='amber'], [data-theme='olive']) .ui-rocker {
   box-shadow: none;
-  border: 2px solid var(--text-primary);
+  border: 1px solid var(--text-primary);
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-rocker--skipped {
+  opacity: 0.72;
+  background-image: radial-gradient(var(--text-primary) 1px, transparent 0);
+  background-size: 3px 3px;
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-rocker__alert {
+  background: var(--text-primary);
 }
 
 :is([data-theme='amber'], [data-theme='olive']) .ui-rocker__screen {
@@ -1393,18 +1545,26 @@
   opacity: 0.4;
 }
 
-:is([data-theme='amber'], [data-theme='olive']) .ui-lever__bay,
-:is([data-theme='amber'], [data-theme='olive']) .ui-lever__slot {
+:is([data-theme='amber'], [data-theme='olive']) .ui-lever__bay {
   background: var(--bg-menu);
   border: 1px solid var(--text-primary);
   box-shadow: none;
 }
 
-:is([data-theme='amber'], [data-theme='olive']) .ui-lever__stem,
+:is([data-theme='amber'], [data-theme='olive']) .ui-lever__slot {
+  background: var(--text-primary);
+  border: 1px solid var(--text-primary);
+  box-shadow: none;
+}
+
 :is([data-theme='amber'], [data-theme='olive']) .ui-lever__knob {
   background: var(--bg-menu);
   border: 1px solid var(--text-primary);
   box-shadow: none;
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-lever__knob::after {
+  background: var(--text-primary);
 }
 
 :is([data-theme='amber'], [data-theme='olive']) .ui-lever__ticks > span {
@@ -1414,6 +1574,49 @@
 :is([data-theme='amber'], [data-theme='olive']) .ui-lever--on .ui-lever__knob {
   background: var(--text-primary);
   box-shadow: none;
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-lever--on .ui-lever__knob::after {
+  background: var(--bg-menu);
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-timer__keycap,
+:is([data-theme='amber'], [data-theme='olive']) .ui-checkswitch__bar {
+  background: var(--bg-menu);
+  border: 1px solid var(--text-primary);
+  box-shadow: none;
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-timer__slit {
+  background: var(--text-primary);
+  opacity: 0.35;
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-timer--running .ui-timer__slit {
+  background: var(--text-primary);
+  opacity: 1;
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-timer--on .ui-timer__keycap {
+  background: var(--text-primary);
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-timer--on .ui-timer__slit {
+  background: var(--bg-menu);
+  opacity: 1;
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-timer--on .ui-timer__glyph {
+  color: var(--bg-menu);
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-checkswitch__pip {
+  background: var(--bg-menu);
+  border: 1px solid var(--text-primary);
+}
+
+:is([data-theme='amber'], [data-theme='olive']) .ui-checkswitch__pip--lit {
+  background: var(--text-primary);
 }
 
 :is([data-theme='amber'], [data-theme='olive']) .ui-toast {
@@ -1505,4 +1708,10 @@
 .today-switch-tile__name--selected {
   background: var(--bg-selection);
   color: var(--text-selection);
+}
+
+@media (max-width: 720px) {
+  .today-inspector-dock {
+    display: none;
+  }
 }

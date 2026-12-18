@@ -27,17 +27,20 @@
   --focus-ring: #000000;
   --progress-blue: #000080;
 
-  --switch-plate-bg: #c8cfd8;
-  --switch-plate-border: #808080;
-  --switch-plate-text: #3a4048;
-  --switch-screen-bg: #11161c;
-  --switch-screen-border: #404040;
-  --switch-paddle-bg: #d6dce4;
-  --switch-paddle-hi: #ffffff;
-  --switch-paddle-lo: #7b8490;
-  --switch-led-on: #ff3b30;
-  --switch-led-off: #ff3b30;
-  --switch-led-dim: #5e1d1a;
+  --switch-plate-bg: #c6c8c3;
+  --switch-plate-border: #8c8f8a;
+  --switch-plate-text: #3a3e3c;
+  --switch-screen-bg: #171a1c;
+  --switch-screen-border: #484c4e;
+  --switch-paddle-bg: #d1d3ce;
+  --switch-paddle-hi: #e8e9e4;
+  --switch-paddle-lo: #7f837e;
+  --switch-led-on: #c85c52;
+  --switch-led-off: #9e625b;
+  --switch-led-dim: #494e50;
+  --switch-led-warn: #c49a52;
+  --switch-led-clean: #6b997a;
+  --switch-led-skip: #7d8386;
 }
 
 html[data-theme='teal'] body,
@@ -98,6 +101,9 @@ html[data-theme='teal'] body {
   --switch-led-on: #33ff66;
   --switch-led-off: #33ff66;
   --switch-led-dim: #144d22;
+  --switch-led-warn: #c9b458;
+  --switch-led-clean: #33ff66;
+  --switch-led-skip: #2e6b3d;
 }
 
 [data-theme='fluorescent'] {
@@ -135,7 +141,10 @@ html[data-theme='teal'] body {
   --switch-paddle-bg: #ece9d8;
   --switch-paddle-hi: #fcfbf3;
   --switch-paddle-lo: #92907e;
-  --switch-led-on: #ff4d3a;
-  --switch-led-off: #ff4d3a;
-  --switch-led-dim: #5c221c;
+  --switch-led-on: #c4584c;
+  --switch-led-off: #9c5b53;
+  --switch-led-dim: #4b5256;
+  --switch-led-warn: #b89048;
+  --switch-led-clean: #548768;
+  --switch-led-skip: #757c7a;
 }

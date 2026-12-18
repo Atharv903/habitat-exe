@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { useHabitatStore } from '../store/useHabitatStore';
@@ -27,12 +27,16 @@ const CheckInSheet = lazy(() =>
 
 import {
   Badge,
+  BottomSheet,
   Button,
+  Checkbox,
   EmptyState,
   HeatmapCell,
+  PixelChecklistSwitch,
   PixelLeverSwitch,
   PixelRing,
   PixelRockerSwitch,
+  PixelTimerSwitch,
   ProgressBar,
   SearchField,
   TagChip,
@@ -77,6 +81,7 @@ export const TodayScreenV2: React.FC = () => {
     completions,
     settings,
     pushToast,
+    adjustActiveTimers,
   } = useHabitatStore();
   const effectiveToday = getEffectiveDate(new Date(), settings.rolloverHour);
 
@@ -86,6 +91,8 @@ export const TodayScreenV2: React.FC = () => {
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [checkInTarget, setCheckInTarget] = useState<Habit | null>(null);
+  const [checklistHabitId, setChecklistHabitId] = useState<string | null>(null);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [blockOverrides, setBlockOverrides] = useState<Partial<Record<TimeBlock, boolean>>>({});
   const [pullSyncing, setPullSyncing] = useState(false);
   const [burstMap, setBurstMap] = useState<Record<string, BurstState>>({});
@@ -93,6 +100,9 @@ export const TodayScreenV2: React.FC = () => {
     habitName: string;
     streak: number;
   } | null>(null);
+  const [timersRemaining, setTimersRemaining] = useState<Record<string, number>>({});
+  const [runningTimers, setRunningTimers] = useState<Record<string, boolean>>({});
+  const activeTimerDeltaRef = useRef(0);
 
   const weekDates = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(effectiveToday, i - 6)),
@@ -295,6 +305,110 @@ export const TodayScreenV2: React.FC = () => {
     });
   };
 
+  const toggleChecklistItem = async (h: Habit, itemId: string) => {
+    const id = `${h.id}_${selectedDate}`;
+    const existing = completions[id];
+    const items = h.checklistItems ?? [];
+    const currentChecked = existing?.checkedItemIds ?? [];
+    const nextChecked = currentChecked.includes(itemId)
+      ? currentChecked.filter((x) => x !== itemId)
+      : [...currentChecked, itemId];
+    const allDone = items.length > 0 && nextChecked.length >= items.length;
+    const status = allDone
+      ? 'completed'
+      : nextChecked.length > 0
+        ? 'partial'
+        : 'missed';
+
+    if (allDone && existing?.status !== 'completed') {
+      const prevStats =
+        statsMap[h.id] ??
+        computeHabitStats(h, completions, effectiveToday, settings.weekStartsOn);
+      triggerRowBurst(
+        h,
+        prevStats.currentStreak + 1,
+        undefined,
+        doneCount + 1 >= scheduled.length
+      );
+      trackEvent('check_in', { type: h.type });
+    } else {
+      feedbackOrchestrator.triggerStepperTick(
+        nextChecked.length / Math.max(1, items.length)
+      );
+    }
+
+    await saveCompletion({
+      id,
+      habitId: h.id,
+      date: selectedDate,
+      status,
+      value: nextChecked.length,
+      checkedItemIds: nextChecked,
+      updatedAt: nowEpochMs(),
+    });
+  };
+
+  const activeTimerIds = Object.keys(runningTimers).filter((id) => runningTimers[id]);
+  const activeTimerKey = activeTimerIds.join(',');
+
+  useEffect(() => {
+    const delta = activeTimerIds.length - activeTimerDeltaRef.current;
+    if (delta !== 0) {
+      adjustActiveTimers(delta);
+      activeTimerDeltaRef.current = activeTimerIds.length;
+    }
+  }, [activeTimerIds.length, adjustActiveTimers]);
+
+  useEffect(() => {
+    return () => {
+      if (activeTimerDeltaRef.current > 0) {
+        adjustActiveTimers(-activeTimerDeltaRef.current);
+        activeTimerDeltaRef.current = 0;
+      }
+    };
+  }, [adjustActiveTimers]);
+
+  useEffect(() => {
+    if (!activeTimerKey) return;
+    const interval = window.setInterval(() => {
+      setTimersRemaining((prev) => {
+        const next = { ...prev };
+        for (const id of activeTimerKey.split(',')) {
+          if (!id) continue;
+          const cur = next[id] ?? 0;
+          next[id] = Math.max(0, cur - 1);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [activeTimerKey]);
+
+  useEffect(() => {
+    if (!activeTimerKey) return;
+    for (const id of activeTimerKey.split(',')) {
+      if (!id) continue;
+      if (timersRemaining[id] === 0) {
+        setRunningTimers((r) => ({ ...r, [id]: false }));
+        const habit = activeHabits.find((h) => h.id === id);
+        if (habit && completions[`${habit.id}_${selectedDate}`]?.status !== 'completed') {
+          void completeHabit(habit);
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timersRemaining, activeTimerKey]);
+
+  const toggleTimer = (h: Habit) => {
+    const running = Boolean(runningTimers[h.id]);
+    const defaultSec = Math.max(10, h.target);
+    if (!running && (timersRemaining[h.id] === undefined || timersRemaining[h.id] === 0)) {
+      setTimersRemaining((cur) => ({ ...cur, [h.id]: defaultSec }));
+    }
+    feedbackOrchestrator.triggerStepperTick(running ? 0 : 1);
+    setRunningTimers((cur) => ({ ...cur, [h.id]: !running }));
+  };
+
   const trashHabit = async (h: Habit) => {
     feedbackOrchestrator.triggerTrash('delete');
     await saveHabit(moveHabitToBin(h));
@@ -327,8 +441,17 @@ export const TodayScreenV2: React.FC = () => {
     const comp = completions[`${h.id}_${selectedDate}`];
     const done = comp?.status === 'completed';
     const skipped = comp?.status === 'skipped';
+    const isQuit = Boolean(h.isQuit);
+    const st =
+      statsMap[h.id] ??
+      computeHabitStats(h, completions, effectiveToday, settings.weekStartsOn);
+    const isComeback = Boolean(st.neverMissTwiceDue && !done && !skipped);
     const burst = burstMap[h.id];
     const isSelected = selectedHabit?.id === h.id;
+    const totalSec = Math.max(10, h.target);
+    const remSec = timersRemaining[h.id] ?? totalSec;
+    const isTimerRunning = Boolean(runningTimers[h.id]);
+    const clItems = h.checklistItems ?? [];
 
     return (
       <m.div
@@ -352,18 +475,52 @@ export const TodayScreenV2: React.FC = () => {
             value={comp?.value ?? 0}
             max={h.target}
             label={h.name}
+            skipped={skipped}
+            alert={isComeback}
             onChange={(nextVal, cx) => void stepHabit(h, nextVal, cx)}
+          />
+        ) : h.type === 'timer' ? (
+          <PixelTimerSwitch
+            remainingSeconds={remSec}
+            totalSeconds={totalSec}
+            running={isTimerRunning}
+            done={done}
+            skipped={skipped}
+            alert={isComeback}
+            label={h.name}
+            onToggleRun={() => toggleTimer(h)}
+            onComplete={(cx) => void completeHabit(h, cx)}
+          />
+        ) : h.type === 'checklist' && clItems.length > 0 ? (
+          <PixelChecklistSwitch
+            checkedCount={comp?.checkedItemIds?.length ?? 0}
+            totalCount={clItems.length}
+            done={done}
+            skipped={skipped}
+            alert={isComeback}
+            label={h.name}
+            onPress={() => setChecklistHabitId(h.id)}
           />
         ) : (
           <PixelRockerSwitch
             checked={done}
+            skipped={skipped}
+            alert={isComeback}
+            tone={isQuit ? 'clean' : 'default'}
+            onLabel={isQuit ? 'CLEAN' : 'ON'}
+            offLabel={isQuit ? 'SLIP' : 'OFF'}
             label={`${done ? 'Uncheck' : 'Check'} ${h.name}`}
             onToggle={(cx) => void completeHabit(h, cx)}
           />
         )}
         <button
           type="button"
-          onClick={() => setSelectedHabitId(h.id)}
+          onClick={() => {
+            setSelectedHabitId(h.id);
+            if (typeof window !== 'undefined' && window.innerWidth <= 720) {
+              setMobileInspectorOpen(true);
+            }
+          }}
           className={`today-switch-tile__name ${
             done || skipped ? 'today-switch-tile__name--done' : ''
           } ${isSelected ? 'today-switch-tile__name--selected' : ''}`.trim()}
@@ -391,6 +548,204 @@ export const TodayScreenV2: React.FC = () => {
   const selectedDayCompletion = selectedHabit
     ? completions[`${selectedHabit.id}_${selectedDate}`]
     : undefined;
+  const checklistHabit = checklistHabitId
+    ? activeHabits.find((h) => h.id === checklistHabitId) ?? null
+    : null;
+  const checklistComp = checklistHabit
+    ? completions[`${checklistHabit.id}_${selectedDate}`]
+    : undefined;
+
+  const renderInspectorBody = (
+    habit: Habit,
+    stats: HabitStreakStats | null,
+    dayComp: typeof selectedDayCompletion,
+    includeEditBtn = false
+  ) => (
+    <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
+      {habit.description && (
+        <div
+          style={{
+            fontFamily: 'var(--font-ui)',
+            fontSize: 'var(--fs-sm)',
+            color: 'var(--text-secondary)',
+            background: 'var(--bg-well)',
+            padding: 'var(--sp-2)',
+          }}
+        >
+          {habit.description}
+        </div>
+      )}
+
+      {stats && (
+        <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+          <div
+            style={{
+              display: 'flex',
+              gap: 'var(--sp-2)',
+              flexWrap: 'wrap',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 'var(--fs-xs)',
+            }}
+          >
+            <Badge tone="accent">Strength {stats.habitStrength}%</Badge>
+            <Badge>Current {stats.currentStreak}d</Badge>
+            <Badge>Best {stats.longestStreak}d</Badge>
+            <Badge>{stats.completionRate}% rate</Badge>
+            <Badge>Vol {stats.totalVolume}</Badge>
+            {stats.neverMissTwiceDue && <Badge tone="accent">Comeback due</Badge>}
+          </div>
+          <ProgressBar
+            value={stats.habitStrength}
+            max={100}
+            segments={10}
+            label="Habit strength"
+          />
+        </div>
+      )}
+
+      {habit.cue && (
+        <div
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: 'var(--fs-xs)',
+            color: 'var(--text-secondary)',
+            background: 'var(--bg-well)',
+            padding: 'var(--sp-2)',
+          }}
+        >
+          stacking cue: after {habit.cue}
+        </div>
+      )}
+
+      {habit.elasticTiers && (
+        <div
+          style={{
+            display: 'flex',
+            gap: 'var(--sp-1)',
+            flexWrap: 'wrap',
+            fontFamily: 'var(--font-mono)',
+            fontSize: 'var(--fs-xs)',
+          }}
+        >
+          {habit.elasticTiers.mini && <Badge>Mini: {habit.elasticTiers.mini}</Badge>}
+          {habit.elasticTiers.normal && <Badge>Full: {habit.elasticTiers.normal}</Badge>}
+          {habit.elasticTiers.elite && <Badge>Elite: {habit.elasticTiers.elite}</Badge>}
+        </div>
+      )}
+
+      {(dayComp?.note || dayComp?.mood) && (
+        <div
+          style={{
+            fontFamily: 'var(--font-ui)',
+            fontSize: 'var(--fs-xs)',
+            background: 'var(--bg-well)',
+            padding: 'var(--sp-2)',
+          }}
+        >
+          {dayComp.mood && `[${dayComp.mood}] `}
+          {dayComp.note}
+        </div>
+      )}
+
+      <div
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: 'var(--fs-xs)',
+          color: 'var(--text-muted)',
+        }}
+      >
+        28-Day Mini Heatmap (dashed = untracked)
+      </div>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, minmax(18px, 30px))',
+          gap: 'var(--sp-1)',
+          maxWidth: 246,
+        }}
+      >
+        {miniDays.map((d, idx) => {
+          const untracked = d < habit.startDate;
+          const c = completions[`${habit.id}_${d}`];
+          const level = untracked
+            ? 'untracked'
+            : c?.status === 'completed'
+              ? 4
+              : c?.status === 'partial'
+                ? 2
+                : 0;
+          const delaySec = computeStaggerDelayMs(idx % 7, 7, 220) / 1000;
+          return (
+            <m.div
+              key={`${habit.id}-${d}`}
+              initial={
+                settings.reduceMotion
+                  ? { opacity: 0.5 }
+                  : { opacity: 0, scale: 0.78 }
+              }
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.14, delay: delaySec }}
+            >
+              <HeatmapCell
+                level={level}
+                label={`${d}: ${untracked ? 'untracked' : c?.status ?? 'none'}`}
+              />
+            </m.div>
+          );
+        })}
+      </div>
+
+      <div style={{ display: 'flex', gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
+        <Button
+          compact
+          variant="primary"
+          onClick={(e) => void completeHabit(habit, e.clientX)}
+        >
+          Toggle done
+        </Button>
+        <Button
+          compact
+          onClick={() => {
+            setMobileInspectorOpen(false);
+            setCheckInTarget(habit);
+          }}
+        >
+          Log note / mood
+        </Button>
+        {includeEditBtn && (
+          <Button
+            compact
+            onClick={() => {
+              setMobileInspectorOpen(false);
+              navigate(`/habits/${habit.id}/edit`);
+            }}
+          >
+            Edit
+          </Button>
+        )}
+        <Button
+          compact
+          onClick={() => {
+            setMobileInspectorOpen(false);
+            navigate(`/habits/${habit.id}`);
+          }}
+        >
+          Full stats
+        </Button>
+        <Button
+          compact
+          variant="danger"
+          onClick={() => {
+            setMobileInspectorOpen(false);
+            void trashHabit(habit);
+          }}
+        >
+          Move to bin
+        </Button>
+      </div>
+    </div>
+  );
 
   return (
     <PullToSyncWrapper syncing={pullSyncing} onRefresh={handlePullSync}>
@@ -727,193 +1082,69 @@ export const TodayScreenV2: React.FC = () => {
 
           {/* Docked Habit Inspector Panel */}
           {selectedHabit && (
-            <Window
-              title={`Inspector — ${selectedHabit.name}`}
-              headerRight={
-                <Button
-                  compact
-                  onClick={() => navigate(`/habits/${selectedHabit.id}/edit`)}
-                >
-                  Edit
-                </Button>
-              }
-            >
-              <div style={{ display: 'grid', gap: 'var(--sp-3)' }}>
-                {selectedHabit.description && (
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-ui)',
-                      fontSize: 'var(--fs-sm)',
-                      color: 'var(--text-secondary)',
-                      background: 'var(--bg-well)',
-                      padding: 'var(--sp-2)',
-                    }}
-                  >
-                    {selectedHabit.description}
-                  </div>
-                )}
-
-                {selectedStats && (
-                  <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: 'var(--sp-2)',
-                        flexWrap: 'wrap',
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 'var(--fs-xs)',
-                      }}
-                    >
-                      <Badge tone="accent">Strength {selectedStats.habitStrength}%</Badge>
-                      <Badge>Current {selectedStats.currentStreak}d</Badge>
-                      <Badge>Best {selectedStats.longestStreak}d</Badge>
-                      <Badge>{selectedStats.completionRate}% rate</Badge>
-                      <Badge>Vol {selectedStats.totalVolume}</Badge>
-                      {selectedStats.neverMissTwiceDue && (
-                        <Badge tone="accent">Comeback due</Badge>
-                      )}
-                    </div>
-                    <ProgressBar
-                      value={selectedStats.habitStrength}
-                      max={100}
-                      segments={10}
-                      label="Habit strength"
-                    />
-                  </div>
-                )}
-
-                {selectedHabit.cue && (
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 'var(--fs-xs)',
-                      color: 'var(--text-secondary)',
-                      background: 'var(--bg-well)',
-                      padding: 'var(--sp-2)',
-                    }}
-                  >
-                    stacking cue: after {selectedHabit.cue}
-                  </div>
-                )}
-
-                {selectedHabit.elasticTiers && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: 'var(--sp-1)',
-                      flexWrap: 'wrap',
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 'var(--fs-xs)',
-                    }}
-                  >
-                    {selectedHabit.elasticTiers.mini && (
-                      <Badge>Mini: {selectedHabit.elasticTiers.mini}</Badge>
-                    )}
-                    {selectedHabit.elasticTiers.normal && (
-                      <Badge>Full: {selectedHabit.elasticTiers.normal}</Badge>
-                    )}
-                    {selectedHabit.elasticTiers.elite && (
-                      <Badge>Elite: {selectedHabit.elasticTiers.elite}</Badge>
-                    )}
-                  </div>
-                )}
-
-                {(selectedDayCompletion?.note || selectedDayCompletion?.mood) && (
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-ui)',
-                      fontSize: 'var(--fs-xs)',
-                      background: 'var(--bg-well)',
-                      padding: 'var(--sp-2)',
-                    }}
-                  >
-                    {selectedDayCompletion.mood && `[${selectedDayCompletion.mood}] `}
-                    {selectedDayCompletion.note}
-                  </div>
-                )}
-
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 'var(--fs-xs)',
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  28-Day Mini Heatmap (dashed = untracked)
-                </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(7, minmax(18px, 30px))',
-                    gap: 'var(--sp-1)',
-                    maxWidth: 246,
-                  }}
-                >
-                  {miniDays.map((d, idx) => {
-                    const untracked = d < selectedHabit.startDate;
-                    const c = completions[`${selectedHabit.id}_${d}`];
-                    const level = untracked
-                      ? 'untracked'
-                      : c?.status === 'completed'
-                        ? 4
-                        : c?.status === 'partial'
-                          ? 2
-                          : 0;
-                    const delaySec =
-                      computeStaggerDelayMs(idx % 7, 7, 220) / 1000;
-                    return (
-                      <m.div
-                        key={`${selectedHabit.id}-${d}`}
-                        initial={
-                          settings.reduceMotion
-                            ? { opacity: 0.5 }
-                            : { opacity: 0, scale: 0.78 }
-                        }
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.14, delay: delaySec }}
-                      >
-                        <HeatmapCell
-                          level={level}
-                          label={`${d}: ${untracked ? 'untracked' : c?.status ?? 'none'}`}
-                        />
-                      </m.div>
-                    );
-                  })}
-                </div>
-
-                <div style={{ display: 'flex', gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
+            <div className="today-inspector-dock">
+              <Window
+                title={`Inspector — ${selectedHabit.name}`}
+                headerRight={
                   <Button
                     compact
-                    variant="primary"
-                    onClick={(e) => void completeHabit(selectedHabit, e.clientX)}
+                    onClick={() => navigate(`/habits/${selectedHabit.id}/edit`)}
                   >
-                    Toggle done
+                    Edit
                   </Button>
-                  <Button
-                    compact
-                    onClick={() => setCheckInTarget(selectedHabit)}
-                  >
-                    Log note / mood
-                  </Button>
-                  <Button
-                    compact
-                    onClick={() => navigate(`/habits/${selectedHabit.id}`)}
-                  >
-                    Full stats
-                  </Button>
-                  <Button
-                    compact
-                    variant="danger"
-                    onClick={() => void trashHabit(selectedHabit)}
-                  >
-                    Move to bin
-                  </Button>
-                </div>
-              </div>
-            </Window>
+                }
+              >
+                {renderInspectorBody(selectedHabit, selectedStats, selectedDayCompletion)}
+              </Window>
+            </div>
           )}
         </div>
+
+        <BottomSheet
+          open={mobileInspectorOpen && Boolean(selectedHabit)}
+          title={selectedHabit ? `Inspector — ${selectedHabit.name}` : 'Inspector'}
+          onClose={() => setMobileInspectorOpen(false)}
+        >
+          {selectedHabit &&
+            renderInspectorBody(selectedHabit, selectedStats, selectedDayCompletion, true)}
+        </BottomSheet>
+
+        <BottomSheet
+          open={Boolean(checklistHabit)}
+          title={checklistHabit ? `${checklistHabit.name} — Steps` : 'Checklist'}
+          onClose={() => setChecklistHabitId(null)}
+        >
+          {checklistHabit && (
+            <div style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+              {(checklistHabit.checklistItems ?? []).map((item) => {
+                const isChecked = (checklistComp?.checkedItemIds ?? []).includes(item.id);
+                return (
+                  <Checkbox
+                    key={item.id}
+                    checked={isChecked}
+                    label={item.label}
+                    onChange={() => void toggleChecklistItem(checklistHabit, item.id)}
+                  />
+                );
+              })}
+              <div style={{ display: 'flex', gap: 'var(--sp-2)', justifyContent: 'flex-end', marginTop: 'var(--sp-2)' }}>
+                <Button
+                  compact
+                  variant="primary"
+                  onClick={(e) => {
+                    void completeHabit(checklistHabit, e.clientX);
+                    setChecklistHabitId(null);
+                  }}
+                >
+                  {checklistComp?.status === 'completed' ? 'Clear' : 'Complete All'}
+                </Button>
+                <Button compact onClick={() => setChecklistHabitId(null)}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </BottomSheet>
 
         <Suspense fallback={null}>
           <CheckInSheet

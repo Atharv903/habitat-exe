@@ -57,6 +57,9 @@
   --switch-led-on: var(--lcd-base);
   --switch-led-off: var(--lcd-base);
   --switch-led-dim: var(--lcd-ink-dim);
+  --switch-led-warn: var(--lcd-base);
+  --switch-led-clean: var(--lcd-base);
+  --switch-led-skip: var(--lcd-ink-dim);
 }
 
 [data-theme='olive'] {
@@ -116,6 +119,9 @@
   --switch-led-on: var(--lcd-base);
   --switch-led-off: var(--lcd-base);
   --switch-led-dim: var(--lcd-ink-dim);
+  --switch-led-warn: var(--lcd-base);
+  --switch-led-clean: var(--lcd-base);
+  --switch-led-skip: var(--lcd-ink-dim);
 }
 
 /* Chunky bitmap typography & crisp non-smoothed rendering */
