@@ -37,32 +37,42 @@ html[data-keyboard='open'] .amber-softkey-bar {
   display: none !important;
 }
 
-/* Chunky retro scrollbars */
+/* Clean, uniform scrollbars (hidden on mobile/touch for clean screen edges) */
 * {
-  scrollbar-width: auto;
-  scrollbar-color: var(--bg-window) var(--bg-well);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-shadow) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 14px;
-  height: 14px;
+  width: 6px;
+  height: 6px;
 }
 
 *::-webkit-scrollbar-track {
-  background: var(--bg-well);
-  box-shadow: inset 1px 1px 0 var(--border-shadow);
+  background: transparent;
 }
 
 *::-webkit-scrollbar-thumb {
-  background: var(--bg-window);
-  box-shadow: var(--bevel-outset);
+  background: var(--border-shadow);
+  border-radius: 0;
 }
 
 *::-webkit-scrollbar-button {
-  background: var(--bg-window);
-  box-shadow: var(--bevel-outset);
-  height: 14px;
-  width: 14px;
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
 
 /* Dotted focus outline for keyboard accessibility */
