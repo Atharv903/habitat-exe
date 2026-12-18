@@ -211,6 +211,8 @@ export const UserSettingsSchema = z
     defragHeatmap: z.boolean().optional(),
     hideCompletedToday: z.boolean().optional(),
     lowEnergyMode: z.boolean().optional(),
+    originIslandEnabled: z.boolean().optional(),
+    originIslandOverlayEnabled: z.boolean().optional(),
     profile: UserProfileSchema.optional(),
     social: UserSocialStateSchema.optional(),
     weekStartsOn: z.union([z.literal(0), z.literal(1)]),

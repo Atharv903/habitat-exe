@@ -37,6 +37,11 @@ import {
   startReminderEngine,
   syncNativeHabitReminders,
 } from './lib/notifications';
+import {
+  registerOriginIslandActionListener,
+  syncOriginIslandState,
+  triggerOriginIslandReminder,
+} from './lib/originIsland';
 import { Dialog } from './components/retro/Dialog';
 import { RetroButton } from './components/retro/RetroButton';
 import { LoadingDialog } from './components/retro/LoadingDialog';
@@ -534,6 +539,16 @@ const AppShell: React.FC = () => {
     void syncNativeHabitReminders(habits);
   }, [userUid, habits]);
 
+  // Register Android 16 Origin Island action listener & keep live status synced
+  useEffect(() => {
+    registerOriginIslandActionListener();
+  }, []);
+
+  useEffect(() => {
+    if (!userUid) return;
+    void syncOriginIslandState(habits, completions, settings);
+  }, [userUid, habits, completions, settings]);
+
   // Subtle room-tone shift when moving through doorways / routes
   useEffect(() => {
     soundEngine.shiftRoomTone(location.pathname);
@@ -661,6 +676,13 @@ const AppShell: React.FC = () => {
           body: `scheduled: ${habit.name.toLowerCase()}.`,
           kind: 'reminder',
         });
+        const stNow = useHabitatStore.getState();
+        const todayKey = getEffectiveDate(new Date(), stNow.settings.rolloverHour);
+        void triggerOriginIslandReminder(
+          habit,
+          stNow.completions[`${habit.id}_${todayKey}`],
+          stNow.settings
+        );
         if (isLcdTheme(settings.theme)) {
           if (Math.random() < 0.25) {
             soundEngine.play('amber_gsm_buzz', { skipHaptic: true });

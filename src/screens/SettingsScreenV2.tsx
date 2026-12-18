@@ -4,6 +4,11 @@ import { useHabitatStore } from '../store/useHabitatStore';
 import { deleteAccountAndAllData } from '../lib/firebase';
 import { exportAsCSV, exportAsJSON, importFromJSON } from '../lib/exportImport';
 import { clearPreviewStoreFromLocal, resetLocalSyncCache, saveSettings } from '../lib/sync';
+import {
+  openOriginIslandNotificationSettings,
+  openOriginIslandOverlaySettings,
+  previewOriginIslandCapsule,
+} from '../lib/originIsland';
 import { getFeatureFlag, setFeatureFlag } from '../shared/config/featureFlags';
 import type { GlitchIntensity, LensPreset, ThemeVariant } from '../types/habitat';
 import {
@@ -355,6 +360,70 @@ export const SettingsScreenV2: React.FC = () => {
               value={settings.timeFormat}
               onChange={(timeFormat) => void saveSettings({ timeFormat })}
             />
+
+            <div
+              style={{
+                borderTop: '1px solid var(--border-shadow)',
+                paddingTop: 'var(--sp-2)',
+                display: 'grid',
+                gap: 'var(--sp-2)',
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 'var(--fs-xs)',
+                  fontWeight: 700,
+                }}
+              >
+                Origin Island &amp; Live Capsule (Android 16)
+              </span>
+              <Toggle
+                checked={settings.originIslandEnabled !== false}
+                onChange={(originIslandEnabled) =>
+                  void saveSettings({ originIslandEnabled })
+                }
+                label="Live daily progress in Origin Island"
+              />
+              <Toggle
+                checked={settings.originIslandOverlayEnabled !== false}
+                onChange={(originIslandOverlayEnabled) =>
+                  void saveSettings({ originIslandOverlayEnabled })
+                }
+                label="Theme-matched pop-down reminder switch (4.5s auto-tuck)"
+              />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)' }}>
+                <Button
+                  compact
+                  onClick={() => void openOriginIslandNotificationSettings()}
+                >
+                  Origin Island Settings
+                </Button>
+                <Button
+                  compact
+                  onClick={() => void openOriginIslandOverlaySettings()}
+                >
+                  Overlay Permission
+                </Button>
+                <Button
+                  compact
+                  variant="primary"
+                  onClick={() =>
+                    void previewOriginIslandCapsule('boolean', settings.theme)
+                  }
+                >
+                  Test Rocker Pop-Down
+                </Button>
+                <Button
+                  compact
+                  onClick={() =>
+                    void previewOriginIslandCapsule('count', settings.theme)
+                  }
+                >
+                  Test +1 Counter
+                </Button>
+              </div>
+            </div>
           </div>
         )}
 

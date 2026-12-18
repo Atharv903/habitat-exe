@@ -246,6 +246,8 @@ export interface UserSettings {
   defragHeatmap?: boolean;
   hideCompletedToday?: boolean;
   lowEnergyMode?: boolean;
+  originIslandEnabled?: boolean;
+  originIslandOverlayEnabled?: boolean;
   profile?: UserProfile;
   social?: UserSocialState;
   weekStartsOn: 0 | 1; // 0 = Sun, 1 = Mon

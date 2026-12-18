@@ -199,6 +199,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   density: 'comfortable',
   hideCompletedToday: false,
   lowEnergyMode: false,
+  originIslandEnabled: true,
+  originIslandOverlayEnabled: true,
   weekStartsOn: 1,
   rolloverHour: 4,
   timeFormat: '12h',
