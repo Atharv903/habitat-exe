@@ -4,7 +4,12 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Keyboard } from '@capacitor/keyboard';
 import { soundEngine } from './audio/SoundEngine';
-import { registerNativeNotificationActionHandlers } from './notifications';
+import {
+  flushPendingNotificationActions,
+  registerNativeNotificationActionHandlers,
+  syncNativeHabitReminders,
+} from './notifications';
+import { drainOriginIslandPendingActions } from './originIsland';
 import { useHabitatStore } from '../store/useHabitatStore';
 
 let nativeInitialized = false;
@@ -24,7 +29,7 @@ export function initNativePlatform(): void {
   void SplashScreen.hide({ fadeOutDuration: 220 }).catch(() => {});
   registerNativeNotificationActionHandlers();
 
-  void CapApp.addListener('appUrlOpen', ({ url }) => {
+  const handleDeepLinkUrl = (url: string) => {
     try {
       const parsed = new URL(url);
       if (parsed.protocol !== 'habitat:') return;
@@ -35,6 +40,16 @@ export function initNativePlatform(): void {
     } catch {
       // Ignore malformed deep links
     }
+  };
+
+  void CapApp.getLaunchUrl()
+    .then((res) => {
+      if (res?.url) handleDeepLinkUrl(res.url);
+    })
+    .catch(() => {});
+
+  void CapApp.addListener('appUrlOpen', ({ url }) => {
+    handleDeepLinkUrl(url);
   }).catch(() => {});
 
   void Keyboard.addListener('keyboardWillShow', () => {
@@ -48,6 +63,12 @@ export function initNativePlatform(): void {
   void CapApp.addListener('appStateChange', ({ isActive }) => {
     if (isActive) {
       soundEngine.resumeFromBackground();
+      const st = useHabitatStore.getState();
+      if (st.initialSyncReady && st.user) {
+        void drainOriginIslandPendingActions();
+        void flushPendingNotificationActions();
+        void syncNativeHabitReminders(st.habits);
+      }
     } else {
       soundEngine.pauseForBackground();
     }

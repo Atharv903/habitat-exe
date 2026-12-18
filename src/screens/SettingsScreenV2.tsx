@@ -1,13 +1,21 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHabitatStore } from '../store/useHabitatStore';
 import { deleteAccountAndAllData } from '../lib/firebase';
 import { exportAsCSV, exportAsJSON, importFromJSON } from '../lib/exportImport';
 import { clearPreviewStoreFromLocal, resetLocalSyncCache, saveSettings } from '../lib/sync';
 import {
+  getEffectiveNotificationPermission,
+  getNativeExactAlarmState,
+  openNativeExactAlarmSettings,
+  requestReminderPermission,
+} from '../lib/notifications';
+import {
+  getOriginIslandStatus,
   openOriginIslandNotificationSettings,
   openOriginIslandOverlaySettings,
   previewOriginIslandCapsule,
+  type OriginIslandStatus,
 } from '../lib/originIsland';
 import { getFeatureFlag, setFeatureFlag } from '../shared/config/featureFlags';
 import type { GlitchIntensity, LensPreset, ThemeVariant } from '../types/habitat';
@@ -55,7 +63,17 @@ export const SettingsScreenV2: React.FC = () => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<string>('default');
+  const [exactAlarmState, setExactAlarmState] = useState<string>('unsupported');
+  const [islandStatus, setIslandStatus] = useState<OriginIslandStatus | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (active !== 'schedule') return;
+    void getEffectiveNotificationPermission().then(setNotifPerm);
+    void getNativeExactAlarmState().then(setExactAlarmState);
+    void getOriginIslandStatus().then(setIslandStatus);
+  }, [active]);
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -392,7 +410,43 @@ export const SettingsScreenV2: React.FC = () => {
                 }
                 label="Theme-matched pop-down reminder switch (4.5s auto-tuck)"
               />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-1)', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-xs)' }}>
+                <Badge tone={notifPerm === 'granted' ? 'accent' : undefined}>
+                  Notifications: {notifPerm}
+                </Badge>
+                {islandStatus && (
+                  <>
+                    <Badge tone={islandStatus.canDrawOverlays ? 'accent' : undefined}>
+                      Overlay: {islandStatus.canDrawOverlays ? 'ON' : 'OFF'}
+                    </Badge>
+                    <Badge tone={islandStatus.canPostPromoted ? 'accent' : undefined}>
+                      Origin Island API {islandStatus.androidApi}: {islandStatus.canPostPromoted ? 'READY' : 'CHECK'}
+                    </Badge>
+                  </>
+                )}
+              </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)' }}>
+                {notifPerm !== 'granted' && (
+                  <Button
+                    compact
+                    variant="primary"
+                    onClick={async () => {
+                      const res = await requestReminderPermission();
+                      setNotifPerm(res.permission);
+                      void getOriginIslandStatus().then(setIslandStatus);
+                    }}
+                  >
+                    Allow Notifications
+                  </Button>
+                )}
+                {exactAlarmState === 'denied' && (
+                  <Button
+                    compact
+                    onClick={() => void openNativeExactAlarmSettings()}
+                  >
+                    Allow Exact Alarms
+                  </Button>
+                )}
                 <Button
                   compact
                   onClick={() => void openOriginIslandNotificationSettings()}

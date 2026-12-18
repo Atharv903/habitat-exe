@@ -244,6 +244,38 @@ function createGoogleProvider(): GoogleAuthProvider {
   return provider;
 }
 
+async function nativeGoogleSignInWithFallback() {
+  try {
+    return await FirebaseAuthentication.signInWithGoogle({
+      skipNativeAuth: true,
+    });
+  } catch (nativeErr: unknown) {
+    const msg = nativeErr instanceof Error ? nativeErr.message : String(nativeErr);
+    if (/not implemented|not installed/i.test(msg)) {
+      throw new Error(
+        'Native Firebase Auth could not initialize because android/app/google-services.json was missing when this APK was built.',
+        { cause: nativeErr }
+      );
+    }
+    if (/no credentials available|NoCredentialException|credential/i.test(msg)) {
+      // Fallback to legacy GoogleSignInClient when Credential Manager finds no saved credentials
+      try {
+        return await FirebaseAuthentication.signInWithGoogle({
+          skipNativeAuth: true,
+          useCredentialManager: false,
+        });
+      } catch (legacyErr: unknown) {
+        const legacyMsg = legacyErr instanceof Error ? legacyErr.message : String(legacyErr);
+        throw new Error(
+          `Google Sign-In failed (${legacyMsg}). Ensure a Google account is signed in on this phone and this build's SHA-1 fingerprint is registered in Firebase Console.`,
+          { cause: legacyErr }
+        );
+      }
+    }
+    throw nativeErr;
+  }
+}
+
 /**
  * Signs in with Google using signInWithPopup first (even on mobile Safari/Chrome,
  * avoiding cross-origin redirect cookie partitioning on third-party hosts),
@@ -261,20 +293,7 @@ export async function signInWithGoogle(): Promise<User | null> {
         'Internet connection required for your first Google Sign-In. Once signed in, the app works offline.'
       );
     }
-    let result;
-    try {
-      result = await FirebaseAuthentication.signInWithGoogle({
-        skipNativeAuth: true,
-      });
-    } catch (nativeErr: unknown) {
-      const msg = nativeErr instanceof Error ? nativeErr.message : String(nativeErr);
-      if (/not implemented|not installed/i.test(msg)) {
-        throw new Error(
-          'Native Firebase Auth could not initialize because android/app/google-services.json was missing when this APK was built. Add google-services.json from Firebase Console and rebuild.'
-        );
-      }
-      throw nativeErr;
-    }
+    const result = await nativeGoogleSignInWithFallback();
     const idToken = result.credential?.idToken;
     if (!idToken) {
       throw new Error(
@@ -372,12 +391,10 @@ export async function deleteAccountAndAllData(uid: string): Promise<void> {
     const code = (err as { code?: string })?.code ?? '';
     if (code === 'auth/requires-recent-login') {
       if (Capacitor.isNativePlatform()) {
-        const res = await FirebaseAuthentication.signInWithGoogle({
-          skipNativeAuth: true,
-        });
+        const res = await nativeGoogleSignInWithFallback();
         const idToken = res.credential?.idToken;
         if (!idToken) {
-          throw new Error('Re-authentication failed: missing Google ID token.');
+          throw new Error('Re-authentication failed: missing Google ID token.', { cause: err });
         }
         await reauthenticateWithCredential(
           currentUser,

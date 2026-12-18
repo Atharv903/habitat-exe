@@ -9,6 +9,7 @@ import type { Completion, Habit, ThemeVariant, UserSettings } from '../types/hab
 export interface OriginIslandStatus {
   androidApi: number;
   supportsLiveUpdates: boolean;
+  notificationsEnabled: boolean;
   canPostPromoted: boolean;
   canDrawOverlays: boolean;
 }
@@ -117,14 +118,20 @@ export function registerOriginIslandActionListener(): void {
   void OriginIsland.addListener('islandAction', (event) => {
     void applyIslandAction(event);
   }).catch(() => {});
+}
 
-  void OriginIsland.drainPendingActions()
-    .then(async (res) => {
-      for (const act of res.actions ?? []) {
-        await applyIslandAction(act);
-      }
-    })
-    .catch(() => {});
+export async function drainOriginIslandPendingActions(): Promise<void> {
+  if (!isNativeAndroid()) return;
+  const store = useHabitatStore.getState();
+  if (!store.initialSyncReady || !store.user) return;
+  try {
+    const res = await OriginIsland.drainPendingActions();
+    for (const act of res.actions ?? []) {
+      await applyIslandAction(act);
+    }
+  } catch {
+    // Non-fatal
+  }
 }
 
 export async function getOriginIslandStatus(): Promise<OriginIslandStatus | null> {
@@ -163,7 +170,12 @@ export async function syncOriginIslandState(
   const enabled = settings.originIslandEnabled !== false;
   const today = getEffectiveDate(new Date(), settings.rolloverHour);
   const scheduled = habits.filter(
-    (h) => !h.archived && !h.trashedAt && !h.deletedAt && isHabitScheduledOnDate(h, today)
+    (h) =>
+      !h.archived &&
+      !h.trashedAt &&
+      !h.deletedAt &&
+      !(h.pausedUntil && h.pausedUntil >= today) &&
+      isHabitScheduledOnDate(h, today)
   );
   const doneCount = scheduled.filter(
     (h) => completions[`${h.id}_${today}`]?.status === 'completed'

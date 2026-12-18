@@ -12,6 +12,15 @@ export const HABITAT_MILESTONE_CHANNEL_ID = 'habitat_milestones';
 export const HABITAT_REMINDER_ACTION_TYPE = 'HABITAT_REMINDER_ACTIONS';
 let channelCreated = false;
 let actionHandlersRegistered = false;
+const pendingNotifActions: Array<{
+  actionId: string;
+  habitId?: string;
+  habitName?: string;
+}> = [];
+
+function isHabitPausedToday(habit: Habit, todayStr: string): boolean {
+  return Boolean(habit.pausedUntil && habit.pausedUntil >= todayStr);
+}
 
 function hashReminderId(input: string): number {
   let hash = 2166136261;
@@ -58,6 +67,47 @@ async function ensureNativeChannel(): Promise<void> {
   }
 }
 
+async function executeNotificationAction(item: {
+  actionId: string;
+  habitId?: string;
+  habitName?: string;
+}): Promise<void> {
+  const store = useHabitatStore.getState();
+
+  if (item.actionId === 'snooze_15') {
+    scheduleSnoozeReminder(item.habitName ?? 'Habit', 15, item.habitId);
+    return;
+  }
+
+  if (item.actionId === 'done' && item.habitId) {
+    const habit = store.habits.find((h) => h.id === item.habitId);
+    const today = getEffectiveDate(new Date(), store.settings.rolloverHour);
+    const target = habit ? (habit.type === 'boolean' ? 1 : habit.target) : 1;
+    await saveCompletion({
+      id: `${item.habitId}_${today}`,
+      habitId: item.habitId,
+      date: today,
+      status: 'completed',
+      value: target,
+      updatedAt: Date.now(),
+    });
+    store.pushToast({
+      title: 'Checked in from reminder',
+      message: `${habit?.name ?? item.habitName ?? 'Habit'} marked done for today.`,
+    });
+  }
+}
+
+export async function flushPendingNotificationActions(): Promise<void> {
+  if (pendingNotifActions.length === 0) return;
+  const store = useHabitatStore.getState();
+  if (!store.initialSyncReady || !store.user) return;
+  const queued = pendingNotifActions.splice(0, pendingNotifActions.length);
+  for (const item of queued) {
+    await executeNotificationAction(item);
+  }
+}
+
 export function registerNativeNotificationActionHandlers(): void {
   if (!Capacitor.isNativePlatform() || actionHandlersRegistered) return;
   actionHandlersRegistered = true;
@@ -71,29 +121,13 @@ export function registerNativeNotificationActionHandlers(): void {
         habitName?: string;
       };
       const store = useHabitatStore.getState();
+      const item = { actionId, habitId: extra.habitId, habitName: extra.habitName };
 
-      if (actionId === 'snooze_15') {
-        scheduleSnoozeReminder(extra.habitName ?? 'Habit', 15);
+      if (actionId === 'done' && (!store.initialSyncReady || !store.user)) {
+        pendingNotifActions.push(item);
         return;
       }
-
-      if (actionId === 'done' && extra.habitId) {
-        const habit = store.habits.find((h) => h.id === extra.habitId);
-        const today = getEffectiveDate(new Date(), store.settings.rolloverHour);
-        const target = habit ? (habit.type === 'boolean' ? 1 : habit.target) : 1;
-        void saveCompletion({
-          id: `${extra.habitId}_${today}`,
-          habitId: extra.habitId,
-          date: today,
-          status: 'completed',
-          value: target,
-          updatedAt: Date.now(),
-        });
-        store.pushToast({
-          title: 'Checked in from reminder',
-          message: `${habit?.name ?? extra.habitName ?? 'Habit'} marked done for today.`,
-        });
-      }
+      void executeNotificationAction(item);
     }
   ).catch(() => {});
 }
@@ -253,7 +287,11 @@ export function triggerLocalNotification(title: string, body: string): void {
   }
 }
 
-export function scheduleSnoozeReminder(habitName: string, minutes = 10): number {
+export function scheduleSnoozeReminder(
+  habitName: string,
+  minutes = 10,
+  habitId?: string
+): number {
   useHabitatStore.getState().pushToast({
     title: 'Reminder Snoozed',
     message: `"${habitName}" will chime again in ${minutes} min.`,
@@ -273,6 +311,8 @@ export function scheduleSnoozeReminder(habitName: string, minutes = 10): number 
               title: 'HABITAT.EXE Reminder (Snoozed)',
               body: `Time for: ${habitName}`,
               channelId: HABITAT_CHANNEL_ID,
+              actionTypeId: HABITAT_REMINDER_ACTION_TYPE,
+              extra: { kind: 'snooze', habitId, habitName },
               schedule: {
                 at: new Date(Date.now() + minutes * 60_000),
                 allowWhileIdle: true,
@@ -307,15 +347,31 @@ export async function syncNativeHabitReminders(habits: Habit[]): Promise<void> {
     await ensureNativeChannel();
 
     const pending = await LocalNotifications.getPending();
-    if (pending.notifications.length > 0) {
+    const habitReminderNotifications = pending.notifications.filter((n) => {
+      const extra = n.extra as { kind?: string } | undefined;
+      return !extra?.kind || extra.kind === 'habit_reminder';
+    });
+    if (habitReminderNotifications.length > 0) {
       await LocalNotifications.cancel({
-        notifications: pending.notifications.map((n) => ({ id: n.id })),
+        notifications: habitReminderNotifications.map((n) => ({ id: n.id })),
       });
     }
 
+    const todayStr = getEffectiveDate(
+      new Date(),
+      useHabitatStore.getState().settings.rolloverHour
+    );
     const toSchedule = [];
     for (const habit of habits) {
-      if (habit.archived || habit.deletedAt || !habit.reminderTimes?.length) continue;
+      if (
+        habit.archived ||
+        habit.trashedAt ||
+        habit.deletedAt ||
+        isHabitPausedToday(habit, todayStr) ||
+        !habit.reminderTimes?.length
+      ) {
+        continue;
+      }
       for (const hhmm of habit.reminderTimes) {
         const [hStr, mStr] = hhmm.split(':');
         const hour = Number(hStr);
@@ -327,7 +383,7 @@ export async function syncNativeHabitReminders(habits: Habit[]): Promise<void> {
           body: `Scheduled: ${habit.name}`,
           channelId: HABITAT_CHANNEL_ID,
           actionTypeId: HABITAT_REMINDER_ACTION_TYPE,
-          extra: { habitId: habit.id, habitName: habit.name },
+          extra: { kind: 'habit_reminder', habitId: habit.id, habitName: habit.name },
           schedule: {
             on: { hour, minute },
             repeats: true,
@@ -362,8 +418,20 @@ export function startReminderEngine(
     ).padStart(2, '0')}`;
     const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
 
+    const todayStr = getEffectiveDate(
+      now,
+      useHabitatStore.getState().settings.rolloverHour
+    );
     for (const habit of getHabits()) {
-      if (habit.archived || habit.deletedAt || !habit.reminderTimes?.length) continue;
+      if (
+        habit.archived ||
+        habit.trashedAt ||
+        habit.deletedAt ||
+        isHabitPausedToday(habit, todayStr) ||
+        !habit.reminderTimes?.length
+      ) {
+        continue;
+      }
       if (habit.reminderTimes.includes(hhmm)) {
         const key = `${habit.id}_${dayKey}_${hhmm}`;
         if (!firedKeys.has(key)) {

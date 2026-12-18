@@ -14,5 +14,8 @@
 -keep class io.capawesome.capacitorjs.plugins.firebase.authentication.** { *; }
 -keep class com.google.android.gms.** { *; }
 -keep class com.google.firebase.** { *; }
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn com.facebook.**

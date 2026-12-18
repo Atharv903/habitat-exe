@@ -33,11 +33,13 @@ import { Screensaver } from './components/shell/Screensaver';
 import { TipOfDayDialog } from './components/shell/TipOfDayDialog';
 import { evaluateNewlyUnlocked } from './lib/achievements';
 import {
+  flushPendingNotificationActions,
   scheduleSnoozeReminder,
   startReminderEngine,
   syncNativeHabitReminders,
 } from './lib/notifications';
 import {
+  drainOriginIslandPendingActions,
   registerOriginIslandActionListener,
   syncOriginIslandState,
   triggerOriginIslandReminder,
@@ -545,9 +547,11 @@ const AppShell: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!userUid) return;
+    if (!userUid || !initialSyncReady) return;
+    void drainOriginIslandPendingActions();
+    void flushPendingNotificationActions();
     void syncOriginIslandState(habits, completions, settings);
-  }, [userUid, habits, completions, settings]);
+  }, [userUid, initialSyncReady, habits, completions, settings]);
 
   // Subtle room-tone shift when moving through doorways / routes
   useEffect(() => {

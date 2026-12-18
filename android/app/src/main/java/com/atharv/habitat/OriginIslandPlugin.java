@@ -61,7 +61,7 @@ public class OriginIslandPlugin extends Plugin {
             payload.put("nextValue", nextValue);
         }
 
-        if (activeInstance != null) {
+        if (activeInstance != null && activeInstance.getActivity() != null && !activeInstance.getActivity().isFinishing()) {
             activeInstance.notifyListeners("islandAction", payload);
             return;
         }
@@ -78,6 +78,29 @@ public class OriginIslandPlugin extends Plugin {
             }
             arr.put(item);
             prefs.edit().putString(KEY_PENDING, arr.toString()).apply();
+
+            // Acknowledge background tap on the notification so the user gets immediate feedback
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                Intent openIntent = new Intent(context, MainActivity.class);
+                openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent pi = PendingIntent.getActivity(
+                    context,
+                    7700,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                Notification.Builder ack = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Notification.Builder(context, LIVE_CHANNEL_ID)
+                    : new Notification.Builder(context);
+                ack.setSmallIcon(R.drawable.ic_stat_habitat)
+                    .setContentTitle("HABITAT.EXE — Checked in ✓")
+                    .setContentText("Saved — open app to sync cloud records.")
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(true);
+                nm.notify(LIVE_NOTIFICATION_ID, ack.build());
+            }
         } catch (Exception ignored) {
             // Best effort queue
         }
@@ -112,9 +135,11 @@ public class OriginIslandPlugin extends Plugin {
                 canPostPromoted = false;
             }
         }
+        boolean notificationsEnabled = nm != null && nm.areNotificationsEnabled();
         JSObject res = new JSObject();
         res.put("androidApi", Build.VERSION.SDK_INT);
         res.put("supportsLiveUpdates", Build.VERSION.SDK_INT >= 36);
+        res.put("notificationsEnabled", notificationsEnabled);
         res.put("canPostPromoted", canPostPromoted);
         res.put("canDrawOverlays", Settings.canDrawOverlays(ctx));
         call.resolve(res);
@@ -140,12 +165,25 @@ public class OriginIslandPlugin extends Plugin {
     public void openPromotedNotificationSettings(PluginCall call) {
         Context ctx = getContext();
         try {
-            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-            intent.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+            Intent intent;
+            if (Build.VERSION.SDK_INT >= 36) {
+                intent = new Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS");
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+            } else {
+                intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+            }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(intent);
         } catch (Exception ignored) {
-            // Non-fatal
+            try {
+                Intent fallback = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                fallback.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(fallback);
+            } catch (Exception ignored2) {
+                // Non-fatal
+            }
         }
         call.resolve();
     }
@@ -224,7 +262,7 @@ public class OriginIslandPlugin extends Plugin {
             : new Notification.Builder(ctx);
 
         builder
-            .setSmallIcon(R.mipmap.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_habitat)
             .setContentTitle(contentTitle)
             .setContentText(contentBody)
             .setContentIntent(contentPi)
