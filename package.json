@@ -28,7 +28,7 @@
   "description": "",
   "dependencies": {
     "@capacitor-firebase/authentication": "^7.5.0",
-    "@capacitor/app": "^7.1.2",
+    "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^7.6.11",
     "@capacitor/haptics": "^7.0.5",
     "@capacitor/keyboard": "^7.0.6",
