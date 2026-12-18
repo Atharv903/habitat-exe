@@ -66,7 +66,9 @@ jobs:
           fi
 
       - name: Build Debug APK
-        run: npm run android:apk:debug
+        run: |
+          chmod +x android/gradlew
+          npm run android:apk:debug
 
       - name: Build Signed Release APK & AAB
         env:
