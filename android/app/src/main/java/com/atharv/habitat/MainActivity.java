@@ -8,6 +8,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.atharv.habitat.widgets.HabitatWidgetsPlugin;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -16,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(OriginIslandPlugin.class);
         registerPlugin(HabitatAuthPlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
+        registerPlugin(HabitatWidgetsPlugin.class);
         super.onCreate(savedInstanceState);
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
