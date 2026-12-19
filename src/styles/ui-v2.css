@@ -266,26 +266,25 @@
   box-shadow: var(--elev-raised);
 }
 
-/* ── Pixelated Rocker Switch + Top LED Screen ─────────────────────────────── */
+/* ── Minimal Hardware Switch System (Rocker, Lever, Timer, Checklist) ─────── */
 .ui-rocker {
   position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
+  gap: 8px;
   width: 92px;
-  padding: 6px;
+  padding: 8px;
   flex-shrink: 0;
   background: var(--switch-plate-bg);
   border: 1px solid var(--switch-plate-border);
-  box-shadow:
-    inset 1px 1px 0 var(--switch-paddle-hi),
-    inset -1px -1px 0 var(--switch-paddle-lo);
+  border-radius: 4px;
   color: var(--switch-plate-text);
   cursor: pointer;
   user-select: none;
-  image-rendering: pixelated;
-  transition: transform var(--dur-fast) var(--ease-snap);
+  transition:
+    transform var(--dur-fast) var(--ease-snap),
+    border-color var(--dur-fast) var(--ease-snap);
 }
 
 .ui-rocker--clean {
@@ -293,17 +292,16 @@
 }
 
 .ui-rocker--skipped {
-  opacity: 0.66;
-  background-image: radial-gradient(var(--switch-plate-border) 1px, transparent 0);
-  background-size: 4px 4px;
+  opacity: 0.6;
 }
 
 .ui-rocker__alert {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 4px;
+  right: 4px;
   width: 4px;
   height: 4px;
+  border-radius: 999px;
   background: var(--switch-led-warn);
   pointer-events: none;
 }
@@ -312,7 +310,9 @@
   filter: brightness(1.03);
 }
 
-.ui-rocker:active:not(:disabled) .ui-rocker__paddle {
+.ui-rocker:active:not(:disabled) .ui-rocker__paddle,
+.ui-rocker:active:not(:disabled) .ui-timer__keycap,
+.ui-rocker:active:not(:disabled) .ui-checkswitch__bar {
   transform: translateY(1px);
 }
 
@@ -322,241 +322,124 @@
 }
 
 .ui-rocker:disabled {
-  opacity: 0.55;
+  opacity: 0.52;
   cursor: not-allowed;
 }
 
 .ui-rocker__screen {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 4px 5px;
-  background: var(--switch-screen-bg);
-  border: 1px solid var(--switch-screen-border);
-  box-shadow: inset 1px 1px 0 var(--border-dark);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 0.95;
-  letter-spacing: 0.06em;
-  text-align: left;
-}
-
-.ui-rocker__line {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 1px 2px;
-  color: var(--switch-led-dim);
+  justify-content: center;
+  height: 22px;
+  padding: 0 6px;
+  background: var(--switch-screen-bg);
+  border: 1px solid var(--switch-screen-border);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--switch-led-off);
 }
 
-.ui-rocker__line--on {
+.ui-rocker__readout--on {
   color: var(--switch-led-on);
   font-weight: 700;
 }
 
-.ui-rocker__line--off {
+.ui-rocker__readout--off {
   color: var(--switch-led-off);
 }
 
-.ui-rocker__line--skip {
+.ui-rocker__readout--skip {
   color: var(--switch-led-skip);
 }
 
-.ui-rocker__line--warn {
+.ui-rocker__readout--warn {
   color: var(--switch-led-warn);
+  font-weight: 700;
 }
 
-.ui-rocker__led {
+.ui-rocker__value {
+  display: block;
+}
+
+.ui-rocker__dot {
+  position: absolute;
+  top: 50%;
+  right: 5px;
   width: 4px;
   height: 4px;
-  flex-shrink: 0;
-  background: var(--switch-led-dim);
-  opacity: 0.65;
-}
-
-.ui-rocker__line--on .ui-rocker__led {
+  border-radius: 999px;
+  transform: translateY(-50%);
   background: var(--switch-led-on);
-  opacity: 1;
-  box-shadow: 0 0 4px var(--switch-led-on);
 }
 
-.ui-rocker__line--off .ui-rocker__led {
-  background: var(--switch-led-off);
-  opacity: 0.9;
-}
-
-.ui-rocker__line--skip .ui-rocker__led {
-  background: var(--switch-led-skip);
-  opacity: 0.85;
-}
-
-.ui-rocker__line--warn .ui-rocker__led {
+.ui-rocker__readout--warn .ui-rocker__dot {
   background: var(--switch-led-warn);
-  opacity: 1;
 }
 
 .ui-rocker__bay {
   display: flex;
   align-items: stretch;
   justify-content: center;
-  height: 44px;
-  padding: 0 8px;
-}
-
-.ui-rocker__slot {
-  flex: 1;
-  height: 100%;
-  padding: 2px;
-  background: var(--switch-screen-bg);
-  border: 1px solid var(--switch-screen-border);
-  box-shadow:
-    inset 1px 1px 0 var(--border-dark),
-    inset -1px -1px 0 var(--switch-paddle-lo);
-  display: flex;
-  align-items: stretch;
+  height: 42px;
 }
 
 .ui-rocker__paddle {
   width: 100%;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 8px;
   background: var(--switch-paddle-bg);
-  border-top: 3px solid var(--switch-paddle-hi);
-  border-left: 2px solid var(--switch-paddle-hi);
-  border-right: 2px solid var(--switch-paddle-lo);
-  border-bottom: 1px solid var(--switch-paddle-lo);
-  box-shadow:
-    inset 0 1px 0 var(--switch-paddle-hi),
-    inset 0 -3px 0 var(--switch-paddle-lo);
-  transform: translateY(-1px);
+  border: 1px solid var(--switch-plate-border);
+  border-bottom-width: 2px;
+  border-radius: 3px;
   transition:
     transform var(--dur-fast) var(--ease-snap),
-    border-width var(--dur-fast) var(--ease-snap),
-    box-shadow var(--dur-fast) var(--ease-snap);
+    border-color var(--dur-fast) var(--ease-snap);
 }
 
 .ui-rocker--on .ui-rocker__paddle {
-  border-top: 1px solid var(--switch-paddle-lo);
-  border-bottom: 3px solid var(--switch-paddle-hi);
-  box-shadow:
-    inset 0 3px 0 var(--switch-paddle-lo),
-    inset 0 -1px 0 var(--switch-paddle-hi);
+  border-bottom-width: 1px;
   transform: translateY(1px);
 }
 
-.ui-rocker__half {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 0 4px;
-}
-
-.ui-rocker__half--top {
-  box-shadow: inset 0 1px 0 var(--switch-paddle-hi);
-}
-
-.ui-rocker__half--bot {
-  box-shadow: inset 0 2px 0 var(--switch-paddle-lo);
-}
-
-.ui-rocker--on .ui-rocker__half--top {
-  box-shadow: inset 0 -1px 0 var(--switch-paddle-lo);
-}
-
-.ui-rocker--on .ui-rocker__half--bot {
-  box-shadow: inset 0 -1px 0 var(--switch-paddle-hi);
-}
-
-.ui-rocker__seam {
-  height: 2px;
-  background: var(--switch-paddle-lo);
-  border-bottom: 1px solid var(--switch-paddle-hi);
-  opacity: 0.75;
-}
-
-.ui-rocker__bar {
-  width: 18px;
+.ui-rocker__indicator {
+  width: 28px;
   height: 3px;
-  background: var(--switch-led-dim);
-  border: 1px solid var(--switch-paddle-lo);
+  border-radius: 999px;
+  background: var(--switch-plate-border);
+  opacity: 0.45;
+  transition:
+    background var(--dur-fast) var(--ease-snap),
+    opacity var(--dur-fast) var(--ease-snap);
 }
 
-.ui-rocker--on .ui-rocker__bar {
+.ui-rocker--on .ui-rocker__indicator {
   background: var(--switch-led-on);
-  border-color: var(--switch-led-on);
-  box-shadow: 0 0 6px var(--switch-led-on);
+  opacity: 1;
 }
 
-.ui-rocker__ridge {
-  width: 18px;
-  height: 2px;
-  background: var(--switch-paddle-lo);
-  box-shadow: 0 1px 0 var(--switch-paddle-hi);
-  opacity: 0.7;
-}
-
-.ui-rocker__glyph {
-  font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.ui-rocker__glyph--i {
-  color: var(--switch-led-dim);
-}
-
-.ui-rocker--on .ui-rocker__glyph--i {
-  color: var(--switch-led-on);
-}
-
-.ui-rocker__glyph--o {
-  color: var(--switch-plate-text);
-  opacity: 0.85;
-}
-
-.ui-rocker--on .ui-rocker__glyph--o {
-  opacity: 0.35;
-}
-
-/* ── Vertical Slotted Lever Switch (Numeric Habits) ───────────────────────── */
+/* ── Minimal Vertical Slotted Lever Switch (Numeric Habits) ───────────────── */
 .ui-lever {
   touch-action: none;
 }
 
 .ui-lever__bay {
   display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 4px;
-  height: 44px;
-  padding: 3px 8px;
-  background: var(--switch-paddle-bg);
-  border: 1px solid var(--switch-screen-border);
-  box-shadow:
-    inset 1px 1px 0 var(--switch-paddle-hi),
-    inset -1px -1px 0 var(--switch-paddle-lo);
-}
-
-.ui-lever__scale {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 0.95;
-  color: var(--switch-plate-text);
-  padding: 2px 0;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
 }
 
 .ui-lever__slot-wrap {
   position: relative;
-  width: 26px;
+  width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
@@ -564,11 +447,11 @@
 }
 
 .ui-lever__slot {
-  width: 6px;
+  width: 3px;
   height: 36px;
+  border-radius: 999px;
   background: var(--switch-screen-bg);
-  border: 1px solid var(--switch-screen-border);
-  box-shadow: inset 1px 1px 0 var(--border-dark);
+  opacity: 0.8;
 }
 
 .ui-lever__handle {
@@ -582,142 +465,103 @@
   pointer-events: none;
 }
 
-.ui-lever__stem {
-  display: none;
-}
-
 .ui-lever__knob {
-  position: relative;
-  z-index: 1;
-  width: 24px;
-  height: 10px;
-  border-radius: 0;
+  width: 28px;
+  height: 6px;
+  border-radius: 2px;
   background: var(--switch-paddle-bg);
   border: 1px solid var(--switch-screen-border);
-  box-shadow:
-    inset 1px 1px 0 var(--switch-paddle-hi),
-    inset -1px -1px 0 var(--switch-paddle-lo);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  transition: background var(--dur-fast) var(--ease-snap);
 }
 
-.ui-lever__knob::after {
-  content: '';
-  width: 14px;
-  height: 2px;
-  background: var(--switch-paddle-lo);
-}
-
-.ui-lever--on .ui-lever__knob::after {
+.ui-lever--on .ui-lever__knob {
   background: var(--switch-led-on);
+  border-color: var(--switch-screen-border);
 }
 
-.ui-lever__ticks {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-end;
-  padding: 4px 0;
-}
-
-.ui-lever__ticks > span {
-  width: 5px;
-  height: 1px;
-  background: var(--switch-paddle-lo);
-}
-
-/* ── Timer Keycap Module ──────────────────────────────────────────────────── */
+/* ── Minimal Timer Keycap Module ──────────────────────────────────────────── */
 .ui-timer__bay {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
-  padding: 2px 6px;
+  height: 42px;
 }
 
 .ui-timer__keycap {
   width: 100%;
   height: 36px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 3px 6px 5px;
   background: var(--switch-paddle-bg);
-  border: 1px solid var(--switch-screen-border);
-  box-shadow:
-    inset 1px 1px 0 var(--switch-paddle-hi),
-    inset -2px -2px 0 var(--switch-paddle-lo);
+  border: 1px solid var(--switch-plate-border);
+  border-bottom-width: 2px;
+  border-radius: 3px;
   transition: transform var(--dur-fast) var(--ease-snap);
 }
 
-.ui-timer:active:not(:disabled) .ui-timer__keycap {
-  transform: translateY(1px);
-  box-shadow: inset 1px 1px 0 var(--switch-paddle-lo);
+.ui-timer--running .ui-timer__keycap {
+  border-color: var(--switch-led-warn);
 }
 
-.ui-timer__slit {
-  width: 18px;
-  height: 2px;
-  background: var(--switch-led-dim);
-}
-
-.ui-timer--running .ui-timer__slit {
-  background: var(--switch-led-warn);
-}
-
-.ui-timer--on .ui-timer__slit {
-  background: var(--switch-led-on);
+.ui-timer--on .ui-timer__keycap {
+  border-color: var(--switch-led-on);
+  border-bottom-width: 1px;
 }
 
 .ui-timer__glyph {
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
   color: var(--switch-plate-text);
   letter-spacing: 0.04em;
 }
 
-/* ── Checklist Pips & Press Bar Module ────────────────────────────────────── */
+/* ── Minimal Checklist Pips & Press Bar Module ────────────────────────────── */
 .ui-checkswitch__bay {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 6px;
-  height: 44px;
-  padding: 4px 6px 2px;
+  justify-content: flex-end;
+  gap: 10px;
+  height: 42px;
+  padding-bottom: 3px;
 }
 
 .ui-checkswitch__pips {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .ui-checkswitch__pip {
-  width: 8px;
-  height: 8px;
-  background: var(--switch-screen-bg);
-  border: 1px solid var(--switch-screen-border);
+  flex: 1;
+  max-width: 14px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--switch-plate-border);
+  opacity: 0.35;
 }
 
 .ui-checkswitch__pip--lit {
   background: var(--switch-led-on);
-  border-color: var(--switch-screen-border);
+  opacity: 1;
 }
 
 .ui-checkswitch__bar {
-  height: 14px;
+  height: 7px;
+  border-radius: 2px;
   background: var(--switch-paddle-bg);
-  border: 1px solid var(--switch-screen-border);
-  box-shadow:
-    inset 1px 1px 0 var(--switch-paddle-hi),
-    inset -1px -2px 0 var(--switch-paddle-lo);
+  border: 1px solid var(--switch-plate-border);
+  border-bottom-width: 2px;
+  transition: transform var(--dur-fast) var(--ease-snap);
+}
+
+.ui-checkswitch--on .ui-checkswitch__bar {
+  border-color: var(--switch-led-on);
+  border-bottom-width: 1px;
 }
 
 .ui-checkswitch:active:not(:disabled) .ui-checkswitch__bar {

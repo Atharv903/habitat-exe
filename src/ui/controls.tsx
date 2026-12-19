@@ -342,63 +342,42 @@ export const PixelRockerSwitch: React.FC<PixelRockerSwitchProps> = ({
   alert = false,
   tone = 'default',
   disabled = false,
-}) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={label}
-    disabled={disabled}
-    className={`ui-rocker ${checked && !skipped ? 'ui-rocker--on' : ''} ${
-      skipped ? 'ui-rocker--skipped' : ''
-    } ${tone === 'clean' ? 'ui-rocker--clean' : ''}`.trim()}
-    onClick={(e) => onToggle(e.clientX)}
-  >
-    {alert && !checked && !skipped && (
-      <span className="ui-rocker__alert" aria-hidden="true" />
-    )}
-    <span className="ui-rocker__screen" aria-hidden="true">
-      {skipped ? (
-        <>
-          <span className="ui-rocker__line ui-rocker__line--skip">
-            <span className="ui-rocker__led" />
-            <span>SKIP</span>
-          </span>
-          <span className="ui-rocker__line">
-            <span className="ui-rocker__led" />
-            <span>{offLabel}</span>
-          </span>
-        </>
-      ) : (
-        <>
-          <span className={`ui-rocker__line ${checked ? 'ui-rocker__line--on' : ''}`}>
-            <span className="ui-rocker__led" />
-            <span>{onLabel}</span>
-          </span>
-          <span className={`ui-rocker__line ${!checked ? 'ui-rocker__line--off' : ''}`}>
-            <span className="ui-rocker__led" />
-            <span>{offLabel}</span>
-          </span>
-        </>
+}) => {
+  const isOn = checked && !skipped;
+  const readoutText = skipped ? 'SKIP' : isOn ? onLabel : offLabel;
+  const readoutCls = skipped
+    ? 'ui-rocker__readout--skip'
+    : isOn
+      ? 'ui-rocker__readout--on'
+      : 'ui-rocker__readout--off';
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className={`ui-rocker ${isOn ? 'ui-rocker--on' : ''} ${
+        skipped ? 'ui-rocker--skipped' : ''
+      } ${tone === 'clean' ? 'ui-rocker--clean' : ''}`.trim()}
+      onClick={(e) => onToggle(e.clientX)}
+    >
+      {alert && !checked && !skipped && (
+        <span className="ui-rocker__alert" aria-hidden="true" />
       )}
-    </span>
-    <span className="ui-rocker__bay" aria-hidden="true">
-      <span className="ui-rocker__slot">
+      <span className={`ui-rocker__screen ${readoutCls}`} aria-hidden="true">
+        <span className="ui-rocker__value">{readoutText}</span>
+        {isOn && <span className="ui-rocker__dot" />}
+      </span>
+      <span className="ui-rocker__bay" aria-hidden="true">
         <span className="ui-rocker__paddle">
-          <span className="ui-rocker__half ui-rocker__half--top">
-            <span className="ui-rocker__bar" />
-            <span className="ui-rocker__glyph ui-rocker__glyph--i">I</span>
-          </span>
-          <span className="ui-rocker__seam" />
-          <span className="ui-rocker__half ui-rocker__half--bot">
-            <span className="ui-rocker__ridge" />
-            <span className="ui-rocker__glyph ui-rocker__glyph--o">O</span>
-          </span>
+          <span className="ui-rocker__indicator" />
         </span>
       </span>
-    </span>
-  </button>
-);
+    </button>
+  );
+};
 
 export interface PixelLeverSwitchProps {
   value: number;
@@ -521,42 +500,27 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
       {alert && !done && !skipped && (
         <span className="ui-rocker__alert" aria-hidden="true" />
       )}
-      <span className="ui-rocker__screen" aria-hidden="true">
-        <span
-          className={`ui-rocker__line ${
-            done ? 'ui-rocker__line--on' : clamped > 0 ? 'ui-rocker__line--off' : ''
-          }`}
-        >
-          <span className="ui-rocker__led" />
-          <span>
-            {clamped}/{safeMax}
-          </span>
+      <span
+        className={`ui-rocker__screen ${
+          skipped
+            ? 'ui-rocker__readout--skip'
+            : done
+              ? 'ui-rocker__readout--on'
+              : 'ui-rocker__readout--off'
+        }`}
+        aria-hidden="true"
+      >
+        <span className="ui-rocker__value">
+          {skipped ? 'SKIP' : `${clamped}/${safeMax}`}
         </span>
-        <span
-          className={`ui-rocker__line ${
-            skipped ? 'ui-rocker__line--skip' : done ? 'ui-rocker__line--on' : ''
-          }`}
-        >
-          <span className="ui-rocker__led" />
-          <span>{skipped ? 'SKIP' : done ? 'DONE' : 'STEP'}</span>
-        </span>
+        {done && !skipped && <span className="ui-rocker__dot" />}
       </span>
       <span className="ui-lever__bay" aria-hidden="true">
-        <span className="ui-lever__scale">
-          <span>{safeMax}</span>
-          <span>0</span>
-        </span>
         <span className="ui-lever__slot-wrap" ref={slotRef}>
           <span className="ui-lever__slot" />
           <span className="ui-lever__handle" style={{ bottom: `${knobBottomPx}px` }}>
-            <span className="ui-lever__stem" />
             <span className="ui-lever__knob" />
           </span>
-        </span>
-        <span className="ui-lever__ticks">
-          <span />
-          <span />
-          <span />
         </span>
       </span>
     </button>
@@ -609,19 +573,6 @@ export const PixelTimerSwitch: React.FC<PixelTimerSwitchProps> = ({
           ? 'HOLD'
           : 'WAIT';
 
-  const line1Cls = done
-    ? 'ui-rocker__line--on'
-    : skipped
-      ? 'ui-rocker__line--skip'
-      : running
-        ? 'ui-rocker__line--warn'
-        : '';
-  const line2Cls = done
-    ? 'ui-rocker__line--on'
-    : running
-      ? 'ui-rocker__line--warn'
-      : '';
-
   return (
     <button
       type="button"
@@ -636,20 +587,24 @@ export const PixelTimerSwitch: React.FC<PixelTimerSwitchProps> = ({
       {alert && !done && !skipped && !running && (
         <span className="ui-rocker__alert" aria-hidden="true" />
       )}
-      <span className="ui-rocker__screen" aria-hidden="true">
-        <span className={`ui-rocker__line ${line1Cls}`}>
-          <span className="ui-rocker__led" />
-          <span>{line1Text}</span>
-        </span>
-        <span className={`ui-rocker__line ${line2Cls}`}>
-          <span className="ui-rocker__led" />
-          <span>{line2Text}</span>
-        </span>
+      <span
+        className={`ui-rocker__screen ${
+          done
+            ? 'ui-rocker__readout--on'
+            : skipped
+              ? 'ui-rocker__readout--skip'
+              : running
+                ? 'ui-rocker__readout--warn'
+                : 'ui-rocker__readout--off'
+        }`}
+        aria-hidden="true"
+      >
+        <span className="ui-rocker__value">{line1Text}</span>
+        {(done || running) && !skipped && <span className="ui-rocker__dot" />}
       </span>
       <span className="ui-timer__bay" aria-hidden="true">
         <span className="ui-timer__keycap">
-          <span className="ui-timer__slit" />
-          <span className="ui-timer__glyph">{done ? 'OK' : running ? '||' : '▶'}</span>
+          <span className="ui-timer__glyph">{done ? '✓' : running ? '‖' : '▶'}</span>
         </span>
       </span>
     </button>
@@ -697,25 +652,20 @@ export const PixelChecklistSwitch: React.FC<PixelChecklistSwitchProps> = ({
       {alert && !done && !skipped && (
         <span className="ui-rocker__alert" aria-hidden="true" />
       )}
-      <span className="ui-rocker__screen" aria-hidden="true">
-        <span
-          className={`ui-rocker__line ${
-            done ? 'ui-rocker__line--on' : checkedCount > 0 ? 'ui-rocker__line--off' : ''
-          }`}
-        >
-          <span className="ui-rocker__led" />
-          <span>
-            {checkedCount}/{totalCount}
-          </span>
+      <span
+        className={`ui-rocker__screen ${
+          skipped
+            ? 'ui-rocker__readout--skip'
+            : done
+              ? 'ui-rocker__readout--on'
+              : 'ui-rocker__readout--off'
+        }`}
+        aria-hidden="true"
+      >
+        <span className="ui-rocker__value">
+          {skipped ? 'SKIP' : `${checkedCount}/${totalCount}`}
         </span>
-        <span
-          className={`ui-rocker__line ${
-            skipped ? 'ui-rocker__line--skip' : done ? 'ui-rocker__line--on' : ''
-          }`}
-        >
-          <span className="ui-rocker__led" />
-          <span>{skipped ? 'SKIP' : done ? 'DONE' : 'LIST'}</span>
-        </span>
+        {done && !skipped && <span className="ui-rocker__dot" />}
       </span>
       <span className="ui-checkswitch__bay" aria-hidden="true">
         <span className="ui-checkswitch__pips">
