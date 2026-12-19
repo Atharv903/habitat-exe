@@ -46,6 +46,13 @@ import {
   syncOriginIslandState,
   triggerOriginIslandReminder,
 } from './lib/originIsland';
+import {
+  cancelScheduledWidgetSync,
+  drainPendingWidgetActions,
+  registerWidgetDeepLinkListener,
+  registerWidgetResumeListener,
+  scheduleWidgetSnapshotSync,
+} from './lib/widgets';
 import { Dialog } from './components/retro/Dialog';
 import { RetroButton } from './components/retro/RetroButton';
 import { LoadingDialog } from './components/retro/LoadingDialog';
@@ -140,6 +147,11 @@ const InviteRouteRedirect: React.FC = () => {
     return <Navigate to={`/profile?tab=social&invite=${normalized}`} replace />;
   }
   return <Navigate to="/profile?tab=social" replace />;
+};
+
+const HabitDeepLinkRedirect: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={id ? `/habits/${id}` : '/'} replace />;
 };
 
 function resolveUiV2(_flag?: boolean): boolean {
@@ -566,11 +578,34 @@ const AppShell: React.FC = () => {
   // Register Android 16 Origin Island action listener & keep live status synced
   useEffect(() => {
     registerOriginIslandActionListener();
+    registerWidgetResumeListener();
   }, []);
+
+  useEffect(() => {
+    registerWidgetDeepLinkListener((path) => navigate(path));
+  }, [navigate]);
+
+  useEffect(() => {
+    scheduleWidgetSnapshotSync();
+    return () => cancelScheduledWidgetSync();
+  }, [
+    authReady,
+    userUid,
+    initialSyncReady,
+    habits,
+    completions,
+    settings.theme,
+    settings.rolloverHour,
+    settings.weekStartsOn,
+    settings.hapticsEnabled,
+    syncState,
+    lastSyncError,
+  ]);
 
   useEffect(() => {
     if (!userUid || !initialSyncReady) return;
     void drainOriginIslandPendingActions();
+    void drainPendingWidgetActions();
     void flushPendingNotificationActions();
     void syncOriginIslandState(habits, completions, settings);
   }, [userUid, initialSyncReady, habits, completions, settings]);
@@ -965,6 +1000,7 @@ const AppShell: React.FC = () => {
                 <Route path="/habits/new" element={<HabitWizardScreen />} />
                 <Route path="/habits/:id/edit" element={<HabitFormScreen />} />
                 <Route path="/habits/:id" element={<HabitDetailScreen />} />
+                <Route path="/habit/:id" element={<HabitDeepLinkRedirect />} />
                 <Route path="/calendar" element={<CalendarScreenV2 />} />
                 <Route path="/insights" element={<InsightsScreenV2 />} />
                 <Route path="/achievements" element={<AchievementsScreenV2 />} />
