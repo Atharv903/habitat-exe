@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React from 'react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'icon';
 
@@ -390,8 +390,8 @@ export interface PixelLeverSwitchProps {
 }
 
 /**
- * Hardware-style vertical slotted lever switch for numeric/count habits (e.g. 0/2 -> 1/2 -> 2/2).
- * Supports click stepping, vertical pointer drag, and keyboard slider navigation.
+ * Minimal hardware counter module for numeric/count habits (e.g. 0/5 -> 5/5).
+ * Displays a single-line readout above crisp tactile `−` and `+` stepper buttons.
  */
 export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
   value,
@@ -404,19 +404,9 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
 }) => {
   const safeMax = Math.max(1, max);
   const clamped = Math.max(0, Math.min(safeMax, value));
-  const ratio = clamped / safeMax;
-  const knobBottomPx = Math.round(2 + ratio * 24);
   const done = clamped >= safeMax;
 
-  const slotRef = useRef<HTMLSpanElement | null>(null);
-  const dragStateRef = useRef<{
-    active: boolean;
-    startY: number;
-    dragged: boolean;
-    lastVal: number;
-  }>({ active: false, startY: 0, dragged: false, lastVal: clamped });
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
     let next: number | null = null;
     if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
@@ -434,93 +424,15 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
     }
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (disabled) return;
-    dragStateRef.current = {
-      active: true,
-      startY: e.clientY,
-      dragged: false,
-      lastVal: clamped,
-    };
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events without pointer capture support
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const st = dragStateRef.current;
-    if (!st.active || disabled) return;
-    if (!st.dragged && Math.abs(e.clientY - st.startY) >= 10) {
-      st.dragged = true;
-    }
-    if (st.dragged && slotRef.current) {
-      const rect = slotRef.current.getBoundingClientRect();
-      const pad = 3;
-      const trackH = Math.max(1, rect.height - pad * 2);
-      const pct = Math.max(
-        0,
-        Math.min(1, (rect.bottom - pad - e.clientY) / trackH)
-      );
-      const stepVal = Math.round(pct * safeMax);
-      if (stepVal !== st.lastVal) {
-        st.lastVal = stepVal;
-        onChange(stepVal, e.clientX);
-      }
-    }
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    dragStateRef.current.active = false;
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
-  const handlePointerCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
-    dragStateRef.current.active = false;
-    dragStateRef.current.dragged = false;
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
-  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (dragStateRef.current.dragged) {
-      dragStateRef.current.dragged = false;
-      return;
-    }
-    const nextVal = clamped < safeMax ? clamped + 1 : 0;
-    onChange(nextVal, e.clientX);
-  };
-
   return (
-    <button
-      type="button"
-      role="slider"
-      aria-valuemin={0}
-      aria-valuemax={safeMax}
-      aria-valuenow={clamped}
+    <div
+      role="group"
+      tabIndex={disabled ? -1 : 0}
       aria-label={`${label}: ${clamped} of ${safeMax}`}
-      disabled={disabled}
-      className={`ui-rocker ui-lever ${done && !skipped ? 'ui-rocker--on ui-lever--on' : ''} ${
+      className={`ui-rocker ui-stepper-mod ${done && !skipped ? 'ui-rocker--on ui-stepper-mod--on' : ''} ${
         skipped ? 'ui-rocker--skipped' : ''
-      }`.trim()}
+      } ${disabled ? 'ui-rocker--disabled' : ''}`.trim()}
       onKeyDown={handleKeyDown}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      onClick={handleClick}
     >
       {alert && !done && !skipped && (
         <span className="ui-rocker__alert" aria-hidden="true" />
@@ -540,15 +452,33 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
         </span>
         {done && !skipped && <span className="ui-rocker__dot" />}
       </span>
-      <span className="ui-lever__bay" aria-hidden="true">
-        <span className="ui-lever__slot-wrap" ref={slotRef}>
-          <span className="ui-lever__slot" />
-          <span className="ui-lever__handle" style={{ bottom: `${knobBottomPx}px` }}>
-            <span className="ui-lever__knob" />
-          </span>
-        </span>
-      </span>
-    </button>
+      <div className="ui-stepper-mod__bay">
+        <button
+          type="button"
+          className="ui-stepper-mod__btn"
+          aria-label={`Decrease ${label}`}
+          disabled={disabled || clamped <= 0}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (clamped > 0) onChange(clamped - 1, e.clientX);
+          }}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          className="ui-stepper-mod__btn ui-stepper-mod__btn--inc"
+          aria-label={`Increase ${label}`}
+          disabled={disabled || clamped >= safeMax}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (clamped < safeMax) onChange(clamped + 1, e.clientX);
+          }}
+        >
+          +
+        </button>
+      </div>
+    </div>
   );
 };
 

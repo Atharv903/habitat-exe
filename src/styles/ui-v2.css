@@ -425,58 +425,61 @@
   opacity: 1;
 }
 
-/* ── Minimal Vertical Slotted Lever Switch (Numeric Habits) ───────────────── */
-.ui-lever {
-  touch-action: none;
+/* ── Minimal Counter Stepper Switch (− / +, Numeric Habits) ──────────────── */
+.ui-stepper-mod {
+  cursor: default;
 }
 
-.ui-lever__bay {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ui-rocker--disabled {
+  opacity: 0.52;
+}
+
+.ui-stepper-mod__bay {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
   height: 42px;
 }
 
-.ui-lever__slot-wrap {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
+.ui-stepper-mod__btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.ui-lever__slot {
-  width: 3px;
-  height: 36px;
-  border-radius: 999px;
-  background: var(--switch-screen-bg);
-  opacity: 0.8;
-}
-
-.ui-lever__handle {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: bottom var(--dur-fast) var(--ease-snap);
-  pointer-events: none;
-}
-
-.ui-lever__knob {
-  width: 28px;
-  height: 6px;
-  border-radius: 2px;
+  padding: 0;
   background: var(--switch-paddle-bg);
-  border: 1px solid var(--switch-screen-border);
-  transition: background var(--dur-fast) var(--ease-snap);
+  border: 1px solid var(--switch-plate-border);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  color: var(--switch-plate-text);
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--dur-fast) var(--ease-snap),
+    border-color var(--dur-fast) var(--ease-snap),
+    opacity var(--dur-fast) var(--ease-snap);
 }
 
-.ui-lever--on .ui-lever__knob {
-  background: var(--switch-led-on);
-  border-color: var(--switch-screen-border);
+.ui-stepper-mod__btn:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+.ui-stepper-mod__btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.ui-stepper-mod__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ui-stepper-mod--on .ui-stepper-mod__btn--inc {
+  border-color: var(--switch-led-on);
 }
 
 /* ── Minimal Timer Keycap Module ──────────────────────────────────────────── */
