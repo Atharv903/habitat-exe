@@ -21,6 +21,12 @@ def releaseKeyAlias = System.getenv('HABITAT_KEY_ALIAS') ?: keystoreProps.getPro
 def releaseKeyPass = System.getenv('HABITAT_KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword')
 def hasReleaseSigning = releaseStorePath && file(releaseStorePath).exists() && releaseStorePass && releaseKeyAlias && releaseKeyPass
 
+def debugStorePath = System.getenv('HABITAT_DEBUG_KEYSTORE_PATH') ?: "${System.getProperty('user.home')}/.android/debug.keystore"
+def debugStorePass = System.getenv('HABITAT_DEBUG_KEYSTORE_PASSWORD') ?: 'android'
+def debugKeyAlias = System.getenv('HABITAT_DEBUG_KEY_ALIAS') ?: 'androiddebugkey'
+def debugKeyPass = System.getenv('HABITAT_DEBUG_KEY_PASSWORD') ?: 'android'
+def hasDebugSigning = debugStorePath && file(debugStorePath).exists()
+
 android {
     namespace "com.atharv.habitat"
     compileSdk rootProject.ext.compileSdkVersion
@@ -36,6 +42,14 @@ android {
         }
     }
     signingConfigs {
+        debug {
+            if (hasDebugSigning) {
+                storeFile file(debugStorePath)
+                storePassword debugStorePass
+                keyAlias debugKeyAlias
+                keyPassword debugKeyPass
+            }
+        }
         release {
             if (hasReleaseSigning) {
                 storeFile file(releaseStorePath)
@@ -46,6 +60,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (hasDebugSigning) {
+                signingConfig signingConfigs.debug
+            }
+        }
         release {
             minifyEnabled true
             shrinkResources true
@@ -68,6 +87,10 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "com.google.android.gms:play-services-auth:$playServicesAuthVersion"
+    implementation "androidx.credentials:credentials:$androidxCredentialsVersion"
+    implementation "androidx.credentials:credentials-play-services-auth:$androidxCredentialsPlayServicesAuthVersion"
+    implementation "com.google.android.libraries.identity.googleid:googleid:$librariesIdentityGoogleidVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

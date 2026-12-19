@@ -505,6 +505,11 @@ const AppShell: React.FC = () => {
         unsubAuth = subscribeToAuthState((fbUser) => {
           if (!active) return;
           if (fbUser) {
+            try {
+              localStorage.removeItem(PREVIEW_SESSION_KEY);
+            } catch {
+              // Ignore storage errors
+            }
             setUser({
               uid: fbUser.uid,
               email: fbUser.email,
@@ -513,8 +518,23 @@ const AppShell: React.FC = () => {
               isPreview: false,
             });
           } else {
-            setUser(null);
-            resetData();
+            let keepPreview = false;
+            try {
+              keepPreview = localStorage.getItem(PREVIEW_SESSION_KEY) === '1';
+            } catch {
+              // Ignore storage errors
+            }
+            if (keepPreview) {
+              setUser({
+                uid: 'local-preview',
+                email: 'visitor@habitat.local',
+                displayName: 'Local Visitor',
+                isPreview: true,
+              });
+            } else {
+              setUser(null);
+              resetData();
+            }
           }
           setAuthReady(true);
         });

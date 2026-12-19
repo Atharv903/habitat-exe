@@ -1,5 +1,5 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
   browserLocalPersistence,
@@ -244,12 +244,56 @@ function createGoogleProvider(): GoogleAuthProvider {
   return provider;
 }
 
-async function nativeGoogleSignInWithFallback() {
+interface HabitatAuthNativePlugin {
+  signInWithGoogle(options?: {
+    preferLegacy?: boolean;
+    serverClientId?: string;
+  }): Promise<{
+    idToken: string;
+    email?: string;
+    displayName?: string;
+    source?: string;
+  }>;
+  signOut(): Promise<void>;
+}
+
+const HabitatAuth = registerPlugin<HabitatAuthNativePlugin>('HabitatAuth');
+
+function isNativeCancelError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code ?? '';
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    code === 'SIGN_IN_CANCELLED' ||
+    /sign-in cancelled|12501|user_canceled|canceled by the user|activity is cancelled/i.test(msg)
+  );
+}
+
+async function nativeGoogleIdTokenWithFallback(): Promise<string> {
   try {
-    return await FirebaseAuthentication.signInWithGoogle({
+    const direct = await HabitatAuth.signInWithGoogle();
+    if (direct?.idToken) {
+      return direct.idToken;
+    }
+  } catch (directErr: unknown) {
+    if (isNativeCancelError(directErr)) {
+      throw new Error('Sign-in cancelled.', { cause: directErr });
+    }
+    const directMsg = directErr instanceof Error ? directErr.message : String(directErr);
+    if (!/not implemented|unimplemented/i.test(directMsg)) {
+      throw new Error(directMsg, { cause: directErr });
+    }
+  }
+
+  // Secondary fallback only if running inside an older APK shell without HabitatAuthPlugin
+  try {
+    const res = await FirebaseAuthentication.signInWithGoogle({
       skipNativeAuth: true,
     });
+    if (res.credential?.idToken) return res.credential.idToken;
   } catch (nativeErr: unknown) {
+    if (isNativeCancelError(nativeErr)) {
+      throw new Error('Sign-in cancelled.', { cause: nativeErr });
+    }
     const msg = nativeErr instanceof Error ? nativeErr.message : String(nativeErr);
     if (/not implemented|not installed/i.test(msg)) {
       throw new Error(
@@ -257,23 +301,27 @@ async function nativeGoogleSignInWithFallback() {
         { cause: nativeErr }
       );
     }
-    if (/no credentials available|NoCredentialException|credential/i.test(msg)) {
-      // Fallback to legacy GoogleSignInClient when Credential Manager finds no saved credentials
-      try {
-        return await FirebaseAuthentication.signInWithGoogle({
-          skipNativeAuth: true,
-          useCredentialManager: false,
-        });
-      } catch (legacyErr: unknown) {
-        const legacyMsg = legacyErr instanceof Error ? legacyErr.message : String(legacyErr);
-        throw new Error(
-          `Google Sign-In failed (${legacyMsg}). Ensure a Google account is signed in on this phone and this build's SHA-1 fingerprint is registered in Firebase Console.`,
-          { cause: legacyErr }
-        );
+    try {
+      const legacy = await FirebaseAuthentication.signInWithGoogle({
+        skipNativeAuth: true,
+        useCredentialManager: false,
+      });
+      if (legacy.credential?.idToken) return legacy.credential.idToken;
+    } catch (legacyErr: unknown) {
+      if (isNativeCancelError(legacyErr)) {
+        throw new Error('Sign-in cancelled.', { cause: legacyErr });
       }
+      const legacyMsg = legacyErr instanceof Error ? legacyErr.message : String(legacyErr);
+      throw new Error(
+        `Google Sign-In failed (${legacyMsg}). Ensure a Google account is signed in on this phone.`,
+        { cause: legacyErr }
+      );
     }
-    throw nativeErr;
   }
+
+  throw new Error(
+    'Native Google Sign-In did not return an ID token. Verify google-services.json and SHA-1 setup in Firebase Console.'
+  );
 }
 
 /**
@@ -293,16 +341,19 @@ export async function signInWithGoogle(): Promise<User | null> {
         'Internet connection required for your first Google Sign-In. Once signed in, the app works offline.'
       );
     }
-    const result = await nativeGoogleSignInWithFallback();
-    const idToken = result.credential?.idToken;
-    if (!idToken) {
+    const idToken = await nativeGoogleIdTokenWithFallback();
+    const credential = GoogleAuthProvider.credential(idToken);
+    try {
+      const cred = await signInWithCredential(services.auth, credential);
+      return cred.user;
+    } catch (fbErr: unknown) {
+      const code = (fbErr as { code?: string })?.code ?? '';
+      const msg = fbErr instanceof Error ? fbErr.message : String(fbErr);
       throw new Error(
-        'Native Google Sign-In did not return an ID token. Verify google-services.json and SHA-1/SHA-256 setup in Firebase Console.'
+        code ? `Firebase credential sign-in failed (${code}): ${msg}` : `Firebase credential sign-in failed: ${msg}`,
+        { cause: fbErr }
       );
     }
-    const credential = GoogleAuthProvider.credential(idToken);
-    const cred = await signInWithCredential(services.auth, credential);
-    return cred.user;
   }
 
   const provider = createGoogleProvider();
@@ -348,10 +399,18 @@ export function subscribeToAuthState(
 }
 
 export async function signOutFirebase(): Promise<void> {
+  try {
+    localStorage.removeItem('habitat_exe_preview_session');
+  } catch {
+    // Ignore storage errors
+  }
   const services = getFirebaseServices();
   if (!services) return;
   if (Capacitor.isNativePlatform()) {
-    await FirebaseAuthentication.signOut().catch(() => {});
+    await Promise.allSettled([
+      HabitatAuth.signOut(),
+      FirebaseAuthentication.signOut(),
+    ]);
   }
   await signOut(services.auth);
 }
@@ -391,11 +450,7 @@ export async function deleteAccountAndAllData(uid: string): Promise<void> {
     const code = (err as { code?: string })?.code ?? '';
     if (code === 'auth/requires-recent-login') {
       if (Capacitor.isNativePlatform()) {
-        const res = await nativeGoogleSignInWithFallback();
-        const idToken = res.credential?.idToken;
-        if (!idToken) {
-          throw new Error('Re-authentication failed: missing Google ID token.', { cause: err });
-        }
+        const idToken = await nativeGoogleIdTokenWithFallback();
         await reauthenticateWithCredential(
           currentUser,
           GoogleAuthProvider.credential(idToken)

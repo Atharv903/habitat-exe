@@ -3,10 +3,11 @@
 -keep class com.getcapacitor.** { *; }
 -keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
 -keep class * extends com.getcapacitor.Plugin { *; }
+-keep class com.atharv.habitat.** { *; }
 -keepclassmembers class * {
     @com.getcapacitor.PluginMethod public *;
-    @com.getcapacitor.annotation.ActivityCallback public *;
-    @com.getcapacitor.annotation.PermissionCallback public *;
+    @com.getcapacitor.annotation.ActivityCallback *;
+    @com.getcapacitor.annotation.PermissionCallback *;
 }
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

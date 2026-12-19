@@ -67,19 +67,33 @@ jobs:
             printf '%s' "${GOOGLE_SERVICES_JSON}" > android/app/google-services.json
           elif [ -n "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
             echo "${GOOGLE_SERVICES_JSON_BASE64}" | base64 --decode > android/app/google-services.json
+          else
+            echo "FATAL: GOOGLE_SERVICES_JSON secret is missing!"
+            exit 1
           fi
           if [ -n "${ANDROID_DEBUG_KEYSTORE_BASE64}" ]; then
-            mkdir -p ~/.android
-            echo "${ANDROID_DEBUG_KEYSTORE_BASE64}" | base64 --decode > ~/.android/debug.keystore
+            echo "${ANDROID_DEBUG_KEYSTORE_BASE64}" | base64 --decode > /tmp/habitat-ci-debug.keystore
+          else
+            echo "FATAL: ANDROID_DEBUG_KEYSTORE_BASE64 secret is missing!"
+            exit 1
           fi
           if [ -n "${ANDROID_KEYSTORE_BASE64}" ]; then
             echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > /tmp/habitat-release.keystore
           fi
 
-      - name: Build Debug APK
+      - name: Build & Verify Debug APK
+        env:
+          HABITAT_DEBUG_KEYSTORE_PATH: /tmp/habitat-ci-debug.keystore
         run: |
           chmod +x android/gradlew
           npm run android:apk:debug
+          APK_FILE=$(ls release/*-debug.apk | head -n 1)
+          CERT_INFO=$(keytool -printcert -jarfile "${APK_FILE}")
+          echo "${CERT_INFO}" | grep -E "Owner:|SHA1:|SHA256:"
+          if ! echo "${CERT_INFO}" | grep -qi "45:B6:92:DD:D9:7D:C1:FE:D4:81:D4:42:1E:10:8C:42:C1:37:80:37"; then
+            echo "FATAL: Built APK SHA-1 does not match registered Firebase CI certificate!"
+            exit 1
+          fi
 
       - name: Build Signed Release APK & AAB
         env:
@@ -133,4 +147,4 @@ jobs:
 
       - name: Clean up temporary credentials
         if: always()
-        run: rm -f /tmp/habitat-release.keystore /tmp/firebase-sa.json ~/.android/debug.keystore
+        run: rm -f /tmp/habitat-ci-debug.keystore /tmp/habitat-release.keystore /tmp/firebase-sa.json ~/.android/debug.keystore

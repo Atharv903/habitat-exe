@@ -55,10 +55,32 @@ export const LoginDialog: React.FC = () => {
     setBusy(true);
     setErrorMsg(null);
     try {
-      await signInWithGoogle();
+      const fbUser = await signInWithGoogle();
+      if (fbUser) {
+        try {
+          localStorage.removeItem('habitat_exe_preview_session');
+        } catch {
+          // Ignore storage errors
+        }
+        setUser({
+          uid: fbUser.uid,
+          email: fbUser.email,
+          displayName: fbUser.displayName,
+          providerId: fbUser.providerData?.[0]?.providerId ?? 'google.com',
+          isPreview: false,
+        });
+      }
     } catch (err: unknown) {
+      const code = (err as { code?: string })?.code ?? '';
       const msg =
         err instanceof Error ? err.message : 'Unable to sign in with Google.';
+      if (
+        /^sign-in cancelled\.?$/i.test(msg) ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        return;
+      }
       setErrorMsg(msg);
       pushToast({
         title: 'Sign-In Error',
@@ -83,8 +105,10 @@ export const LoginDialog: React.FC = () => {
       isPreview: true,
     });
     pushToast({
-      title: 'Offline Preview Active',
-      message: 'Changes are saved in browser storage until Firebase .env is configured.',
+      title: 'Offline Mode Active',
+      message: configured
+        ? 'Habits are stored locally on this device. Sign in anytime from Settings to sync.'
+        : 'Changes are saved in local storage until Firebase .env is configured.',
     });
   };
 
@@ -211,22 +235,12 @@ export const LoginDialog: React.FC = () => {
               </div>
             )}
 
-            {inviteBanner && (
-            <div
-              className="retro-well"
-              style={{ marginBottom: 12, fontSize: 12, lineHeight: 1.45 }}
-            >
-              <strong>{inviteBanner.displayName}</strong> ({inviteBanner.handle}) invited you
-              to HABITAT.EXE — sign in with Google to connect as verified friends.
-            </div>
-          )}
-
-          {!configured && (
-              <RetroButton onClick={handlePreviewSignIn}>
-                <PixelIcon name="floppy" size={16} />
-                <span>Enter Local Offline Preview</span>
-              </RetroButton>
-            )}
+            <RetroButton onClick={handlePreviewSignIn} disabled={busy}>
+              <PixelIcon name="floppy" size={16} />
+              <span>
+                {configured ? 'Continue Offline (Local Mode)' : 'Enter Local Offline Preview'}
+              </span>
+            </RetroButton>
           </div>
         </Window>
       </div>
