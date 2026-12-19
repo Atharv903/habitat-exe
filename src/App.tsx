@@ -32,6 +32,7 @@ import { RunPalette } from './components/shell/RunPalette';
 import { Screensaver } from './components/shell/Screensaver';
 import { TipOfDayDialog } from './components/shell/TipOfDayDialog';
 import { PermissionsPrompt } from './components/shell/PermissionsPrompt';
+import { UpdatePrompt } from './components/shell/UpdatePrompt';
 import { evaluateNewlyUnlocked } from './lib/achievements';
 import {
   flushPendingNotificationActions,
@@ -1185,6 +1186,7 @@ const AppShell: React.FC = () => {
       />
 
       <PermissionsPrompt />
+      <UpdatePrompt />
 
       <Dialog
         open={aboutOpen}
