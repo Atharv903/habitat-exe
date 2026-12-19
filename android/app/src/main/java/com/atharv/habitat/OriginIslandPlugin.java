@@ -312,8 +312,11 @@ public class OriginIslandPlugin extends Plugin {
             .setContentIntent(contentPi)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setColor(accentColor)
-            .setColorized(false);
+            .setColor(accentColor);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder.setColorized(false);
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Icon badgeIcon = buildIslandBadgeIcon(ctx, theme, allClear);
