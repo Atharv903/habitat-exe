@@ -31,6 +31,7 @@ import { TaskbarV2 } from './components/shell/TaskbarV2';
 import { RunPalette } from './components/shell/RunPalette';
 import { Screensaver } from './components/shell/Screensaver';
 import { TipOfDayDialog } from './components/shell/TipOfDayDialog';
+import { PermissionsPrompt } from './components/shell/PermissionsPrompt';
 import { evaluateNewlyUnlocked } from './lib/achievements';
 import {
   flushPendingNotificationActions,
@@ -1182,6 +1183,8 @@ const AppShell: React.FC = () => {
         onToggleStartup={(v) => void saveSettings({ showTipOfDay: v })}
         onClose={() => setTipOpen(false)}
       />
+
+      <PermissionsPrompt />
 
       <Dialog
         open={aboutOpen}
