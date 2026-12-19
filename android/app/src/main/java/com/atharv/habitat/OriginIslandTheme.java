@@ -22,6 +22,18 @@ public final class OriginIslandTheme {
     public final int keyText;
     public final boolean isMonochromeLcd;
 
+    // Pop-down island capsule palette: a dark bezel that grows out of the camera
+    // cutout with lit, theme-toned text. Primary and secondary text are >= 4.5:1
+    // against islandBg for every theme (LCD themes read as lit segments on a dark bezel).
+    public int islandBg;
+    public int islandStroke;
+    public int islandText;
+    public int islandTextMuted;
+    public int islandAccent;
+    public int islandDone;
+    public int islandButtonBg;
+    public int islandPipEmpty;
+
     private OriginIslandTheme(
         String name,
         int bg,
@@ -54,6 +66,27 @@ public final class OriginIslandTheme {
         this.isMonochromeLcd = isMonochromeLcd;
     }
 
+    private OriginIslandTheme island(
+        String bg,
+        String stroke,
+        String text,
+        String textMuted,
+        String accent,
+        String done,
+        String buttonBg,
+        String pipEmpty
+    ) {
+        this.islandBg = Color.parseColor(bg);
+        this.islandStroke = Color.parseColor(stroke);
+        this.islandText = Color.parseColor(text);
+        this.islandTextMuted = Color.parseColor(textMuted);
+        this.islandAccent = Color.parseColor(accent);
+        this.islandDone = Color.parseColor(done);
+        this.islandButtonBg = Color.parseColor(buttonBg);
+        this.islandPipEmpty = Color.parseColor(pipEmpty);
+        return this;
+    }
+
     public static OriginIslandTheme fromName(String raw) {
         String key = raw == null ? "teal" : raw.trim().toLowerCase();
         switch (key) {
@@ -73,7 +106,7 @@ public final class OriginIslandTheme {
                     Color.parseColor("#142614"),
                     Color.parseColor("#33FF66"),
                     false
-                );
+                ).island("#050C07", "#1E5C2D", "#33FF66", "#4FC46E", "#33FF66", "#9DFFB6", "#0E1F12", "#123A1C");
             case "fluorescent":
                 return new OriginIslandTheme(
                     "fluorescent",
@@ -90,7 +123,7 @@ public final class OriginIslandTheme {
                     Color.parseColor("#ECE9D8"),
                     Color.parseColor("#1A1F1C"),
                     false
-                );
+                ).island("#1C211E", "#454B45", "#ECE9D8", "#B4B1A2", "#ECE9D8", "#7FAE8E", "#2A302B", "#3A403A");
             case "amber":
                 return new OriginIslandTheme(
                     "amber",
@@ -107,7 +140,7 @@ public final class OriginIslandTheme {
                     Color.parseColor("#FFA81A"),
                     Color.parseColor("#1A0F00"),
                     true
-                );
+                ).island("#1A0F00", "#5A3A00", "#FFB23A", "#C98A2A", "#FFA81A", "#FFD27A", "#2A1A02", "#4A3000");
             case "olive":
                 return new OriginIslandTheme(
                     "olive",
@@ -124,7 +157,7 @@ public final class OriginIslandTheme {
                     Color.parseColor("#8C9476"),
                     Color.parseColor("#181C12"),
                     true
-                );
+                ).island("#11140C", "#3C4230", "#D2DDA4", "#9CA67C", "#C2D07F", "#E2EDB4", "#1D2215", "#33392A");
             case "teal":
             default:
                 return new OriginIslandTheme(
@@ -142,7 +175,7 @@ public final class OriginIslandTheme {
                     Color.parseColor("#D1D3CE"),
                     Color.parseColor("#171A1C"),
                     false
-                );
+                ).island("#16191B", "#3A4043", "#E4E6E1", "#A9AEAA", "#E4E6E1", "#7FB592", "#24292B", "#3A4043");
         }
     }
 }
