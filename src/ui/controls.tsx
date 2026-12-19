@@ -442,20 +442,26 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
       dragged: false,
       lastVal: clamped,
     };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without pointer capture support
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const st = dragStateRef.current;
     if (!st.active || disabled) return;
-    if (!st.dragged && Math.abs(e.clientY - st.startY) >= 6) {
+    if (!st.dragged && Math.abs(e.clientY - st.startY) >= 10) {
       st.dragged = true;
     }
     if (st.dragged && slotRef.current) {
       const rect = slotRef.current.getBoundingClientRect();
+      const pad = 3;
+      const trackH = Math.max(1, rect.height - pad * 2);
       const pct = Math.max(
         0,
-        Math.min(1, (rect.bottom - e.clientY) / Math.max(1, rect.height))
+        Math.min(1, (rect.bottom - pad - e.clientY) / trackH)
       );
       const stepVal = Math.round(pct * safeMax);
       if (stepVal !== st.lastVal) {
@@ -465,8 +471,27 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
     }
   };
 
-  const handlePointerEnd = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     dragStateRef.current.active = false;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    dragStateRef.current.active = false;
+    dragStateRef.current.dragged = false;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
   };
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -474,7 +499,7 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
       dragStateRef.current.dragged = false;
       return;
     }
-    const nextVal = clamped < safeMax ? clamped + 1 : Math.max(0, safeMax - 1);
+    const nextVal = clamped < safeMax ? clamped + 1 : 0;
     onChange(nextVal, e.clientX);
   };
 
@@ -493,8 +518,8 @@ export const PixelLeverSwitch: React.FC<PixelLeverSwitchProps> = ({
       onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerEnd}
-      onPointerCancel={handlePointerEnd}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
       onClick={handleClick}
     >
       {alert && !done && !skipped && (

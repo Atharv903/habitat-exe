@@ -35,7 +35,6 @@ public final class HabitatWidgetRenderer {
     private static final int MAX_BITMAP_PX = 960;
 
     private static volatile Typeface cachedPixelFont;
-    private static volatile Typeface cachedMonoFont;
 
     private enum WidgetState {
         READY,
@@ -343,11 +342,14 @@ public final class HabitatWidgetRenderer {
 
         float pad = Math.min(w, h) * 0.08f;
 
-        // Top mini bar label
-        monoPaint.setTextSize(clampF(h * 0.082f, 11f, 24f));
+        // Top dynamic phase label (time of day / all clear)
+        String phaseLabel = (state == WidgetState.READY && snapshot != null && snapshot.optInt("totalCount", 0) > 0 && snapshot.optInt("completedCount", 0) >= snapshot.optInt("totalCount", 0))
+            ? "ALL CLEAR"
+            : timePhaseLabel();
+        monoPaint.setTextSize(clampF(h * 0.080f, 11f, 22f));
         monoPaint.setColor(theme.textMuted);
         monoPaint.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText("HABITAT", pad + 4f, pad + monoPaint.getTextSize(), monoPaint);
+        canvas.drawText(phaseLabel, pad + 4f, pad + monoPaint.getTextSize(), monoPaint);
 
         // Status pixel dot on top right
         Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -376,12 +378,15 @@ public final class HabitatWidgetRenderer {
         int streak = Math.max(0, snapshot.optInt("bestStreak", snapshot.optInt("currentStreak", 0)));
         float ratio = total > 0 ? Math.min(1f, (float) completed / (float) total) : 0f;
         int pct = Math.round(ratio * 100f);
+        boolean allDone = total > 0 && completed >= total;
 
-        // Centered progress ring
-        float ringSize = Math.min(w, h) * 0.50f;
-        float stroke = clampF(ringSize * 0.13f, 8f, 20f);
+        // Centered segmented radial tick ring (24 crisp segments)
+        int segCount = 24;
+        int litSegs = Math.round(ratio * segCount);
+        float ringSize = Math.min(w, h) * 0.52f;
+        float stroke = clampF(ringSize * 0.135f, 8f, 20f);
         float cx = w / 2f;
-        float cy = h * 0.51f;
+        float cy = h * 0.49f;
         RectF oval = new RectF(
             cx - ringSize / 2f + stroke / 2f,
             cy - ringSize / 2f + stroke / 2f,
@@ -389,42 +394,56 @@ public final class HabitatWidgetRenderer {
             cy + ringSize / 2f - stroke / 2f
         );
 
-        Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ringPaint.setStyle(Paint.Style.STROKE);
-        ringPaint.setStrokeWidth(stroke);
-        ringPaint.setStrokeCap(Paint.Cap.BUTT);
-        ringPaint.setColor(theme.track);
-        canvas.drawArc(oval, -90f, 360f, false, ringPaint);
-
-        if (ratio > 0f) {
-            ringPaint.setColor(ratio >= 1f ? theme.done : theme.accent);
-            canvas.drawArc(oval, -90f, 360f * ratio, false, ringPaint);
+        Paint segPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        segPaint.setStyle(Paint.Style.STROKE);
+        segPaint.setStrokeWidth(stroke);
+        segPaint.setStrokeCap(Paint.Cap.BUTT);
+        float stepDeg = 360f / segCount;
+        float sweepDeg = stepDeg * 0.64f;
+        for (int i = 0; i < segCount; i++) {
+            segPaint.setColor(i < litSegs ? (allDone ? theme.done : theme.accent) : theme.track);
+            canvas.drawArc(oval, -90f + i * stepDeg, sweepDeg, false, segPaint);
         }
 
-        // Percentage inside ring
-        textPaint.setTextSize(clampF(ringSize * 0.30f, 18f, 44f));
-        textPaint.setColor(theme.textPrimary);
+        // Subtle inner hairline ring
+        Paint innerRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        innerRing.setStyle(Paint.Style.STROKE);
+        innerRing.setStrokeWidth(1.5f);
+        innerRing.setColor(allDone ? theme.done : theme.border);
+        innerRing.setAlpha(allDone ? 180 : 90);
+        canvas.drawCircle(cx, cy, ringSize * 0.34f, innerRing);
+
+        // Hero ratio inside ring + micro % label below
+        textPaint.setTextSize(clampF(ringSize * 0.28f, 16f, 40f));
+        textPaint.setColor(allDone ? theme.done : theme.textPrimary);
         Paint.FontMetrics fm = textPaint.getFontMetrics();
-        float pctBaseline = cy - (fm.ascent + fm.descent) / 2f;
-        canvas.drawText(pct + "%", cx, pctBaseline, textPaint);
+        float heroY = cy - (fm.ascent + fm.descent) / 2f - ringSize * 0.05f;
+        canvas.drawText(completed + "/" + total, cx, heroY, textPaint);
 
-        // Bottom metrics row: "X/Y" on left, pixel diamond + streak on right
+        monoPaint.setTextAlign(Paint.Align.CENTER);
+        monoPaint.setTextSize(clampF(ringSize * 0.13f, 9f, 18f));
+        monoPaint.setColor(allDone ? theme.done : theme.textMuted);
+        canvas.drawText(pct + "%", cx, heroY + ringSize * 0.16f, monoPaint);
+
+        // Bottom strip: next incomplete habit on left, streak pill on right
         float bottomY = h - pad - 4f;
-        monoPaint.setTextSize(clampF(h * 0.09f, 12f, 26f));
-        monoPaint.setColor(theme.textPrimary);
+        String nextLabel = allDone ? "DONE TODAY" : firstPendingHabitName(snapshot);
+        monoPaint.setTextSize(clampF(h * 0.078f, 10f, 22f));
+        monoPaint.setColor(allDone ? theme.done : theme.textMuted);
         monoPaint.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText(completed + "/" + total, pad + 4f, bottomY, monoPaint);
-
         String streakText = streak + "d";
+        float streakW = monoPaint.measureText(streakText) + 18f;
+        String trimmedNext = ellipsize(nextLabel, monoPaint, w - pad * 2f - streakW - 10f);
+        canvas.drawText(trimmedNext, pad + 4f, bottomY, monoPaint);
+
         monoPaint.setTextAlign(Paint.Align.RIGHT);
         monoPaint.setColor(streak > 0 ? theme.accent : theme.textMuted);
         canvas.drawText(streakText, w - pad - 4f, bottomY, monoPaint);
 
-        float textW = monoPaint.measureText(streakText);
-        float dSize = clampF(h * 0.036f, 5f, 10f);
+        float dSize = clampF(h * 0.032f, 5f, 9f);
         drawPixelDiamond(
             canvas,
-            w - pad - 4f - textW - dSize * 1.6f,
+            w - pad - 4f - monoPaint.measureText(streakText) - dSize * 1.5f,
             bottomY - monoPaint.getTextSize() * 0.34f,
             dSize,
             streak > 0 ? theme.accent : theme.track
@@ -474,20 +493,24 @@ public final class HabitatWidgetRenderer {
             int completed = Math.max(0, snapshot.optInt("completedCount", 0));
             int total = Math.max(0, snapshot.optInt("totalCount", 0));
             int streak = Math.max(0, snapshot.optInt("bestStreak", snapshot.optInt("currentStreak", 0)));
-            String badge = completed + "/" + total + (streak > 0 ? "  " + streak + "d" : "");
+            int pct = total > 0 ? Math.round((Math.min(1f, (float) completed / total)) * 100f) : 0;
+            String badge = (completed >= total && total > 0 ? "ALL CLEAR · " : "") + pct + "% · " + completed + "/" + total + (streak > 0 ? "  " + streak + "d" : "");
             rightPaint.setColor(completed >= total && total > 0 ? theme.done : theme.textPrimary);
             canvas.drawText(badge, w - padX, textY, rightPaint);
 
-            // Thin crisp progress strip at bottom of header
-            float barH = clampF(h * 0.10f, 4f, 7f);
+            // Segmented discrete block progress strip at bottom of header
+            float barH = clampF(h * 0.11f, 5f, 8f);
             float barY = h - barH - 2f;
+            int blocks = Math.max(1, Math.min(12, total > 0 ? total : 6));
+            int litBlocks = total > 0 ? Math.round(((float) completed / total) * blocks) : 0;
+            float gap = 3f;
+            float segW = (w - padX * 2f - gap * (blocks - 1)) / blocks;
             Paint barPaint = new Paint();
-            barPaint.setColor(theme.track);
-            canvas.drawRect(0, barY, w, barY + barH, barPaint);
-            if (total > 0 && completed > 0) {
-                float frac = Math.min(1f, (float) completed / (float) total);
-                barPaint.setColor(frac >= 1f ? theme.done : theme.accent);
-                canvas.drawRect(0, barY, w * frac, barY + barH, barPaint);
+            boolean allDone = total > 0 && completed >= total;
+            for (int b = 0; b < blocks; b++) {
+                barPaint.setColor(b < litBlocks ? (allDone ? theme.done : theme.accent) : theme.track);
+                float bx = padX + b * (segW + gap);
+                canvas.drawRect(bx, barY, bx + segW, barY + barH, barPaint);
             }
         } else {
             rightPaint.setColor(state == WidgetState.ERROR ? theme.danger : theme.textMuted);
@@ -526,8 +549,21 @@ public final class HabitatWidgetRenderer {
         canvas.drawText("7-DAY HEATMAP", padX, topY, labelPaint);
 
         if (state == WidgetState.READY && snapshot != null) {
+            JSONArray hm = snapshot.optJSONArray("heatmap");
+            float sum = 0f;
+            int cnt = 0;
+            if (hm != null) {
+                for (int k = 0; k < hm.length(); k++) {
+                    JSONObject cell = hm.optJSONObject(k);
+                    if (cell != null) {
+                        sum += (float) Math.max(0.0, Math.min(1.0, cell.optDouble("ratio", 0.0)));
+                        cnt++;
+                    }
+                }
+            }
+            int avgPct = cnt > 0 ? Math.round((sum / cnt) * 100f) : 0;
             labelPaint.setTextAlign(Paint.Align.RIGHT);
-            canvas.drawText("OPEN >", w - padX, topY, labelPaint);
+            canvas.drawText(avgPct + "% AVG  >", w - padX, topY, labelPaint);
         }
 
         JSONArray heatmap = snapshot != null ? snapshot.optJSONArray("heatmap") : null;
@@ -642,80 +678,110 @@ public final class HabitatWidgetRenderer {
 
         // Top habit title (truncated neatly)
         titlePaint.setTextAlign(Paint.Align.LEFT);
-        titlePaint.setTextSize(clampF(h * 0.105f, 13f, 28f));
+        titlePaint.setTextSize(clampF(h * 0.11f, 13f, 28f));
         String displayName = ellipsize(name, titlePaint, w - pad * 2f);
         canvas.drawText(displayName, pad, pad + titlePaint.getTextSize(), titlePaint);
 
-        // Center readout / progress ring
-        float ratio = isCountLike
-            ? Math.min(1f, (float) value / (float) target)
-            : (completed ? 1f : 0f);
-        float ringSize = Math.min(w, h) * 0.42f;
-        float stroke = clampF(ringSize * 0.13f, 6f, 16f);
-        float cx = w * 0.36f;
-        float cy = h * 0.56f;
-        RectF oval = new RectF(
-            cx - ringSize / 2f + stroke / 2f,
-            cy - ringSize / 2f + stroke / 2f,
-            cx + ringSize / 2f - stroke / 2f,
-            cy + ringSize / 2f - stroke / 2f
-        );
+        // Miniature Dieter Rams hardware switch module
+        float plateTop = h * 0.25f;
+        float plateBot = h * 0.80f;
+        float plateLeft = pad;
+        float plateRight = w - pad;
+        float plateR = 6f;
 
-        Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ringPaint.setStyle(Paint.Style.STROKE);
-        ringPaint.setStrokeWidth(stroke);
-        ringPaint.setColor(theme.track);
-        canvas.drawArc(oval, -90f, 360f, false, ringPaint);
-        if (ratio > 0f) {
-            ringPaint.setColor(completed ? theme.done : theme.accent);
-            canvas.drawArc(oval, -90f, 360f * ratio, false, ringPaint);
+        Paint plateFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        plateFill.setColor(theme.surfaceAlt);
+        RectF plateRect = new RectF(plateLeft, plateTop, plateRight, plateBot);
+        canvas.drawRoundRect(plateRect, plateR, plateR, plateFill);
+
+        Paint plateStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        plateStroke.setStyle(Paint.Style.STROKE);
+        plateStroke.setStrokeWidth(2f);
+        plateStroke.setColor(completed ? theme.done : theme.border);
+        canvas.drawRoundRect(plateRect, plateR, plateR, plateStroke);
+
+        float innerPad = clampF(w * 0.055f, 8f, 16f);
+        // Dark recessed readout bar
+        float screenTop = plateTop + innerPad;
+        float screenBot = screenTop + (plateBot - plateTop) * 0.30f;
+        RectF screenRect = new RectF(plateLeft + innerPad, screenTop, plateRight - innerPad, screenBot);
+        Paint screenFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        screenFill.setColor(0xFF141812);
+        canvas.drawRoundRect(screenRect, 4f, 4f, screenFill);
+
+        Paint screenText = new Paint(Paint.ANTI_ALIAS_FLAG);
+        screenText.setTypeface(pixel);
+        screenText.setTextAlign(Paint.Align.CENTER);
+        screenText.setColor(completed ? theme.done : (theme.isDark ? theme.textPrimary : 0xFFE4E6E1));
+        screenText.setTextSize(clampF((screenBot - screenTop) * 0.62f, 11f, 22f));
+        String readout = isCountLike ? (value + "/" + target) : (completed ? "ON" : "OFF");
+        Paint.FontMetrics sfm = screenText.getFontMetrics();
+        canvas.drawText(
+            readout,
+            screenRect.centerX(),
+            screenRect.centerY() - (sfm.ascent + sfm.descent) / 2f,
+            screenText
+        );
+        if (completed) {
+            Paint led = new Paint(Paint.ANTI_ALIAS_FLAG);
+            led.setColor(theme.done);
+            canvas.drawCircle(screenRect.right - 10f, screenRect.centerY(), 4f, led);
         }
 
-        // Center label inside ring
-        Paint centerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        centerPaint.setTypeface(mono);
-        centerPaint.setColor(completed ? theme.done : theme.textPrimary);
-        centerPaint.setTextAlign(Paint.Align.CENTER);
-        String centerText = isCountLike ? (value + "/" + target) : (completed ? "DONE" : "TODO");
-        centerPaint.setTextSize(clampF(ringSize * 0.24f, 11f, 24f));
-        Paint.FontMetrics fm = centerPaint.getFontMetrics();
-        canvas.drawText(centerText, cx, cy - (fm.ascent + fm.descent) / 2f, centerPaint);
+        // Tactile actuator bay below readout
+        float bayTop = screenBot + innerPad * 0.7f;
+        float bayBot = plateBot - innerPad;
+        if (isCountLike) {
+            // Vertical groove + horizontal slider thumb
+            float ratio = Math.min(1f, (float) value / (float) target);
+            float trackW = clampF(w * 0.025f, 4f, 8f);
+            float cx = plateRect.centerX();
+            Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            trackPaint.setColor(theme.track);
+            RectF trackRect = new RectF(cx - trackW / 2f, bayTop + 2f, cx + trackW / 2f, bayBot - 2f);
+            canvas.drawRoundRect(trackRect, trackW / 2f, trackW / 2f, trackPaint);
 
-        // Right-side tactile retro action keycap
-        float btnW = w * 0.32f;
-        float btnH = h * 0.32f;
-        float btnLeft = w - pad - btnW;
-        float btnTop = cy - btnH / 2f;
+            float thumbH = clampF((bayBot - bayTop) * 0.24f, 8f, 14f);
+            float thumbW = (plateRight - plateLeft) * 0.42f;
+            float thumbY = (bayBot - 2f - thumbH) - ratio * Math.max(0f, (bayBot - bayTop - 4f - thumbH));
+            Paint thumbFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            thumbFill.setColor(completed ? theme.done : theme.accent);
+            canvas.drawRoundRect(
+                new RectF(cx - thumbW / 2f, thumbY, cx + thumbW / 2f, thumbY + thumbH),
+                3f,
+                3f,
+                thumbFill
+            );
+        } else {
+            // Flat matte rocker paddle with bottom indicator bar
+            RectF paddleRect = new RectF(plateLeft + innerPad, bayTop, plateRight - innerPad, bayBot);
+            Paint paddleFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paddleFill.setColor(theme.surface);
+            canvas.drawRoundRect(paddleRect, 4f, 4f, paddleFill);
+            canvas.drawRoundRect(paddleRect, 4f, 4f, plateStroke);
 
-        Paint btnFill = new Paint();
-        btnFill.setColor(completed ? theme.done : theme.btnBg);
-        canvas.drawRect(btnLeft, btnTop, btnLeft + btnW, btnTop + btnH, btnFill);
-
-        Paint btnBorder = new Paint();
-        btnBorder.setStyle(Paint.Style.STROKE);
-        btnBorder.setStrokeWidth(2.5f);
-        btnBorder.setColor(theme.border);
-        canvas.drawRect(btnLeft, btnTop, btnLeft + btnW, btnTop + btnH, btnBorder);
-
-        Paint btnLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
-        btnLabel.setTypeface(pixel);
-        btnLabel.setTextAlign(Paint.Align.CENTER);
-        btnLabel.setColor(completed ? theme.surface : theme.btnText);
-        btnLabel.setTextSize(clampF(btnH * 0.42f, 14f, 32f));
-        String keyText = isCountLike && !completed ? "+1" : (completed ? "OK" : "DO");
-        Paint.FontMetrics bfm = btnLabel.getFontMetrics();
-        canvas.drawText(
-            keyText,
-            btnLeft + btnW / 2f,
-            btnTop + btnH / 2f - (bfm.ascent + bfm.descent) / 2f,
-            btnLabel
-        );
+            float barW = paddleRect.width() * 0.44f;
+            float barH = 4f;
+            float barY = completed ? (paddleRect.bottom - 10f) : (paddleRect.bottom - 12f);
+            Paint indPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            indPaint.setColor(completed ? theme.done : theme.track);
+            canvas.drawRoundRect(
+                new RectF(paddleRect.centerX() - barW / 2f, barY, paddleRect.centerX() + barW / 2f, barY + barH),
+                2f,
+                2f,
+                indPaint
+            );
+        }
 
         // Bottom streak badge
         monoPaint.setTextAlign(Paint.Align.LEFT);
-        monoPaint.setTextSize(clampF(h * 0.085f, 10f, 22f));
+        monoPaint.setTextSize(clampF(h * 0.080f, 10f, 20f));
         monoPaint.setColor(streak > 0 ? theme.accent : theme.textMuted);
-        canvas.drawText(streak + "d STREAK", pad, h - pad - 2f, monoPaint);
+        canvas.drawText(streak + "d STREAK", pad, h - pad * 0.55f, monoPaint);
+
+        monoPaint.setTextAlign(Paint.Align.RIGHT);
+        monoPaint.setColor(theme.textMuted);
+        canvas.drawText(isCountLike && !completed ? "TAP +1" : (completed ? "TAP UNDO" : "TAP ON"), w - pad, h - pad * 0.55f, monoPaint);
 
         return bmp;
     }
@@ -948,15 +1014,28 @@ public final class HabitatWidgetRenderer {
     }
 
     private static Typeface monoFont(Context ctx) {
-        if (cachedMonoFont != null) return cachedMonoFont;
-        try {
-            Typeface tf = ResourcesCompat.getFont(ctx, R.font.ibm_plex_mono);
-            if (tf != null) {
-                cachedMonoFont = tf;
-                return tf;
+        return pixelFont(ctx);
+    }
+
+    private static String timePhaseLabel() {
+        int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        if (hour >= 5 && hour < 12) return "MORNING";
+        if (hour >= 12 && hour < 17) return "DAYTIME";
+        if (hour >= 17 && hour < 21) return "EVENING";
+        return "NIGHT";
+    }
+
+    private static String firstPendingHabitName(JSONObject snapshot) {
+        if (snapshot == null) return "TODAY";
+        JSONArray habits = snapshot.optJSONArray("habits");
+        if (habits == null) return "TODAY";
+        for (int i = 0; i < habits.length(); i++) {
+            JSONObject h = habits.optJSONObject(i);
+            if (h != null && !h.optBoolean("completed", false) && !h.optBoolean("skipped", false)) {
+                return h.optString("name", "NEXT");
             }
-        } catch (Throwable ignored) {}
-        return Typeface.MONOSPACE;
+        }
+        return "ALL CLEAR";
     }
 
     private static int clampPx(Context ctx, int dp, int minDp, int maxDp) {

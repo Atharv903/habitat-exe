@@ -7,11 +7,27 @@ import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.atharv.habitat.widgets.HabitatWidgetsPlugin;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private void applyImmersiveStatusBar() {
+        WindowInsetsControllerCompat insets = WindowCompat.getInsetsController(
+            getWindow(),
+            getWindow().getDecorView()
+        );
+        if (insets != null) {
+            insets.setAppearanceLightStatusBars(false);
+            insets.setAppearanceLightNavigationBars(false);
+            insets.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            );
+            insets.hide(WindowInsetsCompat.Type.statusBars());
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(OriginIslandPlugin.class);
@@ -23,14 +39,7 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
-        WindowInsetsControllerCompat insets = WindowCompat.getInsetsController(
-            getWindow(),
-            getWindow().getDecorView()
-        );
-        if (insets != null) {
-            insets.setAppearanceLightStatusBars(false);
-            insets.setAppearanceLightNavigationBars(false);
-        }
+        applyImmersiveStatusBar();
 
         boolean isDebuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         WebView.setWebContentsDebuggingEnabled(isDebuggable);
@@ -41,6 +50,14 @@ public class MainActivity extends BridgeActivity {
             webView.setBackgroundColor(Color.BLACK);
             WebSettings settings = webView.getSettings();
             settings.setTextZoom(100);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyImmersiveStatusBar();
         }
     }
 }
