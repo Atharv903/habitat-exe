@@ -70,11 +70,11 @@ export const UpdatePrompt: React.FC = () => {
     waitingForPermissionRef.current = waitingForPermission;
   }, [waitingForPermission]);
 
-  const runCheck = useCallback(async () => {
+  const runCheck = useCallback(async (opts?: { force?: boolean }) => {
     if (!isNativeAndroidUpdater() || checkInFlightRef.current) return;
     checkInFlightRef.current = true;
     try {
-      const available = await checkForAndroidUpdate();
+      const available = await checkForAndroidUpdate(opts);
       if (!available) return;
       if (getDismissedVersion() === available.version) return;
       setUpdate(available);
@@ -148,7 +148,7 @@ export const UpdatePrompt: React.FC = () => {
     ).catch(() => null);
 
     const delayTimer = window.setTimeout(() => {
-      if (active) void runCheck();
+      if (active) void runCheck({ force: true });
     }, INITIAL_CHECK_DELAY_MS);
 
     const stateListenerPromise = CapApp.addListener(

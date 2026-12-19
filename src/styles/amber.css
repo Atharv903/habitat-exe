@@ -133,7 +133,7 @@
 :is([data-theme='amber'], [data-theme='olive']) .retro-h1,
 :is([data-theme='amber'], [data-theme='olive']) .retro-h2,
 :is([data-theme='amber'], [data-theme='olive']) .retro-h3 {
-  font-family: 'Pixelify Sans', 'Tiny5', 'VT323', monospace;
+  font-family: var(--font-ui);
   font-weight: 600;
   text-rendering: optimizeSpeed;
   -webkit-font-smoothing: none;
@@ -410,7 +410,7 @@
   padding: 6px 12px;
   border-bottom: 2px solid var(--lcd-ink, #1a0f00);
   color: var(--lcd-ink, #1a0f00);
-  font-family: 'Pixelify Sans', 'Tiny5', monospace;
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
   user-select: none;
@@ -459,7 +459,7 @@
   min-height: 52px;
   min-width: 52px;
   padding: 6px 10px;
-  font-family: 'Pixelify Sans', 'Tiny5', monospace;
+  font-family: var(--font-ui);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -472,7 +472,7 @@
 
 .amber-softkey-center {
   text-align: center;
-  font-family: 'Pixelify Sans', 'Tiny5', monospace;
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 700;
   overflow: hidden;
@@ -500,7 +500,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-family: 'Pixelify Sans', 'Tiny5', monospace;
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -540,7 +540,7 @@
   background: transparent;
   color: var(--lcd-ink, #1a0f00);
   text-align: left;
-  font-family: 'Pixelify Sans', 'Tiny5', monospace;
+  font-family: var(--font-ui);
   font-size: 15px;
   font-weight: 600;
   display: flex;

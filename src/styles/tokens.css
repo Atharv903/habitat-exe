@@ -50,11 +50,11 @@
 
   --focus-ring: #000000;
 
-  /* Typography */
-  --font-display: 'Pixelify Sans', 'VT323', monospace;
-  --font-terminal: 'VT323', 'IBM Plex Mono', monospace;
-  --font-body: 'Pixelify Sans', 'VT323', monospace;
-  --font-mono: 'VT323', 'Pixelify Sans', 'IBM Plex Mono', monospace;
+  /* Typography — unified across the entire app */
+  --font-display: 'Pixelify Sans', monospace;
+  --font-terminal: 'Pixelify Sans', monospace;
+  --font-body: 'Pixelify Sans', monospace;
+  --font-mono: 'Pixelify Sans', monospace;
 
   /* Spacing & sizing */
   --space-1: 4px;

@@ -14,9 +14,9 @@
   --sp-12: 48px;
 
   /* Unified Pixel Typography Scale */
-  --font-display: 'Pixelify Sans', 'VT323', monospace;
-  --font-ui: 'Pixelify Sans', 'VT323', monospace;
-  --font-mono: 'VT323', 'Pixelify Sans', 'IBM Plex Mono', monospace;
+  --font-display: 'Pixelify Sans', monospace;
+  --font-ui: 'Pixelify Sans', monospace;
+  --font-mono: 'Pixelify Sans', monospace;
 
   --fs-xs: 13px;
   --fs-sm: 14px;
