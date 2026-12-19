@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small_label">Daily Progress (2x2)</string>
+    <string name="widget_small_description">Today\'s completion ring, progress ratio, and active streak.</string>
+
+    <string name="widget_medium_label">Today\'s Habits (4x2)</string>
+    <string name="widget_medium_description">Quick-toggle up to 4 habits right from your home screen.</string>
+
+    <string name="widget_large_label">Habits + Heatmap (4x4)</string>
+    <string name="widget_large_description">Daily habit list paired with a 7-day consistency heatmap.</string>
+
+    <string name="widget_single_label">Pinned Habit (2x2)</string>
+    <string name="widget_single_description">Pin one favorite habit with a one-tap toggle or increment control.</string>
+
+    <string name="widget_empty_default">Open HABITAT.EXE to sync your habits.</string>
+    <string name="widget_heatmap_desc">7-day habit consistency heatmap</string>
+    <string name="widget_row_check_desc">Habit status</string>
+    <string name="widget_row_action_desc">Toggle or increment habit</string>
+    <string name="widget_single_action_desc">Toggle or increment pinned habit</string>
+
+    <string name="widget_config_badge">HABITAT.EXE // WIDGET</string>
+    <string name="widget_config_cancel">CANCEL</string>
+    <string name="widget_config_title">Pin a Habit</string>
+    <string name="widget_config_subtitle">Choose one habit to monitor and toggle from this 2x2 tile.</string>
+    <string name="widget_config_open_app">OPEN HABITAT.EXE</string>
+    <string name="widget_config_empty_signed_out_title">Sign in to sync</string>
+    <string name="widget_config_empty_signed_out_body">Open HABITAT.EXE and sign in so your habits appear here.</string>
+    <string name="widget_config_loading_title">Syncing habits…</string>
+    <string name="widget_config_loading_body">Your latest snapshot is still loading. Open the app to finish syncing.</string>
+    <string name="widget_config_empty_title">No habits yet</string>
+    <string name="widget_config_empty_body">Create a habit in HABITAT.EXE and it will be available to pin here.</string>
+    <string name="widget_config_error_body">Last sync error: %1$s</string>
+</resources>

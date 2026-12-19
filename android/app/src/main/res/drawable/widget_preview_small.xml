@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="144dp"
+    android:height="144dp"
+    android:viewportWidth="144"
+    android:viewportHeight="144">
+
+    <!-- Retro hardware shell -->
+    <path
+        android:fillColor="#0E1719"
+        android:pathData="M14,2 H130 Q142,2 142,14 V130 Q142,142 130,142 H14 Q2,142 2,130 V14 Q2,2 14,2 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#2E5B61" />
+
+    <!-- Subtle inner LCD bevel -->
+    <path
+        android:fillColor="#132023"
+        android:pathData="M16,9 H128 Q135,9 135,16 V128 Q135,135 128,135 H16 Q9,135 9,128 V16 Q9,9 16,9 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#1F3E42" />
+
+    <!-- Top badge pill -->
+    <path
+        android:fillColor="#1A3538"
+        android:pathData="M18,16 H62 V27 H18 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#3FE0C5" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M23,20 H57 V23 H23 Z" />
+
+    <!-- Streak pip top-right -->
+    <path
+        android:fillColor="#A7C492"
+        android:pathData="M104,18 H126 V26 H104 Z" />
+
+    <!-- Progress ring track -->
+    <path
+        android:pathData="M72,38 A34,34 0 1,1 71.99,38"
+        android:strokeWidth="9"
+        android:strokeColor="#203B3F" />
+
+    <!-- Progress ring active arc (~75%) -->
+    <path
+        android:pathData="M72,38 A34,34 0 1,1 38,72"
+        android:strokeWidth="9"
+        android:strokeColor="#3FE0C5"
+        android:strokeLineCap="butt" />
+
+    <!-- Center fraction glyph bars ("3/4") -->
+    <path
+        android:fillColor="#E3F4F0"
+        android:pathData="M56,66 H66 V70 H56 Z M56,72 H66 V76 H56 Z M69,64 L74,64 L71,79 L66,79 Z M77,64 H88 V70 H77 Z M82,70 H88 V79 H82 Z" />
+
+    <!-- Bottom label bar -->
+    <path
+        android:fillColor="#7AA8A3"
+        android:pathData="M42,118 H102 V124 H42 Z" />
+</vector>

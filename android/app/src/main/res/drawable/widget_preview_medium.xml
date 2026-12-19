@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="144dp"
+    android:viewportWidth="288"
+    android:viewportHeight="144">
+
+    <!-- Hardware shell -->
+    <path
+        android:fillColor="#0E1719"
+        android:pathData="M14,2 H274 Q286,2 286,14 V130 Q286,142 274,142 H14 Q2,142 2,130 V14 Q2,2 14,2 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#2E5B61" />
+
+    <!-- Header bar -->
+    <path
+        android:fillColor="#16282B"
+        android:pathData="M12,11 H276 V34 H12 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#254A4F" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M20,19 H74 V26 H20 Z" />
+    <path
+        android:fillColor="#A7C492"
+        android:pathData="M236,18 H268 V27 H236 Z" />
+
+    <!-- Row 1 (done) -->
+    <path
+        android:fillColor="#152B2D"
+        android:pathData="M14,42 H274 V61 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#3FE0C5" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M22,46 H33 V57 H22 Z" />
+    <path
+        android:fillColor="#E3F4F0"
+        android:pathData="M43,49 H138 V54 H43 Z" />
+    <path
+        android:fillColor="#26544F"
+        android:pathData="M248,46 H266 V57 H248 Z" />
+
+    <!-- Row 2 (done) -->
+    <path
+        android:fillColor="#152B2D"
+        android:pathData="M14,66 H274 V85 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#2E5B61" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M22,70 H33 V81 H22 Z" />
+    <path
+        android:fillColor="#E3F4F0"
+        android:pathData="M43,73 H118 V78 H43 Z" />
+    <path
+        android:fillColor="#26544F"
+        android:pathData="M248,70 H266 V81 H248 Z" />
+
+    <!-- Row 3 (pending counter) -->
+    <path
+        android:fillColor="#121F22"
+        android:pathData="M14,90 H274 V109 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#244348" />
+    <path
+        android:fillColor="#1A2C30"
+        android:pathData="M22,94 H33 V105 H22 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#5A8380" />
+    <path
+        android:fillColor="#C6DFDC"
+        android:pathData="M43,96 H152 V101 H43 Z" />
+    <path
+        android:fillColor="#7AA8A3"
+        android:pathData="M162,97 H194 V101 H162 Z" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M248,94 H266 V105 H248 Z" />
+
+    <!-- Row 4 (pending) -->
+    <path
+        android:fillColor="#121F22"
+        android:pathData="M14,114 H274 V133 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#244348" />
+    <path
+        android:fillColor="#1A2C30"
+        android:pathData="M22,118 H33 V129 H22 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#5A8380" />
+    <path
+        android:fillColor="#C6DFDC"
+        android:pathData="M43,121 H128 V126 H43 Z" />
+    <path
+        android:fillColor="#1E383C"
+        android:pathData="M248,118 H266 V129 H248 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#3FE0C5" />
+</vector>

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+
+    <!-- Hardware shell -->
+    <path
+        android:fillColor="#0E1719"
+        android:pathData="M14,2 H274 Q286,2 286,14 V274 Q286,286 274,286 H14 Q2,286 2,274 V14 Q2,2 14,2 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#2E5B61" />
+
+    <!-- Header bar -->
+    <path
+        android:fillColor="#16282B"
+        android:pathData="M14,12 H274 V38 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#254A4F" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M24,22 H92 V29 H24 Z" />
+    <path
+        android:fillColor="#A7C492"
+        android:pathData="M226,20 H264 V30 H226 Z" />
+
+    <!-- Habit row 1 (done) -->
+    <path
+        android:fillColor="#152B2D"
+        android:pathData="M14,48 H274 V74 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#3FE0C5" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M24,55 H36 V67 H24 Z" />
+    <path
+        android:fillColor="#E3F4F0"
+        android:pathData="M48,58 H154 V64 H48 Z" />
+
+    <!-- Habit row 2 (done) -->
+    <path
+        android:fillColor="#152B2D"
+        android:pathData="M14,80 H274 V106 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#2E5B61" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M24,87 H36 V99 H24 Z" />
+    <path
+        android:fillColor="#E3F4F0"
+        android:pathData="M48,90 H134 V96 H48 Z" />
+
+    <!-- Habit row 3 (pending) -->
+    <path
+        android:fillColor="#121F22"
+        android:pathData="M14,112 H274 V138 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#244348" />
+    <path
+        android:fillColor="#1A2C30"
+        android:pathData="M24,119 H36 V131 H24 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#5A8380" />
+    <path
+        android:fillColor="#C6DFDC"
+        android:pathData="M48,122 H166 V128 H48 Z" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M246,119 H264 V131 H246 Z" />
+
+    <!-- Habit row 4 (pending) -->
+    <path
+        android:fillColor="#121F22"
+        android:pathData="M14,144 H274 V170 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#244348" />
+    <path
+        android:fillColor="#1A2C30"
+        android:pathData="M24,151 H36 V163 H24 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#5A8380" />
+    <path
+        android:fillColor="#C6DFDC"
+        android:pathData="M48,154 H126 V160 H48 Z" />
+
+    <!-- Habit row 5 (done) -->
+    <path
+        android:fillColor="#152B2D"
+        android:pathData="M14,176 H274 V202 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#2E5B61" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M24,183 H36 V195 H24 Z" />
+    <path
+        android:fillColor="#E3F4F0"
+        android:pathData="M48,186 H146 V192 H48 Z" />
+
+    <!-- 7-Day Heatmap panel -->
+    <path
+        android:fillColor="#132023"
+        android:pathData="M14,212 H274 V274 H14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#254A4F" />
+    <path
+        android:fillColor="#7AA8A3"
+        android:pathData="M22,220 H88 V225 H22 Z" />
+
+    <!-- 7 day cells (Olive/Teal gradient intensities) -->
+    <path
+        android:fillColor="#203B3F"
+        android:pathData="M22,232 H52 V256 H22 Z" />
+    <path
+        android:fillColor="#2E6B63"
+        android:pathData="M58,232 H88 V256 H58 Z" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M94,232 H124 V256 H94 Z" />
+    <path
+        android:fillColor="#27524E"
+        android:pathData="M130,232 H160 V256 H130 Z" />
+    <path
+        android:fillColor="#A7C492"
+        android:pathData="M166,232 H196 V256 H166 Z" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M202,232 H232 V256 H202 Z" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M238,232 H268 V256 H238 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#E3F4F0" />
+
+    <!-- Day label ticks -->
+    <path
+        android:fillColor="#5A8380"
+        android:pathData="M32,262 H42 V266 H32 Z M68,262 H78 V266 H68 Z M104,262 H114 V266 H104 Z M140,262 H150 V266 H140 Z M176,262 H186 V266 H176 Z M212,262 H222 V266 H212 Z M248,262 H258 V266 H248 Z" />
+</vector>

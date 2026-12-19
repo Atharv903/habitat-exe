@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="144dp"
+    android:height="144dp"
+    android:viewportWidth="144"
+    android:viewportHeight="144">
+
+    <!-- Hardware shell -->
+    <path
+        android:fillColor="#0E1719"
+        android:pathData="M14,2 H130 Q142,2 142,14 V130 Q142,142 130,142 H14 Q2,142 2,130 V14 Q2,2 14,2 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#2E5B61" />
+
+    <!-- Inner screen -->
+    <path
+        android:fillColor="#132023"
+        android:pathData="M16,9 H128 Q135,9 135,16 V128 Q135,135 128,135 H16 Q9,135 9,128 V16 Q9,9 16,9 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#1F3E42" />
+
+    <!-- Habit title bar & streak tag -->
+    <path
+        android:fillColor="#E3F4F0"
+        android:pathData="M18,20 H84 V28 H18 Z" />
+    <path
+        android:fillColor="#A7C492"
+        android:pathData="M98,19 H126 V28 H98 Z" />
+
+    <!-- Sub-meta bar -->
+    <path
+        android:fillColor="#7AA8A3"
+        android:pathData="M18,35 H62 V40 H18 Z" />
+
+    <!-- Mini progress bar track + fill -->
+    <path
+        android:fillColor="#203B3F"
+        android:pathData="M18,52 H126 V64 H18 Z" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M18,52 H96 V64 H18 Z" />
+
+    <!-- Counter readout blocks -->
+    <path
+        android:fillColor="#E3F4F0"
+        android:pathData="M18,74 H48 V84 H18 Z" />
+    <path
+        android:fillColor="#5A8380"
+        android:pathData="M54,77 H78 V83 H54 Z" />
+
+    <!-- Bottom one-tap action button -->
+    <path
+        android:fillColor="#1D4441"
+        android:pathData="M18,98 H126 V126 H18 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#3FE0C5" />
+    <path
+        android:fillColor="#3FE0C5"
+        android:pathData="M48,109 H96 V115 H48 Z" />
+</vector>
